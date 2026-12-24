@@ -68,7 +68,7 @@ scope, a notification without a workspace name is dropped and counted, unless yo
 
 | Attack | What stops it | What is left |
 |---|---|---|
-| A message gives orders to the model | Text is passed as JSON data. Output must match a schema and cite exact text from the same batch. Priority, navigation, settings and alerts are never taken from the model. | A misleading summary next to the original message |
+| A message gives orders to the model | Text is passed as JSON data. Output must match a schema and cite exact text from the same batch. Pages, navigation, settings and alerts are never taken from the model, and nothing it says counts for a message with typical orders to a model in it. | Orders in unusual words: a misleading summary next to the original message, or a message that is shown as a request to you and is none |
 | A message fakes a page | Needs your rule: trusted sender name, rotation, active word and incident ID | Anybody who can post under your paging tool's name in that channel |
 | Another app fakes Slack | Package name and certificate | None known without breaking Android's signature check |
 | Someone picks up the unlocked phone | App lock on every start, hidden recents, blocked screenshots | Lock turned off, or the person knows your PIN |

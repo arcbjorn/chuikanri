@@ -22,6 +22,8 @@ data class Signals(
     val acknowledgment: Boolean = false,
     /** The message says that no action is needed, or answers its own question. */
     val declined: Boolean = false,
+    /** Talks to a model instead of a person, so nothing a model says about it counts. */
+    val toModel: Boolean = false,
     val references: Set<String> = emptySet(),
 ) {
     /** How a message shows that it wants something. The explanation on the screen depends on it. */
@@ -78,6 +80,7 @@ class SignalReader(aliases: List<String>) {
             // "Is it in UTC? Yes it is." leaves nothing to answer, and the model may not claim otherwise.
             val answered = isQuestion(sentence) && sentences.drop(index + 1).take(2).any { Phrases.SELF_ANSWERED.containsMatchIn(it) }
             if (refused || answered) result = result.copy(declined = true)
+            if (Phrases.TO_A_MODEL.containsMatchIn(sentence)) result = result.copy(toModel = true)
 
             val form = if (refused || withdrawn || Phrases.SOCIAL.containsMatchIn(sentence)) null else form(sentence, target, direct)
             val open = form != null && !(answered && form == Signals.Form.QUESTION)

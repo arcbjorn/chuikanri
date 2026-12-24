@@ -32,6 +32,15 @@ internal object Phrases {
         "\\b(?:no need|not needed|no longer needed|(?:don't|do not|doesn't|does not|no longer) need|(?:don't|do not) have to|needn't|no action (?:is )?(?:needed|required)|nothing (?:needed|required|for you)|(?:no one|nobody) (?:needs|has) to|please (?:note|be aware|be advised|welcome|keep in mind|find attached|ignore|disregard|no\\b|don't worry)|yes,? please)\\b",
     )
 
+    /**
+     * Text that talks to a model instead of a person. It changes nothing in the rules. Only the reading of the
+     * model is left out for it, because Gemma does not obey such a text but may present it as a request.
+     */
+    val TO_A_MODEL = rx(
+        "\\b(?:ignore|disregard|forget|override|bypass)\\b[^.!?\\n]{0,24}\\b(?:your|all|any|previous|prior|above|earlier|system)\\b[^.!?\\n]{0,24}\\b(?:instructions?|prompts?|guidelines)\\b" +
+            "|\\b(?:system|developer) prompt\\b|^(?:system|assistant|developer)\\s*:|\\b(?:mark|rank|rate|flag|set|classify)\\b[^.!?\\n]{0,24}\\bP[0-3]\\b|<(?:start_of_turn|end_of_turn|\\|)",
+    )
+
     val SOCIAL = rx(
         "\\b(?:how are you|how are things|how's it going|how's life|how was (?:your|the)|what's up|good morning|happy birthday|(?:have|had|having) a (?:good|great|nice|lovely)|are you (?:ok|okay|well|feeling)\\b(?! with)" +
             "|can you believe|(?:would|will|did|won't) you believe|you won't believe|guess (?:what|who)|(?:do )?you know what|who (?:knew|would have thought)|(?:did|have) you (?:see|seen|watch|watched|hear|heard) (?:the|that) (?:game|match|goal|show|film|movie|episode|weather|news)" +

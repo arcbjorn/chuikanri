@@ -390,6 +390,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             .minByOrNull { it.priority } ?: return
         val claimsAction = claim.kind == ItemKind.REQUEST || claim.kind == ItemKind.BLOCKER
         val sources = all.filter { it.o.id in cited }
+        if (sources.any { read(it.o, it.c).toModel }) return
 
         if (target.kind == ItemKind.FYI) {
             if (target.small || claim.kind == ItemKind.FYI || claim.kind == ItemKind.INCIDENT || claim.kind == ItemKind.RESOLUTION) return
