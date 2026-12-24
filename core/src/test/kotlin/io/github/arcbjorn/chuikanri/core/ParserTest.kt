@@ -101,6 +101,17 @@ class ParserTest {
         assertNull(ScopeFilter.reject(Scope(ScopeMode.ALL_ON_PROFILE), parsed(snapshot(message("x"), sub = null)).conversation))
     }
 
+    @Test fun `a private channel without a hash is allowed by its exact name only`() {
+        val scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", channels = listOf("Launch"), directMessages = false)))
+        fun check(title: String, group: Boolean = true) = ScopeFilter.reject(scope, parsed(snapshot(message("x"), title = title, group = group)).conversation)
+        assertNull(check("launch"))
+        assertNull(check("#launch"))
+        assertEquals(SkipReason.OUT_OF_SCOPE, check("launch-party"))
+        assertEquals(SkipReason.OUT_OF_SCOPE, check("Sam, launch"))
+        assertEquals(SkipReason.OUT_OF_SCOPE, check("Sam Rivera", group = false))
+        assertEquals(ConversationKind.UNKNOWN, parsed(snapshot(message("x"), title = "launch", group = true)).conversation.kind)
+    }
+
     @Test fun `bounded text keeps surrogate pairs whole`() {
         val b = "ab\uD83D\uDE00cd".bounded(3)
         assertEquals("ab", b.value)

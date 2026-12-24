@@ -21,8 +21,9 @@ object ScopeFilter {
             when {
                 rule.allConversations -> true
                 c.kind == ConversationKind.DM || c.kind == ConversationKind.GROUP_DM -> rule.directMessages
-                c.channel != null -> rule.channels.any { normalizeChannel(it) == c.channel }
-                else -> false
+                // Slack marks a private channel with a lock instead of a "#", so its type stays unknown.
+                // The exact name that the user typed is enough to let it in, its type still is not claimed.
+                else -> rule.channels.any { normalizeChannel(it) == (c.channel ?: c.label?.let(::normalizeChannel)) }
             }
         }
         return if (allowed) null else SkipReason.OUT_OF_SCOPE
