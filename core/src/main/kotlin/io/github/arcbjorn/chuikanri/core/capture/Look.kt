@@ -66,14 +66,17 @@ data class Look(
                 }
             }
 
+        private fun words(name: String) = name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filterTo(HashSet()) { it.isNotEmpty() }
+
         /**
-         * The user has one rule, and Slack writes the name of the only workspace it shows differently. Returns the
-         * scope with Slack's spelling. With several rules or workspaces nobody can tell which one was meant.
+         * The user has one rule, and it fits no workspace that Slack shows. Returns the scope with Slack's spelling of
+         * the one that shares a word with it, or of the only one. Otherwise nobody can tell which one was meant.
          */
         fun respelled(scope: Scope, looks: List<Look>): Scope? {
             val rule = scope.rules.singleOrNull()?.takeIf { scope.mode == ScopeMode.SELECTED } ?: return null
-            val shown = looks.filterNot { it.workspaceStatedByUser }.mapNotNull { it.workspace?.trim() }.distinctBy { it.lowercase() }.singleOrNull() ?: return null
-            if (shown.equals(rule.workspace.trim(), ignoreCase = true)) return null
+            val names = looks.filterNot { it.workspaceStatedByUser }.mapNotNull { it.workspace?.trim() }.distinctBy { it.lowercase() }
+            if (names.any { it.equals(rule.workspace.trim(), ignoreCase = true) }) return null
+            val shown = names.filter { words(it).any(words(rule.workspace)::contains) }.singleOrNull() ?: names.singleOrNull() ?: return null
             return scope.copy(rules = listOf(rule.copy(workspace = shown)), onlyWorkspace = scope.onlyWorkspace?.let { shown })
         }
     }
