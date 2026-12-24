@@ -68,7 +68,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -600,13 +600,14 @@ class LiveTest {
         val reading = CompletableDeferred<Unit>()
         val go = CompletableDeferred<Unit>()
         val host = ModelHost(target, graph.scope) { _, _, _, _ -> ScriptedEngine { reading.complete(Unit); go.await(); """{"items":[]}""" } }
-        val refresher = Refresher(target, graph.store, graph.capture, Analyst(graph.store, host, graph.limits, graph.clock, graph.zone), graph.alerts, graph.jobs, graph.clock, graph.zone)
+        val analyst = Analyst(graph.store, host, graph.limits, graph.clock, graph.zone)
+        val refresher = Refresher(target, graph.store, graph.capture, analyst, graph.alerts, graph.jobs, graph.clock, graph.zone)
         fun job() = WorkManager.getInstance(target).getWorkInfosForUniqueWork(Jobs.BRIEF).get().single { !it.state.isFinished }.id
         runBlocking {
             graph.store.update { it.copy(model = ModelSettings(file.name, "Test", "00")) }
             val planned = job()
             val run = async(Dispatchers.IO) { refresher.run(manual = true) }
-            withTimeout(10_000) { reading.await() }
+            withTimeoutOrNull(10_000) { reading.await() } ?: throw AssertionError("The model was not started: ${analyst.status.value}, ${host.status.value}")
             assertEquals("the brief is there", 1, records.dao.briefsNow().count { !it.replaced })
             // Android shows it a moment after the app has handed it over. The model is still held back here.
             until("it is announced") { manager.activeNotifications.size == 1 }
