@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chūi kanri</string>
+    <string name="brief_ready">Brief ready</string>
+    <string name="unlock_to_read">Unlock to read</string>
+    <plurals name="brief_items">
+        <item quantity="one">%d item to look at</item>
+        <item quantity="other">%d items to look at</item>
+    </plurals>
+    <string name="alert_incident_title">Incident rule matched</string>
+    <string name="alert_incident_text">Unlock to read. Check your paging tool as well.</string>
+    <string name="channel_incidents">Incident alerts</string>
+    <string name="channel_briefs">Briefs</string>
+    <string name="widget_name">Chūi kanri brief</string>
+    <string name="widget_description">Shows that a brief is ready. Counts only if you turn them on.</string>
+    <string name="widget_needs_you">%d need you</string>
+    <string name="widget_updates">%d updates</string>
+</resources>

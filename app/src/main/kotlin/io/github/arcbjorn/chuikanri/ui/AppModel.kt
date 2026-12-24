@@ -1,0 +1,372 @@
+package io.github.arcbjorn.chuikanri.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.arcbjorn.chuikanri.capture.LiveLinks
+import io.github.arcbjorn.chuikanri.capture.Sources
+import io.github.arcbjorn.chuikanri.core.ask.Answers
+import io.github.arcbjorn.chuikanri.core.ask.Hit
+import io.github.arcbjorn.chuikanri.core.ask.Intent
+import io.github.arcbjorn.chuikanri.core.ask.QuestionReader
+import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
+import io.github.arcbjorn.chuikanri.core.model.Owner
+import io.github.arcbjorn.chuikanri.core.model.Priority
+import io.github.arcbjorn.chuikanri.core.model.Status
+import io.github.arcbjorn.chuikanri.core.rank.Words
+import io.github.arcbjorn.chuikanri.core.schedule.Retention
+import io.github.arcbjorn.chuikanri.demo.Demo
+import io.github.arcbjorn.chuikanri.graph
+import io.github.arcbjorn.chuikanri.model.Benchmark
+import io.github.arcbjorn.chuikanri.model.BenchmarkReport
+import io.github.arcbjorn.chuikanri.model.ImportException
+import io.github.arcbjorn.chuikanri.model.StateNames
+import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.Records
+import io.github.arcbjorn.chuikanri.store.StateRow
+import io.github.arcbjorn.chuikanri.store.StoreState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
+
+sealed interface Screen {
+    data object Today : Screen
+    data object Briefings : Screen
+    data object Ask : Screen
+    data object Settings : Screen
+    data class Item(val id: String) : Screen
+    data class Brief(val id: Long) : Screen
+    data class Range(val title: String, val from: Instant, val to: Instant, val openItems: Boolean = false) : Screen
+    data class ConversationView(val id: String) : Screen
+    data class Sources(val ids: List<String>) : Screen
+    data class Setting(val page: SettingPage) : Screen
+}
+
+enum class SettingPage(val title: String) {
+    HEALTH("Capture and coverage"), SCOPE("What is captured"), YOU("You and your people"), INCIDENTS("Incident rules"),
+    SCHEDULE("Schedule and quiet hours"), ALERTS("Alerts and widget"), RETENTION("How long data is kept"), LOCK("App lock"),
+    MODEL("Local model"), ABOUT("Limits and privacy"), ERASE("Erase everything"),
+}
+
+/** Where a screen reads and writes: the encrypted live store or the in-memory demo. */
+class Session(val reader: Reader, val records: Records, val settings: Flow<AppSettings>, val demo: Boolean, val generation: Long)
+
+data class AskResult(
+    val question: String,
+    val claims: List<Line>,
+    val matches: List<MessageView>,
+    /** Who wrote the answer lines. */
+    val by: String,
+    val period: String?,
+    val note: String?,
+) {
+    data class Line(val text: String, val sources: List<String>)
+}
+
+data class AskFilters(val hours: Int? = null, val partition: String? = null, val person: String = "", val channel: String = "")
+
+sealed interface ImportState {
+    data object Idle : ImportState
+    data class Running(val progress: Float?) : ImportState
+    data class Failed(val text: String) : ImportState
+    data object Done : ImportState
+}
+
+/** Screen state lives here and in memory only. Nothing goes into saved instance state. */
+class AppModel(application: Application) : AndroidViewModel(application) {
+    val graph = application.graph
+    private val stack = MutableStateFlow<List<Screen>>(listOf(Screen.Today))
+    val screens: StateFlow<List<Screen>> = stack
+    private val running = MutableStateFlow<Demo.Running?>(null)
+    val unlocked = MutableStateFlow(false)
+    val settings: StateFlow<AppSettings?> = graph.store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val storeState: StateFlow<StoreState> = graph.store.state
+
+    val session: StateFlow<Session?> = combine(graph.store.state, running) { state, demo ->
+        when {
+            demo != null -> {
+                val fixed = flowOf(demo.settings)
+                Session(Reader(demo.records, fixed, graph.clock, graph.zone), demo.records, fixed, true, 0)
+            }
+            state is StoreState.Open -> Session(Reader(state.records, graph.store.settings, graph.clock, graph.zone), state.records, graph.store.settings, false, state.generation)
+            else -> null
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun lock() {
+        unlocked.value = false
+    }
+
+    fun unlock() {
+        unlocked.value = true
+    }
+
+    fun markViewed() = change { r, now -> r.dao.putState(StateRow(StateNames.LAST_VIEWED, now.toEpochMilli())) }
+
+    // Navigation
+
+    fun open(screen: Screen) {
+        stack.value += screen
+    }
+
+    fun tab(screen: Screen) {
+        stack.value = if (screen == Screen.Today) listOf(Screen.Today) else listOf(Screen.Today, screen)
+    }
+
+    fun back() {
+        if (stack.value.size > 1) stack.value = stack.value.dropLast(1)
+    }
+
+    // Demo
+
+    fun startDemo() {
+        viewModelScope.launch {
+            running.value?.close()
+            running.value = graph.demo.open()
+            tab(Screen.Today)
+            ask.value = null
+        }
+    }
+
+    fun stopDemo() {
+        val old = running.value ?: return
+        tab(Screen.Today)
+        ask.value = null
+        running.value = null
+        old.close()
+    }
+
+    // Decisions
+
+    private fun change(block: suspend (Records, Instant) -> Unit) {
+        val s = session.value ?: return
+        viewModelScope.launch {
+            val now = graph.clock.instant()
+            if (s.demo) block(s.records, now) else graph.store.write(s.generation) { block(it, now) }
+        }
+    }
+
+    fun done(id: String) = change { r, now -> r.decide(id, Status.DONE, now) }
+    fun dismiss(id: String) = change { r, now -> r.decide(id, Status.DISMISSED, now) }
+    fun reopen(id: String) = change { r, now -> r.decide(id, Status.OPEN, now) }
+    fun snooze(id: String, until: Instant) = change { r, now -> r.decide(id, Status.SNOOZED, now, until) }
+    fun setPriority(id: String, priority: Priority?) = change { r, now -> r.correctPriority(id, priority, now) }
+
+    fun briefOpened(id: Long) = change { r, now ->
+        r.dao.viewed(id, now)
+        r.dao.putState(StateRow(StateNames.LAST_VIEWED, now.toEpochMilli()))
+    }
+
+    suspend fun lastViewed(): Instant? = session.value?.records?.dao?.state(StateNames.LAST_VIEWED)?.let(Instant::ofEpochMilli)
+
+    fun openInSlack(message: MessageView): Boolean {
+        val context = getApplication<Application>()
+        return graph.capture.links.open(context, message.containerId) || LiveLinks.launch(context, Sources.SLACK_PACKAGE)
+    }
+
+    fun hasExactLink(message: MessageView) = graph.capture.links.has(message.containerId)
+
+    // Settings
+
+    /** [narrowing] changes also remove or rebuild what is already stored. */
+    fun update(rederive: Boolean = false, narrowing: Boolean = false, change: (AppSettings) -> AppSettings) {
+        viewModelScope.launch {
+            val updated = graph.store.update(change = change) ?: return@launch
+            graph.store.write(graph.store.currentGeneration) { r ->
+                val now = graph.clock.instant()
+                if (narrowing) r.applyScope(updated, now, graph.zone())
+                r.purge(updated, now, graph.zone())
+                if (rederive) r.deriveAll(updated, now, graph.zone())
+            }
+            graph.refresher.reschedule(updated)
+            io.github.arcbjorn.chuikanri.widget.BriefWidget.refresh(getApplication())
+        }
+    }
+
+    fun startCapture() {
+        viewModelScope.launch {
+            graph.capture.enable()
+            graph.refresher.maintain()
+        }
+    }
+
+    fun pauseCapture() {
+        viewModelScope.launch {
+            graph.capture.pause()
+            graph.stopAnalysis()
+            graph.refresher.clearSurfaces()
+        }
+    }
+
+    fun turnCaptureOff() {
+        viewModelScope.launch {
+            graph.capture.turnOff()
+            graph.stopAnalysis()
+            graph.refresher.maintain()
+            graph.refresher.clearSurfaces()
+        }
+    }
+
+    fun stopRefresh() = viewModelScope.launch { graph.stopAnalysis() }
+
+    fun eraseAll() {
+        askJob?.cancel()
+        importing?.cancel()
+        benchmarking?.cancel()
+        graph.scope.launch {
+            graph.eraseAll()
+            stack.value = listOf(Screen.Today)
+            ask.value = null
+            filters.value = AskFilters()
+            import.value = ImportState.Idle
+            report.value = null
+        }
+    }
+
+    fun retryStore() = viewModelScope.launch { graph.store.retry() }
+
+    // Ask
+
+    val ask = MutableStateFlow<AskResult?>(null)
+    val asking = MutableStateFlow(false)
+    val filters = MutableStateFlow(AskFilters())
+    private var askJob: Job? = null
+
+    fun ask(text: String) {
+        val s = session.value ?: return
+        if (text.isBlank()) return
+        askJob?.cancel()
+        askJob = viewModelScope.launch {
+            asking.value = true
+            try {
+                ask.value = answer(s, text.trim())
+            } finally {
+                asking.value = false
+            }
+        }
+    }
+
+    private suspend fun answer(s: Session, text: String): AskResult {
+        val now = graph.clock.instant()
+        val settings = s.settings.first()
+        val cutoff = Retention.cutoff(now, settings.retentionHours)
+        val q = QuestionReader.read(text, now, graph.zone())
+        val f = filters.value
+        val from = listOfNotNull(q.since, f.hours?.let { now.minus(Duration.ofHours(it.toLong())) }, cutoff).max()
+        val kinds = Answers.kinds(q.intent)
+        val filter = SearchFilter(f.partition, f.person, f.channel, from)
+        val conversations = s.records.dao.allConversations().associateBy { it.id }
+        val hits = s.records.search(filter, q.terms, cutoff)
+        // Without words to look for, every message would "match".
+        val found = if (q.terms.isEmpty() && kinds != null) emptyList() else matches(s, hits, settings)
+        val period = "From ${Format.moment(from, now, graph.zone())} to now"
+
+        val stems = q.terms.map { Words.stem(it) }
+        val all = if (kinds == null) emptyList() else s.reader.items.first().filter { item ->
+            val c = conversations[item.conversationId]
+            item.kind in kinds && !item.lastAt.isBefore(from) &&
+                (q.intent != Intent.WAITING_ON_ME || (item.owner == Owner.SELF && item.status == Status.OPEN)) &&
+                (f.partition == null || c?.partition == f.partition) &&
+                (f.person.isBlank() || item.sender?.contains(f.person.trim(), true) == true) &&
+                (f.channel.isBlank() || c?.channel == f.channel.trim().removePrefix("#").lowercase()) &&
+                (stems.isEmpty() || Words.tokens(item.captured + " " + item.evidence.joinToString(" ") { it.quote }).map(Words::stem).toSet().containsAll(stems))
+        }
+        val lines = all.take(MAX_LINES).map { AskResult.Line((it.sender?.let { n -> "$n: " } ?: "") + it.title, it.evidence.map { e -> e.observationId }) }
+
+        val note = listOfNotNull(
+            "These people may be waiting. Your replies in Slack are usually not captured.".takeIf { q.intent == Intent.WAITING_ON_ME },
+            "Showing the first $MAX_LINES of ${all.size}. Use a filter to narrow it down.".takeIf { all.size > MAX_LINES },
+        ).joinToString(" ").ifEmpty { null }
+        if (lines.isNotEmpty()) return AskResult(text, lines, found, "From captured requests and changes, without a model", period, note)
+
+        // A model context never spans workspaces, so the best match decides which one is used.
+        val group = hits.firstOrNull()?.let { best -> hits.filter { it.conversation.partition == best.conversation.partition } }.orEmpty()
+        val grounded = if (s.demo || q.terms.isEmpty()) null else graph.analyst.answer(text, group, settings)
+        val claims = grounded.orEmpty().map { AskResult.Line(it.text, it.evidence.map { e -> e.observationId }) }
+        return AskResult(
+            question = text, claims = claims, matches = found,
+            by = if (claims.isNotEmpty()) "Written by ${settings.model.name}, each line checked against its source" else "Word search, without a model",
+            period = period, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || kinds != null } else null,
+        )
+    }
+
+    private suspend fun matches(s: Session, hits: List<Hit>, settings: AppSettings): List<MessageView> {
+        val order = hits.map { it.observation.id }
+        return s.reader.messages(order, settings).sortedBy { order.indexOf(it.id) }.take(12)
+    }
+
+    // Model
+
+    val import = MutableStateFlow<ImportState>(ImportState.Idle)
+    val report = MutableStateFlow<BenchmarkReport?>(null)
+    val benchmarkProgress = MutableStateFlow<String?>(null)
+    private var importing: Job? = null
+    private var benchmarking: Job? = null
+
+    fun importModel(uri: Uri, expected: String?) {
+        if (importing?.isActive == true) return
+        val generation = graph.store.currentGeneration
+        importing = viewModelScope.launch {
+            import.value = ImportState.Running(0f)
+            try {
+                val current = graph.store.settingsNow().model
+                val model = graph.host.import(uri, expected, current) { import.value = ImportState.Running(it) }
+                // An erase during the copy wins. The generation moved on, so this is refused.
+                val saved = graph.store.update(generation) { it.copy(model = model) }
+                if (saved != null) import.value = ImportState.Done else graph.host.importer.clean(null)
+            } catch (e: ImportException) {
+                import.value = ImportState.Failed(e.problem.text)
+            } finally {
+                if (import.value is ImportState.Running) import.value = ImportState.Idle
+            }
+        }
+    }
+
+    fun cancelImport() = importing?.cancel()
+
+    fun removeModel() {
+        viewModelScope.launch {
+            graph.host.close()
+            graph.store.update { it.copy(model = io.github.arcbjorn.chuikanri.store.ModelSettings()) }
+            graph.host.importer.clean(null)
+            graph.store.write(graph.store.currentGeneration) { r ->
+                r.dao.deleteAllClaims()
+                r.dao.deleteAllCursors()
+                r.deriveAll(graph.store.settingsNow(), graph.clock.instant(), graph.zone())
+            }
+        }
+    }
+
+    fun benchmark() {
+        if (benchmarking?.isActive == true) return
+        benchmarking = viewModelScope.launch {
+            report.value = null
+            try {
+                report.value = Benchmark(getApplication(), graph.host).run(graph.store.settingsNow().model) { benchmarkProgress.value = it }
+            } finally {
+                benchmarkProgress.value = null
+            }
+        }
+    }
+
+    fun cancelBenchmark() = benchmarking?.cancel()
+
+    private companion object {
+        const val MAX_LINES = 12
+    }
+
+    override fun onCleared() {
+        running.value?.close()
+    }
+
+}

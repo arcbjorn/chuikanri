@@ -1,0 +1,216 @@
+package io.github.arcbjorn.chuikanri.ui
+
+import io.github.arcbjorn.chuikanri.core.model.Conversation
+import io.github.arcbjorn.chuikanri.core.model.ConversationKind
+import io.github.arcbjorn.chuikanri.core.model.Deadline
+import io.github.arcbjorn.chuikanri.core.model.EvidenceRole
+import io.github.arcbjorn.chuikanri.core.model.Identity
+import io.github.arcbjorn.chuikanri.core.model.ItemKind
+import io.github.arcbjorn.chuikanri.core.model.Origin
+import io.github.arcbjorn.chuikanri.core.model.Owner
+import io.github.arcbjorn.chuikanri.core.model.Priority
+import io.github.arcbjorn.chuikanri.core.model.Status
+import io.github.arcbjorn.chuikanri.core.rank.Decisions
+import io.github.arcbjorn.chuikanri.core.rank.ItemOrder
+import io.github.arcbjorn.chuikanri.core.rank.ReasonCode
+import io.github.arcbjorn.chuikanri.core.schedule.Coverage
+import io.github.arcbjorn.chuikanri.core.schedule.CoverageInterval
+import io.github.arcbjorn.chuikanri.core.schedule.Gap
+import io.github.arcbjorn.chuikanri.core.schedule.Retention
+import io.github.arcbjorn.chuikanri.model.StateNames
+import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.BriefRow
+import io.github.arcbjorn.chuikanri.store.Counters
+import io.github.arcbjorn.chuikanri.store.ItemWithEvidence
+import io.github.arcbjorn.chuikanri.store.NamedCount
+import io.github.arcbjorn.chuikanri.store.ObservationRow
+import io.github.arcbjorn.chuikanri.store.Records
+import io.github.arcbjorn.chuikanri.store.Records.Companion.deadline
+import io.github.arcbjorn.chuikanri.store.Records.Companion.model
+import io.github.arcbjorn.chuikanri.store.Records.Companion.noteList
+import io.github.arcbjorn.chuikanri.store.Records.Companion.reasonList
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+
+data class ItemView(
+    val id: String,
+    val conversationId: String,
+    val place: String,
+    val workspace: String?,
+    val sender: String?,
+    val kind: ItemKind,
+    val owner: Owner,
+    val priority: Priority,
+    val rulePriority: Priority,
+    val corrected: Boolean,
+    val status: Status,
+    val snoozedUntil: Instant?,
+    val explanation: String?,
+    val captured: String,
+    val reading: String?,
+    val readingBy: String?,
+    val foundByModel: Boolean,
+    val deadline: Deadline?,
+    val reasons: List<String>,
+    val notes: List<String>,
+    val evidence: List<Cited>,
+    val lastAt: Instant,
+    val blocked: Boolean,
+) {
+    data class Cited(val observationId: String, val role: EvidenceRole, val quote: String)
+
+    /** The validated model wording reads better in a list. The captured words are always one tap away. */
+    val title: String get() = reading ?: captured
+}
+
+data class Today(
+    val top: List<ItemView>,
+    val reply: List<ItemView>,
+    val changes: List<ItemView>,
+    val fyi: List<ItemView>,
+    val closed: List<ItemView>,
+    val observations: Int,
+    val hidden: Int,
+    val excluded: Int,
+    val from: Instant,
+    val lastEvent: Instant?,
+    val lastAnalysis: Instant?,
+    val gaps: List<Gap>,
+) {
+    val openActions: Int get() = top.size + reply.size
+}
+
+data class MessageView(
+    val id: String, val containerId: String, val sender: String, val place: String, val workspace: String?, val text: String,
+    val sentAt: Instant?, val capturedAt: Instant, val truncated: Boolean, val ambiguous: Boolean, val edited: Boolean, val source: String,
+)
+
+/** Turns stored rows into what a screen shows. Every flow applies retention again on a clock, not only on cleanup. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class Reader(private val records: Records, private val settings: Flow<AppSettings>, private val clock: Clock, private val zone: () -> ZoneId) {
+    private data class Tick(val now: Instant, val settings: AppSettings, val cutoff: Instant)
+
+    private val clockTicks = flow {
+        while (true) {
+            emit(clock.instant())
+            delay(30_000)
+        }
+    }
+
+    private val ticks: Flow<Tick> = combine(clockTicks, settings) { now, s -> Tick(now, s, Retention.cutoff(now, s.retentionHours)) }
+
+    val items: Flow<List<ItemView>> = ticks.flatMapLatest { t ->
+        records.dao.items(t.cutoff).map { rows -> rows.map { view(it, t.now) }.sortedWith(order()) }
+    }
+
+    val conversations: Flow<List<Conversation>> = ticks.flatMapLatest { t -> records.dao.conversations(t.cutoff).map { rows -> rows.map { it.model() } } }
+
+    val briefs: Flow<List<BriefRow>> = ticks.flatMapLatest { records.dao.briefs(it.cutoff) }
+
+    fun briefItems(id: Long): Flow<List<String>> = records.dao.briefItems(id)
+
+    private data class Facts(val observations: Int, val last: Instant?, val counts: List<NamedCount>, val gaps: List<Gap>, val analysis: Instant?)
+
+    val today: Flow<Today> = ticks.flatMapLatest { t ->
+        // The period starts when capture started, or at the retention limit when that is later.
+        val from = maxOf(t.cutoff, t.settings.capture.since ?: t.cutoff)
+        val dao = records.dao
+        val facts = combine(
+            dao.observationCount(t.cutoff, t.cutoff), dao.lastEvent(t.cutoff), dao.counts(t.cutoff), dao.coverage(), dao.states(),
+        ) { count, last, counts, coverage, states ->
+            Facts(
+                count, last, counts,
+                Coverage.gaps(coverage.map { CoverageInterval(it.start, it.end, it.endReason) }, from, t.now),
+                states.firstOrNull { it.name == StateNames.LAST_ANALYSIS }?.let { Instant.ofEpochMilli(it.value) },
+            )
+        }
+        combine(items, facts) { items, f -> today(items, f, from) }
+    }
+
+    private fun today(items: List<ItemView>, f: Facts, from: Instant): Today {
+        val open = items.filter { it.status == Status.OPEN }
+        val urgent = open.filter { it.priority <= Priority.P1 }
+        val top = urgent.take(TOP)
+        val reply = urgent.drop(TOP) + open.filter { it.priority == Priority.P2 && it.isAction }
+        fun total(names: Set<String>) = f.counts.filter { it.name in names }.sumOf { it.total }
+        return Today(
+            top = top,
+            reply = reply,
+            changes = open.filter { it.priority == Priority.P2 && !it.isAction && it.kind != ItemKind.FYI },
+            // A chatty message from an important person stays FYI, only further up.
+            fyi = open.filter { it.priority == Priority.P3 || (it.priority == Priority.P2 && it.kind == ItemKind.FYI) },
+            closed = items.filter { it.status != Status.OPEN },
+            observations = f.observations,
+            hidden = total(setOf(Counters.HIDDEN, Counters.HIDDEN_ENTRY)),
+            excluded = total(Counters.EXCLUDED),
+            from = from, lastEvent = f.last, lastAnalysis = f.analysis, gaps = f.gaps,
+        )
+    }
+
+    fun counts(since: Instant): Flow<Map<String, Int>> = records.dao.counts(since).map { list -> list.associate { it.name to it.total } }
+
+    suspend fun messages(ids: List<String>, settings: AppSettings): List<MessageView> {
+        val places = records.dao.allConversations().associate { it.id to it.model() }
+        return records.dao.observationsById(ids, Retention.cutoff(clock.instant(), settings.retentionHours))
+            .sortedBy { it.eventAt }.mapNotNull { row -> places[row.conversationId]?.let { message(row, it) } }
+    }
+
+    suspend fun conversationMessages(id: String, settings: AppSettings): List<MessageView> {
+        val place = records.dao.allConversations().firstOrNull { it.id == id }?.model() ?: return emptyList()
+        return records.dao.conversationObservations(id, Retention.cutoff(clock.instant(), settings.retentionHours)).sortedBy { it.eventAt }.map { message(it, place) }
+    }
+
+    private fun view(row: ItemWithEvidence, now: Instant): ItemView {
+        val item = row.item
+        val decision = row.decision?.model()
+        val effective = Decisions.effective(item.priority, item.askedAt, decision, now)
+        val reasons = item.reasonList()
+        return ItemView(
+            id = item.id, conversationId = item.conversationId, place = place(row.conversation.model()), workspace = row.conversation.workspace,
+            sender = item.sender, kind = item.kind, owner = item.owner, priority = effective.priority, rulePriority = item.priority,
+            corrected = decision?.priority != null, status = effective.status,
+            snoozedUntil = decision?.snoozedUntil?.takeIf { effective.status == Status.SNOOZED },
+            explanation = effective.explanation, captured = item.summary, reading = item.aiSummary, readingBy = item.aiModel,
+            foundByModel = item.origin == Origin.MODEL, deadline = item.deadline(), reasons = reasons.map { it.text }, notes = item.noteList().map { it.text },
+            evidence = row.evidence.sortedBy { it.position }.map { ItemView.Cited(it.observationId, it.role, it.quote) },
+            lastAt = item.lastAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
+        )
+    }
+
+    private fun order() = ItemOrder.comparator<ItemView>({ it.priority }, { it.deadline }, { it.blocked }, { it.lastAt }, zone())
+
+    companion object {
+        const val TOP = 3
+
+        /** "Sam in #infra" for channels, "Sam, direct message" for everything that is not a channel. */
+        fun source(item: ItemView): String {
+            val sender = item.sender ?: return item.place
+            return if (item.place.startsWith("#")) "$sender in ${item.place}" else "$sender, ${item.place.replaceFirstChar { it.lowercase() }}"
+        }
+
+        val ItemView.isAction get() = kind == ItemKind.REQUEST || kind == ItemKind.BLOCKER
+
+        fun place(c: Conversation): String = when {
+            c.kind == ConversationKind.THREAD && c.channel != null -> "Thread in #${c.channel}"
+            c.channel != null -> "#${c.channel}"
+            c.kind == ConversationKind.DM -> "Direct message"
+            c.kind == ConversationKind.GROUP_DM -> "Group: ${c.label}"
+            c.label != null -> "${c.label} (type unknown)"
+            else -> "Unknown conversation"
+        }
+
+        fun message(row: ObservationRow, c: Conversation) = MessageView(
+            id = row.id, containerId = row.containerId, sender = if (row.fromSelf) "You" else row.sender ?: "Unknown sender", place = place(c), workspace = c.workspace,
+            text = row.text, sentAt = row.reportedAt, capturedAt = row.capturedAt, truncated = row.truncated, ambiguous = row.identity == Identity.AMBIGUOUS,
+            edited = row.revisionOf != null, source = c.source,
+        )
+    }
+}
