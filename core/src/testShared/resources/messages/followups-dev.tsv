@@ -1,0 +1,597 @@
+# dm Nadja
+09:04	Nadja	ask1	morning! could you sign off the March invoice from the cleaning company? it's sitting in your queue
+09:05	Nadja	about1	they charge interest from Friday on, that's why I'm nagging
+09:31	Nadja	-	super, thanks!
+
+# dm Tobias
+10:12	Tobias	over1	staging won't take my password since this morning, can you have a look?
+10:20	Tobias	about1	tried two browsers and incognito
+10:26	Tobias	end1	caps lock. I'm so sorry. forget I was here
+
+# channel support
+11:02	Ines	ask1	@ada a customer gets an empty file when he exports his orders, could you check what's going on there?
+11:03	Ines	about1	account 40217, browser doesn't seem to matter
+11:15	Femi	-	@ines did you answer the one about the wrong shipping address?
+11:16	Ines	-	yep, done this morning, she's happy
+
+# channel office
+08:40	Bruno	over1	@ada the printer on the third floor shows error 49 again, do you know the trick?
+08:52	Yuki	-	that thing hates us
+09:10	Bruno	end1	unplugged it for a full minute, it's printing now
+
+# dm Selma
+13:20	Selma	ask1	Hi Ada, would you mind proofreading the brochure before it goes to print?
+13:21	Selma	about1	draft isn't quite there yet, I'll ping you
+16:45	Selma	about1	ok it's final now, same link as before: https://files.example.com/brochure-v7
+16:45	Selma	about1	print shop needs it tomorrow at noon
+
+# thread backend
+14:10	Kofi	over1	@ada mind giving the retry change a review? it's 40 lines
+14:38	Marit	-	left two comments, nothing blocking
+15:02	Kofi	end1	Marit approved and it's merged, so you're off the hook
+
+# dm Raoul
+11:08	Raoul	ask1	I'm booking the flights to the supplier now, I need your passport number and the exact spelling of your name
+11:09	Raoul	about1	fare is only held till 18:00 today
+11:40	Raoul	about1	no, the one in the passport, not the ID card
+
+# channel lunch
+10:00	Olek	ask1	@ada how many veggies on your side for Thursday?
+10:04	Priya	-	for marketing it's 3 veggie, 1 no gluten
+10:05	Olek	-	noted, thanks Priya
+10:41	Femke	-	we're 5, all eat everything
+
+# dm Petra
+09:15	Petra	over1	Dear Ada, the lease extension still lacks your signature on page 9.
+09:16	Petra	about1	The landlord's lawyer is asking for it for the second time already.
+12:03	Petra	end1	Received, many thanks. I have just passed it on to him.
+
+# channel sales
+15:20	Gino	over1	@ada where do I find the reseller price list?
+15:33	Lotte	end1	@gino pinned in this channel, second from top
+15:34	Gino	-	oh wow, blind. thanks
+15:36	Lotte	news	careful though, everything in there goes up 4 percent on 1 May
+
+# dm Hamid
+08:55	Hamid	ask1	hey, can u add me to the finance folder
+08:55	Hamid	about1	says access denied
+08:56	Hamid	about1	I only need read
+08:58	Hamid	-	thx in advance!!
+
+# channel product
+16:01	Wren	ask1	Ada, which of the two onboarding variants would you pick?
+16:02	Wren	about1	A is the calm one, B has the progress bar
+16:30	Dario	about1	I'm team B fwiw
+16:31	Birte	-	has anyone seen my charger btw
+16:32	Dario	-	kitchen, next to the toaster
+16:44	Wren	about1	noted @dario, but Ada has the last word here
+
+# thread incidents
+03:12	Sanne	over1	@ada checkout is returning 502s, can you jump on?
+03:19	Sanne	about1	started right after the 3:05 deploy
+03:31	Viktor	end1	rolled back to the previous build, errors are gone
+03:33	Viktor	news	nobody deploys anything until we know why the health check passed
+03:36	Sanne	-	agreed. thanks Viktor, back to bed
+
+# dm Ottilie
+14:11	Ottilie	over1	Do you happen to have the phone number of the caterer from last year?
+14:50	Ottilie	end1	dug it out of an old invoice :)
+
+# channel facilities
+07:50	Marek	ask1	@ada can you open the loading gate at 10? the new desks are coming
+07:58	Marek	about1	driver just called, rather 11
+08:20	Ulla	-	does anybody know whose red bike blocks the ramp?
+08:22	Marek	-	that's Jonas's, I'll tell him
+08:23	Ulla	-	please do, I nearly fell over it
+10:35	Marek	about1	he's behind an accident now, 11:30 is more realistic
+
+# dm Chidi
+17:30	Chidi	ask1	When you have a minute: how did you find the candidate this morning? I need two lines for the file
+17:31	Chidi	about1	no rush, tomorrow is fine
+17:33	Chidi	-	have a nice evening!
+
+# dm Lena
+10:02	Lena	over1	can you resend the invite for the budget round? can't see it anywhere
+10:06	Lena	end1	there it is, was in the spam
+10:06	Lena	ask2	which figures do you want me to bring though?
+
+# channel web
+12:12	Pavel	ask1	@ada the contact form swallows umlauts, can you fix that?
+12:14	Pavel	about1	screenshot: https://files.example.com/shot-883
+12:20	deploybot	-	web 4.18.2 deployed to production
+12:41	Pavel	about1	just tried again with the new version, Müller still turns into M?ller
+
+# dm Ruben
+09:40	Ruben	over1	is the projector in room 4 free on Monday afternoon?
+09:58	Ruben	end1	ah good, then I'll take it. booked
+
+# channel marketing
+13:05	Ilse	ask1	@ada we need a group photo of your team for the about page, got one?
+15:47	Ilse	about1	oh that's a lovely one
+15:48	Ilse	about1	only it's 400 pixels wide and the header needs at least 1600. is there a bigger one?
+
+# dm Amadou
+11:11	Amadou	over1	Hello Ada, please approve my days off from 3 to 14 August, the system is waiting for you
+13:29	Amadou	end1	I see the green tick, thank you very much!
+13:30	Amadou	news	Just so you know, during this time nobody else here can do the customs papers
+
+# channel data
+10:25	Hilde	ask1	Ada, do the numbers on the churn dashboard look right to you? they jumped from 2 to 9 percent
+10:27	Hilde	about1	only since yesterday's import
+10:52	Theo	about1	I see the same on my side, so it isn't the browser
+11:30	Hilde	about1	the board sees this at 3, so it'd be good to know before
+11:52	Hilde	news	small shock: the board meets at 1 already, all of us should be in the room by then
+
+# dm Kasia
+15:00	Kasia	ask1	need your ok for the booth design, the stand builder starts cutting tonight
+15:01	Kasia	about1	PDF is in the fair folder, pages 2 and 3 are the relevant ones
+16:10	Kasia	about1	he can wait till tomorrow 9 after all
+
+# channel general
+09:00	Jonas	-	morning all, coffee machine is alive again
+09:12	Miriam	ask1	@ada would you do the short intro of the new colleagues on Monday? two minutes each
+09:14	Jonas	-	cake on Monday too, I'm baking
+09:15	Miriam	-	oh nice!!
+
+# thread design
+11:45	Enzo	ask1	@ada is the grey on the disabled buttons dark enough for you? contrast checker says 3.1
+11:50	Enzo	about1	could go to #6b6b6b, would be 5.3
+12:20	Birte	-	the icons are uploaded @enzo
+12:21	Enzo	-	top, merci
+
+# dm Gregor
+18:02	Gregor	over1	I locked myself out of the archive, have you still got the spare key?
+18:15	Gregor	end1	janitor was still around, I'm in
+18:15	Gregor	-	enjoy your evening
+
+# channel ops
+08:10	certwatch	about1	certificate for shop.example.com expires in 6 days
+08:31	Leif	ask1	@ada can you renew this one? I don't have the rights
+08:33	Leif	about1	last time it took two days until the registrar confirmed, so better soon
+
+# dm Yasmin
+10:33	Yasmin	over1	hi! what was the name of the hotel where we put the auditors last time?
+10:36	Yasmin	end1	right, the one by the canal! cheers
+
+# channel logistics
+06:45	Radu	over1	@ada pallet 7 has no delivery note, can you print one quick? truck is here
+06:52	Radu	about1	driver is giving me looks
+06:58	Swantje	end1	gave him one from the office, he's off
+06:59	Radu	-	legend
+
+# dm Frida
+13:13	Frida	ask1	Would you be up for giving the closing words at the volunteers' evening?
+13:40	Frida	about1	5 minutes max, nothing fancy
+13:52	Frida	about1	the 21st, starts at 19:00
+
+# dm Igor
+16:20	Igor	ask1	pls send me the logs of the payment service from yesterday 14-15h
+16:55	Igor	about1	got them but that's the day before, I need the 12th
+
+# channel hr
+11:00	Constanze	ask1	@ada your self-assessment is the last one missing. Could you hand it in by Wednesday?
+11:02	Constanze	about1	Template as in the previous year.
+11:20	Nils	-	@constanze is mine ok like that or too short?
+11:21	Constanze	-	Perfectly fine, Nils, all done on your side.
+
+# channel hotline
+14:00	Femi	over1	@ada does the basic plan include phone support? customer on the line
+14:02	Ines	end1	@femi no, only from the plus plan on
+14:03	Femi	-	:thumbsup: told him
+
+# dm Margarethe
+09:21	Margarethe	over1	Ada, the heating in my office is ice cold. Whom do I call?
+09:45	Margarethe	about1	Wearing my coat by now.
+11:30	Margarethe	end1	The technician was just here, it is getting warm.
+11:31	Margarethe	news	He says the boiler will not survive another winter, we should plan for a new one.
+
+# channel release
+15:15	Quentin	ask1	@ada can you write the two sentences for the changelog about the new filter?
+15:16	Quentin	-	@pavel same for the search please
+15:40	Pavel	-	done, it's in the doc
+15:41	Quentin	-	great, one down
+
+# dm Sven
+12:00	Sven	ask1	did you get around to testing the scanner app on the old tablet?
+12:01	Sven	about1	the one with the cracked corner
+14:30	Sven	about1	aha, interesting. and with the second barcode type?
+
+# thread hiring
+10:10	Rosalie	over1	Ada, shall we invite the second candidate as well?
+10:48	Rosalie	news	he just withdrew, took another offer. that leaves us with only one person for the final round next week
+
+# dm Bartek
+08:05	Bartek	over1	I'm ill, could you take my shift at the info desk today?
+08:19	Bartek	end1	Mona is jumping in, stay at your desk :)
+08:20	Bartek	-	going back to sleep
+
+# channel events
+17:05	Paloma	ask1	@ada could you ask your contact at the city hall whether we get the square on 9 June?
+17:20	Rik	-	tents are reserved btw
+17:22	Paloma	-	cool, one thing less to worry about
+17:40	Paloma	about1	if they want a fee, up to 400 is fine
+
+# dm Noor
+09:02	Noor	over1	new phone, old authenticator gone. can you reset my second factor?
+09:30	Noor	ask2	I'm back in, you're a star! the shared mailbox is missing now though, can you put it back for me?
+
+# dm Dagmar
+14:22	Dagmar	ask1	Ada, two receipts are missing from your trip in May: the taxi and the hotel breakfast.
+14:23	Dagmar	about1	Without them I can't close the month.
+14:40	Dagmar	about1	A photo is enough, no need for the paper.
+
+# channel mobile
+10:15	Tamsin	ask1	@ada the app crashes for me as soon as I open the calendar tab, can you look into it?
+10:16	Tamsin	about1	android 15, fresh install
+10:40	Tamsin	about1	seems fine after a reboot, sorry for the noise
+11:25	Tamsin	about1	hm no, it's back. three times in a row now
+
+# channel legal
+11:32	Auguste	over1	@ada please comment on the data processing agreement of the mailing provider until tomorrow.
+12:15	Auguste	news	Management has decided against this provider, so the document is moot.
+12:16	Auguste	-	Sorry for the back and forth.
+
+# dm Flavio
+16:03	Flavio	ask1	ciao Ada! I cut the interview with you to 90 seconds, tell me if you can live with it?
+16:04	Flavio	about1	https://video.example.com/w/interview-short
+16:04	Flavio	about1	sound is not mixed yet, ignore the hiss
+
+# channel team-north
+08:30	Solveig	over1	Ada, who has the van keys?
+08:34	Harm	end1	me, sorry, they're on my desk
+08:35	Solveig	-	coming to pick them up
+
+# dm Edda
+09:50	Edda	over1	could you give me a quote for the press text? one sentence, deadline is noon
+12:20	Edda	end1	had to let it go out without one, next time then
+12:21	Edda	news	the paper wants to visit us on the 17th with a photographer by the way
+
+# channel it-help
+13:01	Jorin	over1	@ada my second screen stays black, any idea?
+13:02	Jorin	about1	laptop sees it, the monitor says no signal
+13:09	Wanda	about1	swap the cable, those white ones are rubbish
+13:14	Jorin	end1	black cable, instant picture. thank you Wanda
+
+# dm Oskar
+10:44	Oskar	ask1	can you send a test event to our webhook? url is in the ticket
+10:59	Oskar	about1	arrived, but signature doesn't match. one more with the new secret pls
+11:03	Oskar	ask2	and what's the timeout on your side, 5 or 10 seconds?
+
+# channel accounting
+09:18	Lieselotte	over1	@ada do we have the VAT ID of the Danish customer somewhere?
+09:47	Lieselotte	end1	He wrote it in the footer of his mail. Case closed.
+
+# thread frontend
+15:30	Milo	ask1	@ada the date picker jumps a month back on click, could you reproduce that?
+15:42	Anouk	-	@milo your other fix for the tooltip works for me
+15:43	Milo	-	yay, closing that one
+15:44	Milo	about1	date picker only happens with the clock set to a US timezone it seems
+
+# dm Zuzana
+11:20	Zuzana	ask1	Hello Ada, please can you control if my english translation of the manual is not too strange?
+11:22	Zuzana	about1	It is only chapter 3, the others were made by agency.
+11:23	Zuzana	about1	I am not in hurry, until end of month is good.
+
+# channel green-office
+12:30	Tilda	over1	@ada can you water the plants on our floor while I'm away?
+12:34	Benno	end1	I'm in every day anyway, I'll do all floors
+12:35	Tilda	-	perfect, you're the best Benno
+
+# dm Malte
+19:10	Malte	ask1	hi Ada, long time! I'm applying for a new flat and need a letter that says I work with you, could you do that?
+19:12	Malte	about1	viewing is on Saturday so Friday would be great
+19:40	Malte	-	amazing, I owe you a coffee
+
+# channel partners
+14:05	Giulia	ask1	Ada, can you join the call with the partners from Portavela? they want to hear about the interface
+14:06	Giulia	about1	Tuesday 15:00, 30 min
+14:50	Giulia	news	they also told me they're changing their company name in July, so all contracts need an update
+
+# dm Simone
+08:15	Simone	over1	could you prepare one slide about the pilot for the 2 o'clock with the investors?
+09:05	Simone	news	no slide needed after all, they've moved us to the 11th. 10:00, in their office
+09:06	Simone	-	so relax
+
+# channel infra
+16:40	Dmitri	ask1	@ada I need a go from you before I run the migration on production
+16:42	Dmitri	about1	dry run took 14 minutes, table is locked for about 2
+17:15	Dmitri	about1	backup is finished too, so from my side everything is ready
+17:16	statusbot	-	nightly report: 0 failed jobs
+17:40	Dmitri	about1	after 20:00 traffic is low, that's when I'd like to start
+
+# dm Jules
+10:01	Jules	over1	the subdomain for the campaign doesn't resolve, did you set the record?
+10:07	Jules	about1	getting nxdomain from two networks
+10:55	Jules	end1	it needed some patience only, page loads now
+
+# channel photography
+13:44	Oona	ask1	@ada are you ok with your face being on the poster? need a written yes
+13:46	Oona	about1	it's this one https://files.example.com/poster-final-2
+14:10	Kees	-	mine's a yes!
+14:11	Oona	-	thanks Kees
+
+# dm Hedwig
+09:00	Hedwig	ask1	Ada, you are still down as fire warden for the second floor. Does that remain so?
+09:02	Hedwig	news	The drill is on the 26th at 10, please don't tell the others.
+09:03	Hedwig	about1	If not I need a name from you.
+
+# channel customer-success
+11:50	Imani	ask1	@ada can you release the refund for order 7731? the lady is quite upset
+12:10	Imani	about1	she's now writing in capitals
+12:32	Joost	about1	I tried, but it's 340 and my limit stops at 200
+12:33	Imani	about1	ok, told her it's coming today
+
+# dm Tariq
+15:25	Tariq	ask1	need a test account with admin rights
+15:26	Tariq	about1	for the training tomorrow
+15:49	Tariq	about1	login works, but it's a normal user, I don't see the admin menu
+
+# dm Carla
+08:48	Carla	ask1	Guest wifi code for today?
+08:51	Carla	about1	two visitors, they arrive at 11
+
+# channel standup
+09:30	Piet	-	yesterday: search index. today: more search index
+09:31	Annika	ask1	yesterday: customer visit. today: writing it up. @ada I'm blocked by the missing api key, can you create one?
+09:33	Piet	-	no blockers here
+09:35	Annika	about1	key needs write access for the orders part
+09:36	Piet	-	@annika how was the customer?
+09:37	Annika	-	friendly! there was cake
+
+# dm Anton
+12:12	Anton	ask1	do we have a loan laptop? mine goes to repair tomorrow
+12:13	Anton	about1	windows or mac, all the same to me
+12:20	Anton	about1	for a week probably
+12:31	Anton	-	you're saving me here
+
+# channel dev
+14:30	Rhea	over1	@ada the build on main is red since your commit, can you check?
+14:44	Rhea	about1	it's the date test
+15:01	Rhea	end1	my bad, not yours at all. the runner had the wrong clock, green again
+
+# thread budget
+10:20	Cornelius	ask1	Ada, please enter your travel costs for Q3 in the sheet, row 14.
+10:55	Ursel	-	Mine are in.
+10:56	Cornelius	-	Thank you Ursel.
+13:30	Cornelius	about1	I need the final version by Thursday instead of Friday, unfortunately.
+
+# dm Mei
+17:02	Mei	ask1	do we actually have a licence for the headline font? the agency is asking
+17:03	Mei	about1	they'd need the pdf, not just "yes"
+17:21	Mei	about1	ok tomorrow is early enough, thx for digging
+
+# channel purchasing
+10:08	Alfons	over1	@ada please choose a chair for your new colleague from the catalogue, I order at 2.
+13:55	Alfons	end1	Took the same model as for everyone else then, order is out.
+
+# dm Wolfram
+11:45	Wolfram	ask1	Dear Ada, the choir would like to rehearse in the canteen every second Tuesday from 18:30. Would you, as responsible for the rooms, agree?
+11:47	Wolfram	about1	We are about 25 people and would put the chairs back.
+11:52	Wolfram	about1	Drinks we bring ourselves.
+
+# channel warehouse
+07:15	Stelian	ask1	@ada scanner 4 no charge anymore, can you order new battery?
+07:16	Stelian	about1	type is BL-77, 3 pieces better
+07:40	Gudrun	-	who left the forklift in front of gate 2??
+07:41	Stelian	-	was me sorry moving it
+
+# dm Judith
+13:33	Judith	ask1	the calendar sync eats my appointments again, could you look at it?
+13:50	Judith	about1	oh wait, they're all there now. never mind!
+14:35	Judith	about1	I spoke too soon, tomorrow is completely empty again
+14:36	Judith	about1	nothing changed on my side in between
+14:52	Judith	news	and while we're at it, the room booking screen by the stairs has gone dark as well
+
+# channel newsletter
+15:10	Fenna	ask1	@ada I'm missing your paragraph on the summer school, 80 words
+15:12	Fenna	about1	picture I already have
+15:55	Lars	-	mine is in the draft now
+15:58	Fenna	-	great, love the headline
+
+# dm Emeka
+10:29	Emeka	over1	do you know if the bakery next door takes orders for 40 people?
+10:41	Emeka	end1	just walked over, they do :)
+
+# channel security
+09:05	Ragna	ask1	@ada please change the password of the shared mailbox, it was on a sticky note in the lobby
+09:06	Ragna	about1	not joking
+09:20	Ragna	news	also: from next Monday all of us have to use the password manager, no exceptions
+
+# dm Philippa
+08:58	Philippa	-	Good morning Ada, hope the weekend was nice!
+08:59	Philippa	ask1	Two things for the auditors: I need the list of everybody with a company card
+09:00	Philippa	over2	and the signed travel policy, the one from January
+09:26	Philippa	end2	The policy turned up in Oskar's drawer, please ignore that part.
+11:10	Philippa	about1	Names and card limits are sufficient, no numbers.
+
+# channel api-users
+13:12	Lucan	over1	@ada what's the rate limit on the public endpoint? docs don't say
+13:25	Lucan	about1	asking because we get 429 at around 100 per minute
+13:58	Marit	end1	120 per minute per key @lucan, I've just added it to the docs
+13:59	Lucan	-	that explains it, tyvm
+
+# dm Kjell
+15:45	Kjell	over1	hey ada are you driving to the workshop on friday? could use a lift
+15:46	Kjell	-	oops, wrong ada
+15:46	Kjell	end1	meant the other one, forget it :sweat_smile:
+
+# channel content
+10:30	Rosa	ask1	@ada could you give the text on the pricing page a once-over? especially the footnotes
+10:31	Rosa	about1	legal has seen it already, it's only about whether people understand it
+11:02	Bram	-	@rosa where's the image for the blog post?
+11:03	Rosa	-	in the usual folder, march_03
+13:40	Rosa	about1	small update: I've shortened footnote 2, so please read the new one
+13:41	Rosa	about1	page goes live Monday 6am whatever happens
+
+# dm Teun
+16:12	Teun	over1	the test database is down, are you doing something there?
+16:14	Teun	end1	ah, maintenance till five. understood, I'll wait
+
+# thread q4-planning
+09:20	Vesna	ask1	@ada how many days should we reserve for the redesign? rough guess is enough
+09:33	Jasper	-	my topics are 12 days altogether
+09:35	Vesna	-	@jasper noted
+10:10	Vesna	about1	I'll put 20 as a placeholder until you say otherwise
+
+# dm Lotta
+11:27	Lotta	over1	I can't reach the customer from Tannholm, do you have another number for her?
+11:55	Lotta	news	she called back herself. she's cancelling the second site, only Tannholm stays
+
+# channel bugs
+14:18	Tomasz	over1	@ada invoice pdf shows the old logo, could you replace it?
+14:19	reportbot	-	weekly digest: 14 new, 11 closed
+15:26	Tomasz	end1	confirmed on my side, new logo everywhere. closing the ticket
+15:27	Tomasz	ask2	@ada the footer has our old street too, would you change this in the same go?
+
+# dm Isaura
+09:36	Isaura	ask1	Ada, I would like to talk to you about my contract, when would suit you?
+09:37	Isaura	about1	nothing bad, don't worry
+09:58	Isaura	about1	Tuesday is difficult, I am in the training the whole day. Another proposal?
+
+# channel exhibition
+12:05	Leopold	ask1	@ada can you find out whether the lamp in case 3 may stay on overnight?
+12:06	Leopold	about1	the lender was very strict about light
+12:48	Aino	-	the labels for room 2 are back from the printer by the way
+12:49	Leopold	-	finally!
+14:30	Leopold	news	lender will come and look for himself on Thursday at 11
+
+# dm Corinna
+13:50	Corinna	over1	could you bring the big cable drum down to the courtyard?
+13:57	Corinna	end1	two strong men have just walked by, it's down here
+
+# channel crm
+09:44	Haruto	ask1	@ada could you merge the two records for the customer in Oberlund? I see them as double
+09:45	Haruto	about1	please keep the older one, it has the notes
+10:20	Greta	about1	and the phone number from the newer one, the other is dead
+10:21	Haruto	-	good catch @greta
+
+# dm Pascal
+17:44	Pascal	ask1	I've uploaded my first draft of the thesis chapter, would love your honest opinion
+17:45	Pascal	about1	be brutal
+17:46	Pascal	-	and thank you for taking the time, really
+18:30	Pascal	about1	ps: ignore section 4, my professor wants it gone
+
+# channel deploys
+11:14	Yara	over1	@ada can you press the button for the release? I've no permission in the new tool
+11:20	deploybot	end1	release 2.9.0 started by ada, finished in 4m 12s
+11:22	Yara	-	:rocket:
+
+# thread office-move
+14:02	Berit	ask1	@ada which team sits where on the new floor? movers need the plan with names
+14:05	Berit	about1	they label the boxes on the 8th
+14:21	Anders	about1	accounting wants the quiet corner, if that helps
+15:30	Berit	news	and the lift is reserved for us from 7 to 12 only, so everything heavy has to go first
+
+# dm Nuria
+10:16	Nuria	over1	heyy do you still have the slides from the talk in autumn?
+10:31	Nuria	about1	the ones with the map
+10:40	Nuria	end1	yesss exactly these, downloading
+10:41	Nuria	-	you had them faster than I could look for them haha
+
+# channel suppliers
+08:21	Mirko	over1	@ada the paper supplier wants a confirmation of the May order, can you write him?
+09:39	Mirko	news	he saw it himself in the portal, no mail necessary. but the delivery will be 5 days late, strike at the harbour
+
+# dm Astrid
+12:41	Astrid	ask1	my timesheet for April is locked and I forgot two days. Can you unlock it?
+12:42	Astrid	about1	14 and 15 April
+13:20	Astrid	about1	Thanks, I can get into April now, but the 14th is still grey
+
+# channel training
+15:05	Moira	ask1	Ada, you said you'd have the exercise files for the course. Can we get them before the weekend?
+15:06	Moira	about1	there are 14 participants now instead of 10
+15:30	Finn	-	I'll do the name tags
+15:31	Moira	-	lovely, thanks Finn
+
+# dm Renke
+07:48	Renke	over1	alarm at the warehouse is beeping. code??
+07:49	Renke	about1	urgent!!!
+07:51	Renke	end1	quiet now. uff
+07:55	Renke	news	the back door was open all night btw, somebody has to talk to the late shift
+
+# channel social
+16:22	Dalia	over1	@ada could you check the tone of this post before it goes out at 5?
+16:23	Dalia	about1	"we messed up, here's what we do about it"
+17:04	Dalia	end1	it's out. let's see what people say
+
+# dm Matteo
+11:33	Matteo	ask1	Ada scusa, the customer from the ferry company asks for the offer again. When can he have it?
+12:10	Matteo	about1	ok I tell him tomorrow afternoon
+12:11	Matteo	news	he has also a new boss since this week, Walther, we should write to him in future
+
+# channel kitchen
+12:01	Ulf	over1	@ada who do I ask about the broken dishwasher?
+12:03	Birgit	end1	already reported, technician comes at 2 @ulf
+12:04	Ulf	-	:+1:
+
+# dm Saskia
+14:47	Saskia	ask1	would you test the new booking flow for me? as a customer who's in a hurry
+14:49	Saskia	about1	link: https://preview.example.com/booking
+14:50	Saskia	about1	card number for testing is in the description
+15:36	Saskia	about1	had to restart the preview, it's reachable again now
+
+# channel analytics
+10:05	Koen	over1	@ada can you rerun last night's import? half of the shops are missing
+10:42	Koen	about1	28 of 61, to be precise
+11:18	Koen	ask2	all 61 there, numbers add up. could we get an alert for that, @ada? I'd rather not find out from the customer
+
+# thread website-relaunch
+13:00	Elif	over1	@ada do we need the old blog on the new site?
+13:22	Elif	end1	alright, archive only then. I'll tell the agency
+13:25	Joris	-	RIP blog
+13:26	Elif	-	haha
+
+# dm Wanda
+16:05	Wanda	ask1	can you talk to Henk about the overtime? he won't listen to me
+16:06	Wanda	about1	it's 34 hours by now
+16:07	Wanda	about1	please don't mention that it came from me
+
+# channel volunteers
+18:12	Josip	over1	@ada we are one driver short for Saturday morning, could you?
+18:40	Lale	end1	I can drive, have nothing planned
+18:41	Josip	-	super Lale, 7:30 at the depot
+18:42	Josip	news	@ada we start half an hour earlier than in the plan, for everybody
+
+# dm Desmond
+09:11	Desmond	ask1	Are you able to approve my purchase request for the microphone? Number 3318
+09:12	Desmond	about1	The shop has it on offer until Sunday
+10:48	Desmond	about1	It got rejected automatically because of the cost centre, I've resubmitted it with yours. New number is 3321
+
+# channel compliance
+11:11	Henrike	ask1	@ada the mandatory course on data protection is still open for you. Please complete it by the 30th.
+11:12	Henrike	about1	It takes about 40 minutes.
+11:15	Sami	-	I finished mine, where do I see the certificate?
+11:16	Henrike	-	Under "my records", Sami.
+
+# thread customer-visit
+09:03	Ophelia	over1	@ada could you give the visitors the tour through the lab at 4?
+13:17	Ophelia	end1	they've caught an earlier train and leave at 3, so no tour
+13:18	Ophelia	ask2	could you at least say hello at lunch? they asked for you by name
+
+# dm Rasmus
+13:28	Rasmus	over1	does the search ignore hyphens on purpose?
+13:35	Rasmus	end1	makes sense, will explain it to them like that
+13:36	Rasmus	over2	and is there a way to switch it off for one customer?
+13:52	Rasmus	end2	found the toggle, great
+
+# channel workshop-prep
+15:50	Anneli	ask1	@ada have you ordered the flipcharts, or shall I?
+15:51	Torben	-	markers are in my cupboard, take what you need
+15:52	Anneli	-	will do!
+15:58	Torben	-	the red ones are dry, just so nobody cries later
+16:20	Anneli	about1	I'd need to order before 6 to have them on time
+
+# channel backoffice
+10:50	Gesine	over1	@ada there's a parcel for you at the reception, would you pick it up? it's huge
+14:12	Gesine	end1	Thank you, we can use the door again :smile:
+
+# thread pricing
+16:15	Lorcan	ask1	Ada, can you live with 49 instead of 59 for the starter plan?
+16:20	Maud	about1	I'm fine with it, for the record
+16:48	Lorcan	news	heads up, the other two plans stay as they are until autumn, that's decided
+16:49	Lorcan	about1	so only your yes is missing
+
+# channel field-service
+07:32	Egon	ask1	@ada customer in Skarvik has no hot water again, can you see on the remote what the pump does?
+07:33	Egon	about1	I'm there in 40 min
+08:15	Egon	about1	pump runs again after I hit it, but I don't trust it. still want to know what the log says

@@ -29,6 +29,8 @@ class ConversationSet(tsv: String) {
     class Score {
         /** Matters that still need Ada, and how many of them are at the top. */
         var asked = 0; var found = 0
+        /** Those that are not at the top because a later message was taken for their end. The worst mistake of all. */
+        var sunk = 0
         /** Further entries at the top for a matter that is already there. */
         var twice = 0
         /** Entries at the top that belong to nothing Ada was asked for. */
@@ -37,6 +39,8 @@ class ConversationSet(tsv: String) {
         var settled = 0; var settledOnTop = 0
         /** Matters found that need another message to be understood, and how many entries bring one along. */
         var unclear = 0; var explained = 0
+        /** Messages that are worth knowing whatever happens to the request, and how many of them have an entry of their own. */
+        var news = 0; var newsSeen = 0
         val mistakes = ArrayList<String>()
 
         fun add(case: Case, items: List<DerivedItem>) {
@@ -60,7 +64,12 @@ class ConversationSet(tsv: String) {
                     continue
                 }
                 asked++
-                if (here.isEmpty()) { note("MISSED"); continue }
+                if (here.isEmpty()) {
+                    val sank = items.any { item -> item.reasons.any { it.code.name in OVER } && item.evidence.any { order[it.observationId] in matter.lines } }
+                    if (sank) sunk++
+                    note(if (sank) "SUNK" else "MISSED")
+                    continue
+                }
                 found++
                 if (here.size > 1) { twice += here.size - 1; note("TWICE") }
                 if (matter.context.isNotEmpty()) {
@@ -68,13 +77,18 @@ class ConversationSet(tsv: String) {
                     if (here.any { i -> cited[i].any(matter.context::contains) }) explained++ else note("UNEXPLAINED")
                 }
             }
+            for ((i, label) in case.labels.withIndex()) if (label == "news") {
+                news++
+                if (items.any { it.priority <= Priority.P2 && order[it.evidence.first().observationId] == i }) newsSeen++ else note("UNSEEN")
+            }
             val none = cited.indices - taken
             if (none.isNotEmpty()) { wrong += none.size; note("WRONG") }
         }
 
         fun line(prefix: String = "") = listOf(
-            "asked" to asked, "found" to found, "missed" to asked - found, "twice" to twice, "wrong" to wrong,
+            "asked" to asked, "found" to found, "missed" to asked - found, "sunk" to sunk, "twice" to twice, "wrong" to wrong,
             "settled" to settled, "still_on_top" to settledOnTop, "needs_context" to unclear, "with_context" to explained,
+            "news" to news, "news_seen" to newsSeen,
         ).joinToString(" ") { (name, value) -> "$prefix$name=$value" }
 
         override fun toString() = line()
@@ -107,6 +121,7 @@ class ConversationSet(tsv: String) {
     fun score(rank: (Case) -> List<DerivedItem>) = Score().also { score -> cases.forEach { score.add(it, rank(it)) } }
 
     private companion object {
+        val OVER = setOf("SETTLED", "WITHDRAWN")
         val LABEL = Regex("(ask|about|over|end)(\\d)")
         val DAY: Instant = Instant.parse("2026-12-23T00:00:00Z")
     }

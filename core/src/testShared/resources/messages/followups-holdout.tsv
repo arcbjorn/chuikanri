@@ -1,0 +1,591 @@
+# dm Aurelio
+09:26	Aurelio	ask1	Ada, the lighting plan for the premiere: can you put your cues in before the technicians start hanging lamps?
+09:27	Aurelio	about1	act two is the empty part
+10:05	Aurelio	about1	they begin at four, not at six as I wrote yesterday
+
+# channel ci
+11:32	Sibyl	over1	@ada the integration job hangs at 97 percent for me, seen that before?
+11:35	Sibyl	about1	third time today
+12:02	Sibyl	end1	was on the old base branch. rebased, sails through
+
+# dm Brigid
+14:06	Brigid	over1	Hello Ada, the grades of group B aren't in the system yet and the parents are phoning. When can I expect them?
+15:31	Brigid	end1	They have just appeared. That takes a lot of pressure off me!
+15:33	Brigid	news	The certificate conference has been brought forward to 2 July, 13:00.
+
+# channel radio-show
+10:11	Ignace	ask1	@ada can you record the trailer again? the word "tomorrow" got swallowed
+10:12	Ignace	about1	studio 2 is yours from three to four
+10:30	Mette	-	who took my headphones?
+10:31	Ignace	-	look on the piano @mette
+
+# dm Casper
+08:14	Casper	ask1	my payslip says 0 vacation days left. That can't be right, can it?
+08:15	Casper	about1	I had 11 in June and haven't been away since
+08:52	Casper	-	cheers, much appreciated
+
+# thread memory-usage
+13:07	Ludmila	ask1	@ada worker 3 eats up its RAM since the update, any theory?
+13:40	Ludmila	about1	flat line for half an hour now, looks like it was a one-off
+15:22	Ludmila	about1	scratch that, 91 percent and climbing
+15:24	Ludmila	about1	heap dump: https://dumps.example.com/w3-1522
+
+# channel reception
+09:48	Hortense	over1	@ada a gentleman is waiting for you downstairs, shall I send him up?
+09:55	Hortense	end1	He had the wrong building, poor man. He's gone.
+
+# dm Delphine
+16:18	Delphine	ask1	the foundation wants a one-page budget justification for our application. that's your corner, right?
+16:20	Delphine	about1	template attached
+16:21	Delphine	about1	haha forgot the attachment, now it's there
+16:40	Delphine	-	you're wonderful
+
+# channel subtitles
+12:25	Ivo	over1	Ada, line 212 in the film: "bank" as in money or as in river?
+12:29	Ivo	end1	river, got it. saves the whole scene
+
+# dm Einar
+07:33	Einar	over1	landed, no mobile data here. did you book roaming for my number?
+07:41	Einar	end1	it was the setting for abroad, I'm online
+07:42	Einar	ask2	which exit is the driver waiting at?
+
+# channel lab
+15:14	Xenia	ask1	@ada could you countersign the protocol for sample series K?
+15:15	Xenia	about1	without the second signature the series doesn't count
+15:51	Raimund	-	fridge 2 is defrosted, you can put things back
+15:52	Xenia	-	great, will move mine
+
+# dm Fabian
+10:37	Fabian	over1	quick one: does the boat trip need life jackets for kids or do they have them on board?
+11:20	Fabian	news	skipper says he's got all sizes, but he can only take 18 of us, not 22
+
+# channel payments
+09:07	Oluwaseun	ask1	@ada the bank wants a second person to release the salary run, can you do it?
+09:08	Oluwaseun	about1	cutoff is 14:00
+09:09	Oluwaseun	about1	the app on your phone will ask you for a code
+11:46	Oluwaseun	about1	bump
+
+# dm Gwendolyn
+17:12	Gwendolyn	ask1	Dear Ada, would you be so kind as to write a few lines for Herbert's farewell book?
+17:14	Gwendolyn	about1	It is lying in my office, second drawer.
+17:15	Gwendolyn	about1	There is still time, he leaves only at the end of the month.
+
+# channel search
+14:33	Quirin	ask1	@ada the suggestions come in without prices, is that meant to be like this?
+14:58	Quirin	about1	only for logged-out users
+15:09	Noemi	about1	that's my doing, forgot a flag. switched it back
+15:10	Quirin	about1	there they are, thx noemi
+15:44	Quirin	about1	cleared my cache and the prices have vanished again...
+
+# dm Halvard
+12:55	Halvard	ask1	Can I have the measurements of the shop window? Width, height, depth.
+12:57	Halvard	about1	centimetres are ok
+13:30	Halvard	about1	hm, that's only two numbers. how deep is it?
+
+# channel gym-hall
+18:20	Renata	ask1	@ada do you have a referee for us on Sunday? ours broke his foot
+19:02	Valentin	about1	my brother could whistle, but he has to leave at half-time
+19:03	Renata	about1	I'll take him for the first half. leaves the second
+
+# thread api-versioning
+10:44	Shirin	ask1	@ada can we drop v1 of the orders endpoint in June or does somebody of yours still use it?
+10:51	Lazlo	about1	on our side nothing calls it any more
+11:15	Shirin	about1	the logs still show about 40 calls a day from your network
+
+# dm Ilona
+09:59	Ilona	over1	may I borrow your bike for lunch?
+10:16	Ilona	end1	it started pouring, I'm eating here
+10:16	Ilona	-	thanks though :)
+
+# channel insurance
+11:27	Theodor	ask1	@ada we need the exact time the water came through the ceiling. For the claim.
+11:29	Theodor	about1	And photos, if anyone took some.
+12:14	Saga	about1	I've got two pictures from the corridor, sending them to Theodor
+12:16	Theodor	about1	Good, so only the time is lacking.
+
+# dm Jarmila
+15:36	Jarmila	over1	Ada please, I don't find the form for parental leave, where is it hiding?
+15:48	Jarmila	end1	I was in the wrong menu, have it now, sorry for disturb
+15:50	Jarmila	news	and so you know it from me first: I will be away from November :)
+
+# channel greenhouse
+06:58	Tibor	over1	@ada pump 2 makes no pressure, can you restart it from remote?
+07:05	Tibor	about1	tomatoes look sad already
+07:22	Tibor	end1	leaf in the filter. runs like new
+
+# dm Kester
+13:03	Kester	ask1	wdyt about the name "Lantern" for the new tool?
+13:04	Kester	about1	other candidates are Pebble and Harbor
+13:05	Kester	about1	got to tell the agency by tonight
+
+# channel mobile-release
+16:07	Paz	ask1	@ada store review asks for a demo login, could you make one that doesn't expire?
+16:09	Paz	about1	they rejected us last time because it had expired
+16:33	storebot	-	build 311 uploaded
+16:50	Paz	about1	if we don't get through by the 19th we miss the summer campaign
+
+# dm Leocadia
+08:27	Leocadia	over1	Good morning! Would you have the dial-in for the hearing at nine?
+08:44	Leocadia	end1	My colleague has forwarded it to me, so I'm set.
+
+# channel print-shop
+10:22	Anselm	over1	@ada CMYK or RGB for the banner file?
+10:24	Dorit	end1	always CMYK here @anselm, there's a sheet on the wall
+10:25	Anselm	-	and I walk past it every day
+
+# dm Mortimer
+14:50	Mortimer	ask1	Any progress on the noise complaint from the neighbours?
+14:51	Mortimer	about1	They wrote again, now with a copy to the council.
+15:20	Mortimer	news	The council's inspector will drop by next Tuesday between 8 and 10.
+
+# thread cookie-banner
+12:38	Zelda	over1	@ada is the banner allowed to come up again after a month?
+13:04	Zelda	end1	legal says twelve months at the earliest, that answers it
+13:05	Zelda	ask2	would you set the lifetime to a year then?
+
+# dm Nikolai
+11:01	Nikolai	ask1	ada, need remote access to machine 12, customer waits
+11:02	Nikolai	about1	serial is 5520-C
+11:19	Nikolai	about1	tunnel opens but it ask for user and password
+
+# channel onboarding
+09:16	Evelina	ask1	@ada would you be the buddy for the new developer? first two weeks, lunch included
+09:18	Evelina	about1	she starts on 1 September
+09:40	Marcel	-	I had Ada as buddy, can recommend :smile:
+09:41	Evelina	-	see!
+
+# dm Ombeline
+16:44	Ombeline	over1	could you look over my speech tonight?
+19:26	Ombeline	end1	my sister went through it with me, it's good now I think
+19:27	Ombeline	-	wish me luck!
+
+# channel roof
+07:20	Gerulf	over1	@ada the scaffolders want to know if they may use the yard, may they?
+07:46	Gerulf	end1	they're standing in the street now, also fine
+07:47	Gerulf	news	the noise starts at 7 every day this week, maybe work from home
+
+# dm Priscilla
+10:09	Priscilla	ask1	Would you send me your slides beforehand so that the interpreters can prepare?
+10:10	Priscilla	about1	Unfinished is no problem at all.
+13:12	Priscilla	about1	They've arrived, but the notes are missing, and those are what the interpreters read from.
+
+# channel queue-alerts
+22:14	queuewatch	about1	dead letters above 500
+22:20	Ansgar	ask1	@ada those are your mails I think, can you see why they bounce?
+22:41	queuewatch	-	disk usage back to normal on node 2
+22:43	Ansgar	about1	still growing, 730 now
+
+# dm Roderick
+12:18	Roderick	over1	is 85 euros a night alright for the hotel?
+12:26	Roderick	end1	done, two nights, breakfast included
+12:27	Roderick	about1	confirmation comes by mail
+
+# thread icons
+15:02	Yuna	ask1	@ada could you export the arrow icons once more, without the white background?
+15:03	Yuna	about1	need svg, png is too blurry
+15:18	Lasse	-	@yuna the spacing on the cards is fixed btw
+15:19	Yuna	-	sweet, looks right to me
+
+# channel debtors
+13:26	Adelheid	ask1	@ada may I send the second reminder to the furniture shop?
+14:41	Adelheid	about1	The amount has come in this minute, no reminder then.
+14:58	Adelheid	about1	Correction, that was the other furniture shop. So the question stands.
+
+# dm Salvatore
+18:33	Salvatore	ask1	Ada bella, can we move our one-to-one? my son has his school play
+18:34	Salvatore	about1	I could do Wednesday from ten or Friday whole day
+18:50	Salvatore	-	grazie, you save my family life
+
+# channel press
+08:55	Clemence	over1	@ada there's a journalist on the phone who wants a statement on the outage. Will you take it?
+09:01	Clemence	end1	Director has taken the call himself.
+09:02	Clemence	news	From today on all press questions go through him, he says. Nobody else speaks to them.
+
+# dm Tamar
+11:14	Tamar	ask1	can you sanity check my SQL? it returns more rows than there are customers
+11:15	Tamar	about1	https://paste.example.com/q/7hd2
+11:33	Tamar	about1	removed one of the joins, still 200 too many
+
+# channel archive
+14:12	Ludger	ask1	@ada the box with the 1987 photographs, is it with you?
+14:15	Ludger	about1	grey, with a blue ribbon
+14:55	Hanne	about1	not in the reading room, I checked
+15:30	Ludger	news	The family wants it back by the end of May, they've terminated the loan.
+
+# dm Ulrike
+09:33	Ulrike	ask1	My access card doesn't open the garage any more, could you activate it?
+09:50	Ulrike	about1	the barrier went up like nothing ever happened :D
+17:35	Ulrike	about1	and now it won't let me out. greetings from level minus 1
+
+# channel load-tests
+17:16	Bo	ask1	@ada tell me when I can hit your service with 5k requests per second?
+17:18	Bo	about1	takes ten minutes, any evening works
+17:25	Ximena	-	not tonight for ours please, we have a demo
+17:26	Bo	-	sure, yours only next week
+
+# dm Verena
+15:08	Verena	over1	Would you have a photo of the old sign? The one before the renovation
+15:29	Verena	end1	My husband had one on his phone, of all people
+15:31	Verena	-	have a good one!
+
+# thread podcast
+10:27	Emrys	ask1	Ada, which of the three intros do you like best?
+10:28	Emrys	about1	headphones on, the second one starts very quietly
+11:44	Emrys	about1	number 1 is out, we don't get the rights for the music
+11:50	Fleur	about1	then 3 for me
+
+# dm Waldo
+13:42	Waldo	ask1	van 3 needs its inspection this month, will you make the appointment?
+13:43	Waldo	about1	garage opens at 7, number is on the sun visor
+14:30	Waldo	news	and somebody drove into the left mirror, it hangs by the cable
+
+# channel accessibility
+11:38	Marguerite	over1	@ada the screen reader reads every price twice, can you make it stop?
+13:50	Marguerite	ask2	Listened again: once, clear and calm. Next on my list, @ada: the menu can't be left with the keyboard, would you free me?
+
+# dm Xaver
+07:11	Xaver	over1	bus is stuck, could you open up the shop for me?
+07:24	Xaver	end1	moving again, I'll make it by 8
+
+# channel secret-santa
+16:15	Pippa	ask1	@ada you haven't drawn a name yet! hat is at my desk
+16:16	Pippa	about1	only three slips left
+16:28	Tycho	-	what's the limit again, 10 or 15?
+16:29	Pippa	-	15, tycho
+
+# dm Yorick
+20:07	Yorick	ask1	u there? the livestream has no sound
+20:08	Yorick	about1	180 people watching
+20:10	Yorick	about1	channel 3 and 4 show signal, but nothing goes out
+
+# channel tenders
+09:42	Eberhard	over1	@ada for the town's tender we would need three references from you by Friday.
+11:58	Eberhard	news	We are not going to bid. The penalty clauses are absurd.
+11:59	Eberhard	-	Thank you to all who had already started.
+
+# dm Zofia
+12:04	Zofia	over1	do u have the colour code of our green
+12:05	Zofia	ask2	ok 2F6B4F copied, and the font?
+12:06	Zofia	about2	headline and text
+
+# thread timezone-bug
+08:39	Aziz	over1	@ada customers on the islands see their bookings one hour late, could it be your formatter?
+09:12	Aziz	about1	only for dates after the clock change
+10:50	Runa	end1	wasn't Ada's part, our cache kept the old offset. Fix is out, the islands confirmed
+10:51	Aziz	-	thank you Runa, that was fast
+
+# channel canteen
+10:18	Bertil	ask1	@ada how many portions for your seminar on Wednesday, and any allergies?
+10:19	Bertil	about1	I shop tomorrow morning
+10:47	Isolde	-	ours is cancelled, so zero for me
+10:48	Bertil	-	thanks Isolde
+
+# dm Annegret
+14:27	Annegret	ask1	Ada, I would need your bank details for the travel refund.
+14:28	Annegret	about1	The ones on file bounce, apparently you've changed banks.
+14:29	Annegret	about1	Please by phone, not in here.
+
+# channel feature-flags
+12:51	Devika	over1	@ada can the flag for the old checkout be deleted?
+13:33	Devika	end1	gone, with 300 lines of dead code. feels great
+13:34	Corin	-	:clap:
+
+# dm Balthasar
+17:20	Balthasar	ask1	I've got two tickets for the trade show in Marlund, interested?
+17:22	Balthasar	about1	27 February, we'd go by train
+17:23	Balthasar	about1	have to register names by Monday
+
+# channel pilot-school
+09:05	Ottokar	over1	@ada tablets of class 7b don't get into the network, can you help?
+09:21	Ottokar	about1	the password was changed on Friday it seems
+09:38	Ottokar	end1	typed the new one into all 26 of them, kids are working
+09:40	Ottokar	ask2	@ada could that be announced beforehand next time? I lost half a lesson
+
+# dm Cosima
+11:49	Cosima	over1	I'm at the wholesaler's, do we need more candles?
+11:58	Cosima	end1	ok took 4 boxes
+
+# channel helpdesk
+15:55	Rowan	ask1	@ada ticket 9120 has been sitting with you for a week, what do I tell the man?
+15:57	Rowan	about1	it's the one with the double charge
+16:22	Rowan	-	@milena yours I've closed, she was happy with the voucher
+16:23	Milena	-	great!
+
+# dm Domenico
+10:55	Domenico	ask1	Ada, the ceramics oven, who has permission to fire it on weekends?
+10:56	Domenico	about1	I ask because it was warm this morning
+11:30	Domenico	about1	no, not me and not the students
+11:31	Domenico	news	from now on I lock the electric cabinet, key is with me
+
+# channel bookkeeping
+08:33	Hildegard	over1	Ada, please split invoice 2207 into material and labour, I can't book it otherwise.
+10:02	Hildegard	end1	Both parts are booked. That's March complete.
+10:03	Hildegard	-	Coffee's on me.
+
+# dm Eskil
+16:29	Eskil	over1	got a minute? my merge conflict is out of control
+16:51	Eskil	end1	threw my branch away and started over, was quicker
+16:52	Eskil	-	sorry for the ping
+
+# thread logo-usage
+13:14	Philomena	ask1	@ada may the partner put our logo on their truck? they've asked twice
+13:16	Philomena	about1	mock-up is here: https://files.example.com/truck-side
+14:03	Philomena	about1	they'd also accept black and white
+
+# dm Freya
+09:22	Freya	ask1	hii could you write down for me how the vacation handover works? I'm lost
+09:24	Freya	about1	only bullet points
+09:41	Freya	about1	oh good, I'll wait for it then
+09:42	Freya	news	my last day before the break is already Wednesday, not Friday
+
+# channel sensors
+05:52	Ragnhild	over1	@ada freezer 6 reports minus 4, is the sensor off or do I have to move the vaccines?
+05:58	Ragnhild	about1	door was closed
+06:10	Ragnhild	end1	moved everything into freezer 2, safe is safe
+06:12	Ragnhild	ask2	please have the sensor checked anyway @ada, second time this month
+
+# dm Gideon
+14:01	Gideon	ask1	how long do we have to keep the call recordings?
+14:03	Gideon	about1	a customer requests deletion and I don't want to do something wrong
+14:26	Gideon	about1	he set us a deadline till the 12th
+
+# channel christmas-market
+17:41	Swanhild	over1	@ada could you take the stall from 5 to 7 on Saturday?
+18:05	Swanhild	news	the market is called off, storm warning. we may get a place on the 20th as a replacement
+
+# dm Hyacinth
+11:07	Hyacinth	over1	Sorry to bother you, could you tell me how one says "Wojciech"? He's coming at 12
+11:10	Hyacinth	end1	"Voy-tchekh", practising. Bless you!
+
+# channel backups
+07:02	backupd	-	snapshot finished, 412 GB
+07:30	Jorunn	ask1	@ada could you try to restore one of these? nobody has done it since spring
+07:32	Jorunn	about1	the small customer database would do
+08:15	Jorunn	about1	space for it is on host 9, I've cleared 500 GB for you
+
+# dm Isidor
+15:43	Isidor	ask1	Please don't forget the minutes of the works council meeting
+15:44	Isidor	about1	You were the one writing, if I remember rightly?
+16:10	Isidor	about1	No hurry then, get well first.
+
+# channel illustrations
+13:21	Lieke	over1	@ada do you still want the fox on the error page? I'd draw it this week
+13:59	Lieke	end1	got it, a hedgehog instead. on it
+14:00	Lieke	-	best job ever
+
+# dm Jacinta
+08:40	Jacinta	-	heyyy
+08:40	Jacinta	-	back from holidays, 900 mails, help
+08:42	Jacinta	ask1	which of the reports did you want me to finish first?
+08:43	Jacinta	over2	and is the staff meeting today or tomorrow?
+08:47	Jacinta	end2	today, ok ok I'm running
+08:58	Jacinta	about1	you're here in the meeting, tell me afterwards about the reports
+
+# channel sync-errors
+10:03	Matthijs	ask1	@ada articles from the till don't show up in the web shop since noon yesterday, where should I start looking?
+10:05	syncbot	about1	error 17: schema mismatch in field "unit"
+10:07	Matthijs	about1	that's the error I get every 5 minutes
+10:31	Oda	-	does anyone have an adapter for the old beamer?
+10:33	Matthijs	-	drawer under the window, oda
+11:09	Matthijs	about1	corrected the unit for one article by hand and it went over. there are 1,300 more
+
+# dm Konstanty
+13:15	Konstanty	over1	We need a witness at the notary at 16:00, are you free?
+13:48	Konstanty	end1	My brother-in-law comes along, you can stay at work.
+13:49	Konstanty	-	But thank you for thinking about it.
+
+# channel usability
+09:52	Liesbeth	ask1	@ada could you watch session 3 and note where she gives up?
+09:53	Liesbeth	about1	minute 12 onwards is the good part
+10:10	Sorley	-	sessions 1 and 2 are written up
+10:11	Liesbeth	-	speedy! ty
+14:27	Liesbeth	about1	the recording had no picture for a while, that's repaired
+14:28	Liesbeth	news	participant 5 cancelled, so we present with four on Friday
+
+# dm Bonifaz
+16:36	Bonifaz	ask1	The tax adviser asks if the car is used privately too. What shall I answer?
+16:38	Bonifaz	about1	he needs percent
+16:59	Bonifaz	about1	and since when? he's a precise man
+
+# thread staging-data
+11:06	Tirza	over1	@ada can you anonymise the customer table before we copy it?
+11:20	Tirza	about1	names and emails would do
+11:58	Odhran	end1	there's a script for that in tools, I ran it, output is on the share
+12:00	Tirza	-	checked ten rows, nobody recognisable. good to go
+
+# dm Evander
+19:20	Evander	ask1	how did you do that thing with the two calendars side by side
+19:21	Evander	about1	in the meeting today I mean
+19:22	Evander	about1	looked for it for 20 min now
+
+# channel boat-club
+15:33	Ragna	over1	@ada do you still need the trailer or may I lend it to the scouts?
+15:59	Ragna	end1	then off it goes. they bring it back on Sunday
+16:00	Ragna	news	the slipway is closed from the 3rd on by the way, they're rebuilding it
+
+# dm Ingeborg
+09:14	Ingeborg	ask1	Dear Ada, unfortunately I cannot open your attachment, it says "damaged". Would you kindly send it once more?
+09:40	Ingeborg	about1	Now I have two files, and neither opens. Perhaps as a PDF?
+
+# channel recruiting
+14:08	Casimir	over1	@ada two sentences on why people like working in your team, for the job ad?
+14:52	Casimir	about1	yours are short and honest, I like it
+14:53	Casimir	end1	ad is online
+14:54	Casimir	ask2	first applicant could come on the 6th at 9, would you join the talk?
+
+# dm Lysander
+22:41	Lysander	ask1	your alert woke me up. do I have to do something or can it wait
+22:43	Lysander	about1	"replica lag 340s"
+22:58	Lysander	about1	lag is at 20 now, falling
+23:10	Lysander	about1	and up again, 600. not sleeping then
+
+# channel visitors
+08:19	Odette	over1	@ada which name goes on your guest's badge?
+08:24	Odette	end1	printed, it's lying at the counter
+08:25	Odette	news	new rule from the building management: guests have to be accompanied at all times
+
+# dm Radomir
+12:32	Radomir	ask1	hello, I made the drawing for the bracket new, 4 mm thicker. Is ok for you?
+12:33	Radomir	about1	before it broke on the edge
+12:34	Radomir	about1	the machine is free until 15h, after this only next week
+
+# channel paint-course
+17:02	Philine	ask1	Ada, could you ask the parents of your group for the health forms?
+17:04	Philine	about1	six are still outstanding
+17:30	Arvo	-	mine are complete
+17:31	Philine	-	gold star for Arvo
+17:55	Philine	news	the pool will be half a metre shallower from Monday, so no diving
+
+# dm Serafina
+10:46	Serafina	over1	is it you who has the stamp?
+10:59	Serafina	end1	nvm, sat on it
+10:59	Serafina	-	literally
+
+# channel sdk
+13:36	Teodor	ask1	@ada would you accept a patch that makes the timeout configurable?
+13:37	Teodor	about1	I'd write it, tests included
+13:55	Wilma	-	@teodor your doc fix is merged
+13:56	Teodor	-	thank you kindly
+15:21	Teodor	about1	put it up already, so you can judge from the code: https://git.example.com/sdk/merge/88
+
+# dm Balint
+07:57	Balint	over1	Ada, what do I do with a delivery for "Studio 9"? We don't have a studio 9
+08:20	Balint	end1	it belongs to the neighbours, they took it
+08:21	Balint	-	32 boxes of glitter. glad it's not ours
+
+# thread retention
+16:11	Annelie	ask1	@ada after how many months do you delete inactive accounts on your side?
+16:12	Annelie	about1	I'm writing the paragraph for the privacy notice
+16:40	Gustav	about1	billing keeps them ten years, but that's the law
+16:41	Annelie	-	got yours, Gustav
+16:44	Annelie	about1	leaving a gap in the paragraph for Ada's number
+
+# dm Clothilde
+11:24	Clothilde	over1	Could you ring me back? It's about the flowers for the jubilee
+11:52	Clothilde	ask2	Nice talking to you, roses it is! One thing I forgot: who gives the bouquet to the boss, you or me?
+
+# channel network
+09:29	Ferran	over1	@ada vpn throws me out every ten minutes, is it only me?
+09:31	Undine	about1	no, same here
+09:33	Ferran	about1	good to know I'm not crazy
+10:17	netwatch	end1	resolved: vpn gateway instability, duration 58 min
+10:20	Ferran	-	holding for 3 min already, new record
+
+# dm Thaddeus
+15:19	Thaddeus	ask1	I'd like to nominate you for the works council. Would you stand?
+15:20	Thaddeus	about1	Think it over calmly.
+15:22	Thaddeus	about1	The list closes on 14 March at noon, the signature has to be on paper
+
+# channel inventory
+06:35	Ruta	over1	@ada system says 40 helmets, shelf says 12. can you correct the number?
+06:58	Ruta	end1	28 were behind the ladders. system was right, I take everything back
+07:00	Ruta	-	counting is hard before coffee
+
+# dm Hadrian
+14:38	Hadrian	ask1	could you introduce me to the woman from the museum you were talking to?
+14:39	Hadrian	about1	Mail is enough, two lines
+15:04	Hadrian	-	fantastic, I'm looking forward to it
+
+# channel music-school
+16:46	Eulalia	over1	@ada the piano in room 2 is out of tune again, could you call the tuner?
+17:20	Eulalia	end1	he was in the house for the grand piano anyway and did ours too
+17:21	Eulalia	news	he recommends not putting it next to the radiator, so rooms 2 and 5 will be swapped in the holidays
+
+# dm Orsolya
+10:08	Orsolya	ask1	Ada, on the contract for the summer house there is a wrong year. 2025 instead of 2026. Can you change it?
+10:09	Orsolya	about1	Page 1 and also on the last
+10:55	Orsolya	about1	The last page is right now. Page 1 still says 2025
+
+# channel tram-ads
+11:42	Florin	ask1	@ada slogan with or without full stop?
+11:43	Florin	about1	goes on 14 trams so please think twice :sweat_smile:
+12:15	Mireille	about1	without, looks more modern
+12:16	Florin	about1	I'd rather hear it from the boss of commas
+
+# dm Winnifred
+13:27	Winnifred	over1	Hi Ada, would you have time to show me how the label printer works?
+14:10	Winnifred	end1	There's a video, and a good one. First sheet is printed!
+14:12	Winnifred	news	we're on the last roll of labels though, 200 left
+
+# thread dark-mode
+09:41	Kalle	ask1	@ada should dark mode follow the system or be a switch in the settings?
+09:45	Kalle	about1	both would cost two more days
+10:20	Ayumi	-	kalle, the charts are readable now in dark
+10:22	Kalle	-	nice, crossing that off
+10:23	Kalle	about1	so the only thing I'm waiting for is the decision from Ada
+
+# channel shuttle
+18:51	Ambros	over1	@ada when does the last shuttle go from the fairground?
+18:53	Ivka	about1	22:40, @ambros, from gate north
+18:55	Ambros	end1	22:40 is still last year's, I've just asked the driver: 21:50!
+
+# dm Leontine
+08:06	Leontine	ask1	my mic died and I'm on air in 40 minutes, can I have yours?
+08:08	Leontine	about1	I'm on the 4th floor
+08:09	Leontine	-	angel!!!
+
+# channel data-requests
+10:37	Bertrand	over1	@ada could I get last year's visitor numbers per month? it's for the city
+13:16	Bertrand	end1	exactly the table I'd dreamt of
+13:20	Bertrand	over2	@ada one more wish: the same for the café
+15:02	Bertrand	end2	just hearing the city doesn't care about the café, so spare yourself the work
+
+# dm Matilde
+17:48	Matilde	ask1	Are you coming to the dinner with the board on Thursday?
+17:49	Matilde	about1	I have to tell the restaurant tomorrow
+18:02	Matilde	about1	with or without your husband?
+
+# channel quality
+07:44	Zbynek	ask1	@ada batch 5531 has bubbles in the glass, may it leave the house or not?
+07:46	Zbynek	about1	photo under the lamp: https://pics.example.com/b5531
+08:10	Zbynek	about1	truck is not leaving before 2, so you have the morning
+08:55	Hedda	-	batch 5529 is released
+08:56	Zbynek	-	:ok_hand:
+
+# dm Crispin
+11:03	Crispin	ask1	do we have to give notice for the old phone contract or does it just end?
+11:05	Crispin	about1	started in feb 2024 with 24 months
+11:31	Crispin	over2	could you also look up who signed it?
+11:36	Crispin	end2	found a scan, it was me. embarrassing
+
+# channel allotment
+12:47	Gerlinde	over1	Ada, may we use your wheelbarrow this afternoon?
+12:50	Notburga	end1	take mine, it stands by the fence and has air in the tyre
+12:51	Gerlinde	-	even better!
+
+# channel partner-portal
+14:16	Sorin	ask1	@ada could you give the Tuesday demo to the resellers? I'm at the dentist
+14:17	Sorin	about1	slides exist, you only have to click
+14:20	Sorin	about1	sorry, Wednesday, not Tuesday
+14:49	Sorin	news	three resellers told me they're also looking at a competitor, so expect hard questions
+
+# dm Perpetua
+09:55	Perpetua	over1	Ada, the substitute plan for tomorrow has you in two classrooms at once. Which one shall I give away?
+11:12	Perpetua	end1	Colleague Alwin is well again, so the clash has vanished.
+
+# channel css
+16:27	Neva	ask1	@ada on my phone the menu covers the buy button, would you take a look?
+16:29	Neva	about1	small screen, 360 px wide
+16:52	Kalle	about1	happens to me too, only in landscape though
+16:55	Kalle	-	@neva lunch tomorrow?
+16:56	Neva	-	always
