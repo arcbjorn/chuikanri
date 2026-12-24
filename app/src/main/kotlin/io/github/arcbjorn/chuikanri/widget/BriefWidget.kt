@@ -2,6 +2,8 @@ package io.github.arcbjorn.chuikanri.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -23,6 +25,7 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import io.github.arcbjorn.chuikanri.Graph
 import io.github.arcbjorn.chuikanri.R
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
@@ -30,32 +33,47 @@ import io.github.arcbjorn.chuikanri.core.rank.Decisions
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.graph
 import io.github.arcbjorn.chuikanri.store.Records.Companion.model
+import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.ui.MainActivity
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** Numbers at most, and only when the user asked for them. The widget keeps no state of its own. */
 class BriefWidget : GlanceAppWidget() {
     override val stateDefinition = null
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val counts = counts(context)
-        provideContent { GlanceTheme { Content(counts) } }
+        val graph = context.graph
+        graph.store.openRecords()
+        // Glance keeps a session alive for a while and does not call this again on update. Watching the
+        // state is what makes the numbers disappear at once on pause, lost access and erase.
+        val live = counts(graph)
+        provideContent {
+            val counts by live.collectAsState(null)
+            GlanceTheme { Content(counts) }
+        }
     }
 
     private data class Counts(val needsYou: Int, val updates: Int)
 
     /** Null means the neutral text: counts are off, capture is not running, or there is nothing to read from. */
-    private suspend fun counts(context: Context): Counts? {
-        val graph = context.graph
-        val records = graph.store.openRecords() ?: return null
-        val settings = graph.store.settingsNow()
-        if (!settings.alerts.showCounts || !settings.capture.running || !graph.capture.hasAccess()) return null
-        val now = graph.clock.instant()
-        val open = records.dao.items(Retention.cutoff(now, settings.retentionHours)).first().map {
-            Decisions.effective(it.item.priority, it.item.askedAt, it.decision?.model(), now)
-        }.filter { it.status == Status.OPEN }
-        return Counts(open.count { it.priority <= Priority.P1 }, open.count { it.priority == Priority.P2 })
-    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun counts(graph: Graph): Flow<Counts?> =
+        combine(graph.store.state, graph.store.settings, graph.capture.accessGranted) { state, settings, granted ->
+            (state as? StoreState.Open)?.records?.takeIf { settings.alerts.showCounts && settings.capture.running && granted }?.let { it to settings.retentionHours }
+        }.distinctUntilChanged().flatMapLatest { allowed ->
+            val (records, hours) = allowed ?: return@flatMapLatest flowOf(null)
+            records.dao.items(Retention.cutoff(graph.clock.instant(), hours)).map { rows ->
+                val now = graph.clock.instant()
+                val open = rows.map { Decisions.effective(it.item.priority, it.item.askedAt, it.decision?.model(), now) }.filter { it.status == Status.OPEN }
+                Counts(open.count { it.priority <= Priority.P1 }, open.count { it.priority == Priority.P2 })
+            }
+        }
 
     @Composable
     private fun Content(counts: Counts?) {
