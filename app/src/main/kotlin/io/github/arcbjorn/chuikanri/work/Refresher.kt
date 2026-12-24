@@ -8,6 +8,7 @@ import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import io.github.arcbjorn.chuikanri.core.schedule.AlertVerdict
 import io.github.arcbjorn.chuikanri.core.schedule.BriefKind
 import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
+import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.core.schedule.ScheduleMode
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.StateNames
@@ -23,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.time.ZoneId
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -86,6 +88,20 @@ class Refresher(
         if (lastRound == Instant.EPOCH) return
         val late = nextBrief?.let { !now.isBefore(it) } == true
         if (late || now.isBefore(lastRound) || Duration.between(lastRound, now) > LATE) maintain()
+    }
+
+    /**
+     * Runs while the app is on the screen. What cites an expired message is hidden until it is ranked again, and an
+     * open request must not be missing until the next job does that.
+     */
+    suspend fun keepFresh() {
+        while (true) {
+            val hours = store.settingsNow().retentionHours
+            val oldest = store.openRecords()?.let { r -> r.unlessClosed(null) { r.dao.oldestAnchor() } }
+            val left = oldest?.let { Duration.between(Retention.cutoff(time.earliest(), hours), it).toMillis() } ?: Long.MAX_VALUE
+            if (left < 0) maintain()
+            delay(if (left < 0) 10_000 else minOf(left + 1, 30_000))
+        }
     }
 
     /** The clock or the time zone was set. The periodic job counts from when it last ran, which may be a time in the future. */

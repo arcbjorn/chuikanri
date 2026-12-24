@@ -19,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.arcbjorn.chuikanri.graph
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
@@ -45,6 +46,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        lifecycleScope.launch(Dispatchers.Default) { repeatOnLifecycle(Lifecycle.State.STARTED) { graph.refresher.keepFresh() } }
         // Rotating or coming back through Recents delivers the old intent again, and the user has moved on since.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) show(intent)
         setContent { ChuiTheme { PrivateInput { Root(model, ::unlock, ::canUnlock) } } }

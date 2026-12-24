@@ -19,6 +19,7 @@ import io.github.arcbjorn.chuikanri.Device.publish
 import io.github.arcbjorn.chuikanri.Device.shell
 import io.github.arcbjorn.chuikanri.Device.until
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.capture.SnapshotMessage
 import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
 import io.github.arcbjorn.chuikanri.core.model.IncidentRule
 import io.github.arcbjorn.chuikanri.core.model.Owner
@@ -59,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -336,6 +338,31 @@ class LiveTest {
                 assertEquals("$days days", consent, graph.store.settingsNow().capture)
                 assertTrue("$days days", item("review #42") != null)
             }
+        }
+    }
+
+    /** The request is shown again at once and does not wait for a job that comes hours later. */
+    @Test fun anExpiredMessageHidesNoRequestWhileTheAppIsOpen() {
+        start()
+        val begin = graph.clock.instant()
+        fun minute(n: Long) = begin.plusSeconds(60 * n)
+        val clock = TestClock(minute(6))
+        val both = dm("", clock.now, workspace = Corpus.WORKSPACE).copy(
+            messages = listOf(SnapshotMessage("Mika", "Ada, please review #42", minute(1), false), SnapshotMessage("Mika", "Ada, can you review #42 today?", minute(5), false)),
+        )
+        runBlocking {
+            graph.store.write(graph.store.currentGeneration) { r ->
+                r.ingest(both, ADAPTER, r.settingsNow(), clock.now)
+                r.settle(clock.now, graph.zone())
+            }
+            assertEquals("both messages belong to one request", 2, items().single().evidence.size)
+            clock.now = minute(3).plus(Duration.ofHours(24))
+            suspend fun shown() = Reader(records, graph.store.settings, clock, graph.zone).items.first()
+            assertEquals("hidden, because the first message has expired", 0, shown().size)
+            val open = launch(Dispatchers.Default) { refresher(clock).keepFresh() }
+            until("it is back") { shown().size == 1 }
+            assertEquals(listOf("Ada, can you review #42 today?"), texts())
+            open.cancel()
         }
     }
 
