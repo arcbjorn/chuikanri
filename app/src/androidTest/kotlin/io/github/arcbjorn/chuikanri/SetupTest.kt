@@ -27,6 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /** The whole way from the first screen to a ranked message, through the real interface. */
 @RunWith(AndroidJUnit4::class)
@@ -115,7 +116,9 @@ class SetupTest {
         tap("Settings")
         tap("Local model")
         find("Choose a file").click()
-        device.wait(Until.findObject(By.textContains(name!!.take(12))), 10_000).click()
+        // The app's own screen names the file too, so look only inside the picker.
+        val file = device.wait(Until.findObject(By.pkg(Pattern.compile(".*documentsui")).textStartsWith(name!!.take(12))), 10_000)
+        checkNotNull(file) { "the picker does not show $name" }.click()
         // Choosing a file leaves the app, so it is locked again.
         unlock()
         until("the model passed its test", 170) { graph.store.settingsNow().model.file != null }

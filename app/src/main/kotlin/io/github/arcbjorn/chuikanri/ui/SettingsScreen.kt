@@ -3,6 +3,7 @@ package io.github.arcbjorn.chuikanri.ui
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -440,7 +441,7 @@ private fun ModelPage(model: AppModel, s: AppSettings) {
     val report by model.report.collectAsStateWithLifecycle()
     val progress by model.benchmarkProgress.collectAsStateWithLifecycle()
     var hash by remember { mutableStateOf("") }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) model.importModel(uri, hash.trim().ifEmpty { null }) }
+    val pick = rememberLauncherForActivityResult(OpenInDownloads) { uri -> if (uri != null) model.importModel(uri, hash.trim().ifEmpty { null }) }
     val busy = import is ImportState.Running
     Page("Local model", model::back) {
         item {
@@ -535,4 +536,10 @@ private fun ErasePage(model: AppModel) {
             }
         }
     }
+}
+
+/** Starts in Downloads. The default, "Recent", does not list a file that was copied by cable. */
+private object OpenInDownloads : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>): Intent = super.createIntent(context, input)
+        .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"))
 }
