@@ -203,6 +203,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     // Demo
 
     fun startDemo() {
+        // An answer that is still on its way belongs to the other messages.
+        askJob?.cancel()
         viewModelScope.launch {
             running.value?.close()
             running.value = graph.demo.open()
@@ -213,6 +215,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun stopDemo() {
         val old = running.value ?: return
+        askJob?.cancel()
         tab(Screen.Today)
         ask.value = null
         running.value = null
