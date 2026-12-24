@@ -200,7 +200,9 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             corrected = decision?.priority != null, status = effective.status,
             snoozedUntil = decision?.snoozedUntil?.takeIf { effective.status == Status.SNOOZED },
             explanation = effective.explanation, captured = item.summary, reading = item.aiSummary, readingBy = item.aiModel,
-            foundByModel = item.origin == Origin.MODEL, deadline = item.deadline(), reasons = reasons.map { it.text }, notes = notes.map { it.text },
+            foundByModel = item.origin == Origin.MODEL, deadline = item.deadline(), reasons = reasons.map { it.text }, 
+            // The reason already says it.
+            notes = notes.filter { n -> n.code != NoteCode.MAY_BE_SUPERSEDED || reasons.none { it.code == ReasonCode.WITHDRAWN } }.map { it.text },
             evidence = row.evidence.sortedBy { it.position }.map { ItemView.Cited(it.observationId, it.role, it.quote) },
             lastAt = item.lastAt, arrivedAt = item.arrivedAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
             conflicting = notes.any { it.code.conflicting }, withdrawn = notes.any { it.code == NoteCode.WITHDRAWN_BY_SLACK },
