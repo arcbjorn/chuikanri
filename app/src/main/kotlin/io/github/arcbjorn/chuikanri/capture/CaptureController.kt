@@ -92,9 +92,12 @@ class CaptureController(
 
     val state: Flow<CaptureState> = combine(storage, store.settings, connected, access, checks) { problem, settings, on, granted, verified ->
         when {
-            problem == CaptureState.STORAGE_UNAVAILABLE || problem == CaptureState.NOT_SAVED -> problem
+            problem == CaptureState.STORAGE_UNAVAILABLE -> problem
+            // Before "not saved", which is also true while the phone is still full and says that the change applies.
+            settings.capture.lost -> CaptureState.CHANGE_LOST
+            problem == CaptureState.NOT_SAVED -> problem
             !settings.capture.enabled -> CaptureState.OFF
-            settings.capture.paused -> if (settings.capture.lost) CaptureState.CHANGE_LOST else CaptureState.PAUSED
+            settings.capture.paused -> CaptureState.PAUSED
             problem != null -> problem
             !granted -> CaptureState.NO_ACCESS
             verified.isNotEmpty() && SourceCheck.VERIFIED !in verified.values ->

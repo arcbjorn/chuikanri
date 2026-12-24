@@ -3,9 +3,11 @@ package io.github.arcbjorn.chuikanri
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.arcbjorn.chuikanri.capture.CaptureController
 import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.ScopeMode
 import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
+import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefDatabase
 import io.github.arcbjorn.chuikanri.store.CaptureSettings
@@ -14,7 +16,9 @@ import io.github.arcbjorn.chuikanri.store.SettingsCodec
 import io.github.arcbjorn.chuikanri.store.StoreProblem
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.ui.Reader
+import java.time.Clock
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -172,7 +176,15 @@ class StoreTest {
         next.openRecords()!!.limit(pages = 1)
         next.update { it.copy(scope = Scope(ScopeMode.SELECTED, List(3_000) { n -> WorkspaceRule("Workspace $n") })) }
         assertTrue(next.unsaved.first())
-        assertTrue(box.store().settingsNow().capture.lost)
+        val after = box.store()
+        assertTrue(after.settingsNow().capture.lost)
+
+        // The phone is usually still full at that moment. Then "not saved, but it applies" would be wrong.
+        after.openRecords()!!.limit(pages = 1)
+        after.update { it.copy(profile = it.profile.copy(vips = List(3_000) { n -> "Person $n" })) }
+        assertTrue(after.unsaved.first())
+        val capture = CaptureController(box, after, CoroutineScope(Dispatchers.Default), Clock.systemUTC(), { ZoneOffset.UTC }) { _, _, _ -> }
+        assertEquals(CaptureState.CHANGE_LOST, capture.state.first())
     }
 
     @Test fun erasingNeedsNoSpace() = runBlocking {
