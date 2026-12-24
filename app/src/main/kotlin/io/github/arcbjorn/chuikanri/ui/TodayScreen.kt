@@ -107,7 +107,7 @@ fun LazyListScope.fold(
 fun Basis(t: Today?, from: Instant, to: Instant, now: Instant, zone: ZoneId) {
     if (t == null) return
     Small("Last message: ${t.lastEvent?.let { Format.moment(it, now, zone) } ?: "none"}. Last model analysis: ${t.lastAnalysis?.let { Format.moment(it, now, zone) } ?: "none"}.")
-    if (from.isBefore(t.from.minusSeconds(60))) Small("Nothing from before ${Format.moment(t.from, now, zone)} is available")
+    if (from.isBefore(t.from.minusSeconds(60))) Small("Nothing from before ${Format.moment(t.from, now, zone)} is available.")
     val gaps = t.gaps.filter { it.from.isBefore(to) && it.to.isAfter(from) }
     gaps.takeLast(3).forEach { GapLine(it, now, zone) }
     if (gaps.size > 3) Small("${gaps.size - 3} earlier gaps are listed under capture settings")
