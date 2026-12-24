@@ -1,0 +1,262 @@
+package io.github.arcbjorn.chuikanri.store
+
+import androidx.room.withTransaction
+import io.github.arcbjorn.chuikanri.core.ask.Hit
+import io.github.arcbjorn.chuikanri.core.ask.LexicalSearch
+import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
+import io.github.arcbjorn.chuikanri.core.capture.KnownEntry
+import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
+import io.github.arcbjorn.chuikanri.core.capture.ParseOutcome
+import io.github.arcbjorn.chuikanri.core.capture.Reconciler
+import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
+import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.capture.SourceAdapter
+import io.github.arcbjorn.chuikanri.core.inference.Prompts
+import io.github.arcbjorn.chuikanri.core.model.Conversation
+import io.github.arcbjorn.chuikanri.core.model.Deadline
+import io.github.arcbjorn.chuikanri.core.model.Evidence
+import io.github.arcbjorn.chuikanri.core.model.Ids
+import io.github.arcbjorn.chuikanri.core.model.Observation
+import io.github.arcbjorn.chuikanri.core.model.Priority
+import io.github.arcbjorn.chuikanri.core.model.Profile
+import io.github.arcbjorn.chuikanri.core.model.Status
+import io.github.arcbjorn.chuikanri.core.rank.Claim
+import io.github.arcbjorn.chuikanri.core.rank.Decision
+import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
+import io.github.arcbjorn.chuikanri.core.rank.Decisions
+import io.github.arcbjorn.chuikanri.core.rank.ItemDeriver
+import io.github.arcbjorn.chuikanri.core.rank.ItemIdentity
+import io.github.arcbjorn.chuikanri.core.rank.Note
+import io.github.arcbjorn.chuikanri.core.rank.Reason
+import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
+import io.github.arcbjorn.chuikanri.core.schedule.BriefState
+import io.github.arcbjorn.chuikanri.core.schedule.DueBrief
+import io.github.arcbjorn.chuikanri.core.schedule.Retention
+import kotlinx.serialization.json.Json
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+/** Content-free counter names besides [SkipReason]. */
+object Counters {
+    const val STORED = "STORED"
+    const val HIDDEN_ENTRY = "HIDDEN_ENTRY"
+    const val DROPPED_ENTRY = "DROPPED_ENTRY"
+    const val HIDDEN = "HIDDEN_PREVIEW"
+    val EXCLUDED = setOf(SkipReason.WORKSPACE_UNKNOWN.name, SkipReason.OUT_OF_SCOPE.name, SkipReason.NOTHING_IN_SCOPE.name)
+}
+
+data class Ingested(val partition: String?, val stored: Int, val skipped: SkipReason?)
+
+/**
+ * All reading and writing of captured data. The live store and the demo use the same code on different
+ * databases. Callers decide whether a write is still allowed, see [Store.write].
+ */
+class Records(private val db: BriefDatabase, salt: String) {
+    val dao: BriefDao = db.dao()
+    private val reconciler = Reconciler(salt)
+    private var deriver: Pair<Pair<Profile, ZoneId>, ItemDeriver>? = null
+
+    // Capture
+
+    suspend fun ingest(snapshot: NotificationSnapshot, adapter: SourceAdapter, settings: AppSettings, now: Instant): Ingested {
+        val outcome = adapter.parse(snapshot, settings.scope.onlyWorkspace)
+        if (outcome is ParseOutcome.Skipped) return skip(outcome.reason, now)
+        outcome as ParseOutcome.Parsed
+        ScopeFilter.reject(settings.scope, outcome.conversation)?.let { return skip(it, now) }
+
+        return db.withTransaction {
+            val containerId = containerId(snapshot.sourceId, snapshot.key)
+            val known = dao.container(containerId)?.let { json.decodeFromString<List<KnownEntry>>(it.window) }.orEmpty()
+            val cutoff = Retention.cutoff(now, settings.retentionHours)
+            val result = reconciler.reconcile(
+                outcome.conversation.id, containerId, known, outcome.entries, snapshot.postTime, now, cutoff, settings.capture.windows(),
+            )
+            dao.putContainer(ContainerRow(containerId, json.encodeToString(result.window), now))
+            var stored = 0
+            if (result.fresh.isNotEmpty()) {
+                dao.insertConversation(outcome.conversation.row())
+                stored = dao.insertObservations(result.fresh.map { it.row() }).count { it != -1L }
+            }
+            count(Counters.STORED, stored, now)
+            count(Counters.HIDDEN_ENTRY, outcome.hidden, now)
+            count(Counters.DROPPED_ENTRY, outcome.dropped, now)
+            count(SkipReason.EXPIRED.name, result.expired, now)
+            count(SkipReason.BEFORE_CAPTURE.name, result.unauthorized, now)
+            dao.touchCoverage(now)
+            Ingested(outcome.conversation.partition.takeIf { stored > 0 }, stored, null)
+        }
+    }
+
+    private suspend fun skip(reason: SkipReason, now: Instant): Ingested {
+        count(reason.name, 1, now)
+        dao.touchCoverage(now)
+        return Ingested(null, 0, reason)
+    }
+
+    suspend fun count(name: String, by: Int, now: Instant) {
+        if (by > 0) dao.count(now.truncatedTo(ChronoUnit.HOURS), name, by)
+    }
+
+    // Derivation
+
+    /** Derives one workspace again from what is valid right now and returns the items. */
+    suspend fun derive(partition: String, settings: AppSettings, now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> = db.withTransaction {
+        val cutoff = Retention.cutoff(now, settings.retentionHours)
+        val conversations = dao.conversationsIn(partition).associateBy { it.id }
+        val observations = dao.observationsIn(partition, cutoff).groupBy { it.conversationId }
+        val input = observations.entries.associate { (id, rows) -> conversations.getValue(id).model() to rows.map { it.model() } }
+
+        val valid = observations.values.flatten().mapTo(HashSet()) { it.id }
+        val evidence = dao.claimEvidenceIn(partition).groupBy { it.claimId }
+        val claims = dao.claimsIn(partition).mapNotNull { row ->
+            val cited = evidence[row.id].orEmpty().filter { it.observationId in valid }
+            // A claim that lost any citation is no longer supported.
+            if (cited.size < row.citations) null
+            else Claim(row.id, row.conversationId, row.kind, row.summary, row.owner, cited.map { Evidence(it.observationId, it.role, it.quote) }, row.model)
+        }
+        val derived = if (input.isEmpty()) emptyList() else deriver(settings.profile, zone).derive(input, claims)
+
+        val oldItems = dao.itemsIn(partition)
+        val oldEvidence = dao.evidenceIn(partition).groupBy { it.itemId }
+        val named = ItemIdentity.assign(
+            derived,
+            oldItems.filter { it.incidentId == null }.map { ItemIdentity.Existing(it.id, oldEvidence[it.id].orEmpty().mapTo(HashSet()) { e -> e.observationId }) },
+        )
+        val keep = named.mapTo(HashSet()) { it.first }
+        oldItems.map { it.id }.filter { it !in keep }.chunked(CHUNK).forEach { dao.deleteItems(it) }
+        dao.putItems(named.map { (id, item) -> item.row(id) })
+        keep.toList().chunked(CHUNK).forEach { dao.clearEvidence(it) }
+        dao.insertEvidence(named.flatMap { (id, item) -> item.evidence.mapIndexed { i, e -> EvidenceRow(id, e.observationId, e.role, e.quote, i) } })
+        named
+    }
+
+    private fun deriver(profile: Profile, zone: ZoneId): ItemDeriver {
+        val key = profile to zone
+        deriver?.let { (k, d) -> if (k == key) return d }
+        return ItemDeriver(profile, zone).also { deriver = key to it }
+    }
+
+    suspend fun deriveAll(settings: AppSettings, now: Instant, zone: ZoneId) {
+        dao.allConversations().map { it.partition }.distinct().forEach { derive(it, settings, now, zone) }
+    }
+
+    /** Deletes everything past retention, then rebuilds what is left. Returns true when something was deleted. */
+    suspend fun purge(settings: AppSettings, now: Instant, zone: ZoneId): Boolean {
+        val cutoff = Retention.cutoff(now, settings.retentionHours)
+        val affected = db.withTransaction {
+            val partitions = dao.partitionsToExpire(cutoff)
+            dao.deleteExpired(cutoff)
+            dao.deleteBrokenClaims()
+            dao.deleteUnsupportedItems()
+            dao.deleteEmptyConversations()
+            dao.deleteOldBriefs(cutoff)
+            dao.deleteOldCounters(cutoff.minus(Duration.ofHours(1)))
+            dao.deleteOldCoverage(cutoff)
+            val hashes = cutoff.minus(Duration.ofHours(72))
+            dao.deleteOldContainers(hashes)
+            dao.deleteOldAlerts(hashes)
+            partitions
+        }
+        affected.forEach { derive(it, settings, now, zone) }
+        return affected.isNotEmpty()
+    }
+
+    /** Applies a narrower scope to what is already stored. */
+    suspend fun applyScope(settings: AppSettings, now: Instant, zone: ZoneId) {
+        db.withTransaction {
+            val out = dao.allConversations().filter { ScopeFilter.reject(settings.scope, it.model()) != null }.map { it.id }
+            out.chunked(CHUNK).forEach { dao.deleteConversations(it) }
+            dao.deleteUnsupportedItems()
+        }
+        deriveAll(settings, now, zone)
+    }
+
+    // Decisions
+
+    suspend fun decide(itemId: String, status: Status, now: Instant, until: Instant? = null) = db.withTransaction {
+        if (dao.hasItem(itemId)) dao.putDecision(DecisionRow(itemId, status, now, until, dao.decision(itemId)?.priority))
+    }
+
+    suspend fun correctPriority(itemId: String, priority: Priority?, now: Instant) = db.withTransaction {
+        if (dao.hasItem(itemId)) {
+            val old = dao.decision(itemId)
+            dao.putDecision(old?.copy(priority = priority) ?: DecisionRow(itemId, Status.OPEN, now, null, priority))
+        }
+    }
+
+    // Briefs
+
+    suspend fun createDueBrief(settings: AppSettings, now: Instant, zone: ZoneId): Pair<DueBrief, Int>? = db.withTransaction {
+        val since = settings.capture.since ?: return@withTransaction null
+        val existing = dao.briefsNow()
+        val cutoff = Retention.cutoff(now, settings.retentionHours)
+        val state = BriefState(existing.filter { !it.replaced }.maxOfOrNull { it.to }, existing.mapTo(HashSet()) { it.slot }, dao.lastCapture(cutoff), since)
+        val due = BriefPlanner.due(now, zone, settings.schedule, state) ?: return@withTransaction null
+        val id = dao.insertBrief(BriefRow(kind = due.kind, slot = due.slot, from = due.from, to = due.to, viewedAt = null, replaced = false))
+        if (id == -1L) return@withTransaction null
+        due.replaces.forEach { dao.insertBrief(BriefRow(kind = due.kind, slot = it, from = due.from, to = due.to, viewedAt = null, replaced = true)) }
+        val items = dao.allConversations().map { it.partition }.distinct().flatMap { dao.itemsIn(it) }.filter { item ->
+            val open = Decisions.effective(item.priority, item.askedAt, dao.decision(item.id)?.model(), now).status == Status.OPEN
+            open && (item.priority <= Priority.P1 || !item.lastAt.isBefore(due.from))
+        }
+        dao.insertBriefItems(items.map { BriefItemRow(id, it.id) })
+        due to items.count { it.priority <= Priority.P2 }
+    }
+
+    // Search
+
+    suspend fun search(filter: SearchFilter, terms: List<String>, cutoff: Instant, limit: Int = 20): List<Hit> {
+        val conversations = dao.allConversations().associate { it.id to it.model() }
+        val rows = dao.observations(cutoff, MAX_SEARCH).mapNotNull { row ->
+            val c = conversations[row.conversationId] ?: return@mapNotNull null
+            (row.model() to c).takeIf { filter.accepts(it.first, c) }
+        }
+        return LexicalSearch.search(rows, terms, limit)
+    }
+
+    // Analysis
+
+    /** Stores validated claims, but only when every cited message still exists. */
+    suspend fun commitClaims(conversationId: String, claims: List<Claim>, lastSeq: Long, fingerprint: String, now: Instant, cutoff: Instant): Boolean = db.withTransaction {
+        val cited = claims.flatMap { it.evidence }.map { it.observationId }.distinct()
+        val alive = cited.chunked(CHUNK).flatMap { dao.observationsById(it, cutoff) }.mapTo(HashSet()) { it.id }
+        val valid = claims.filter { c -> c.evidence.all { it.observationId in alive } }
+        if (dao.conversationObservations(conversationId, cutoff).isEmpty()) return@withTransaction false
+        if (dao.cursor(conversationId)?.fingerprint != fingerprint) dao.deleteClaims(conversationId)
+        dao.putClaims(valid.map { ClaimRow(it.id, it.conversationId, it.kind, it.summary, it.owner, it.model, Prompts.VERSION, it.evidence.size) })
+        dao.putClaimEvidence(valid.flatMap { c -> c.evidence.map { ClaimEvidenceRow(c.id, it.observationId, it.role, it.quote) } })
+        dao.putCursor(CursorRow(conversationId, lastSeq, fingerprint, now))
+        true
+    }
+
+    companion object {
+        private const val CHUNK = 500
+        private const val MAX_SEARCH = 5_000
+        private val json = Json { encodeDefaults = false }
+
+        fun containerId(sourceId: String, notificationKey: String) = Ids.hash("container", sourceId, notificationKey)
+
+        fun Conversation.row() = ConversationRow(id, partition, source, workspace, workspaceStatedByUser, kind, channel, label)
+        fun ConversationRow.model() = Conversation(id, source, workspace, workspaceStatedByUser, kind, channel, label)
+        fun Observation.row() = ObservationRow(
+            0, id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, eventAt, anchorAt, identity, revisionOf,
+        )
+        fun ObservationRow.model() = Observation(id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, identity, revisionOf)
+        fun DecisionRow.model() = Decision(status, at, snoozedUntil, priority)
+
+        private fun DerivedItem.row(id: String) = ItemRow(
+            id, conversationId, sender, kind, priority, owner, summary, aiSummary, aiModel, origin,
+            deadline?.literal, deadline?.at, deadline?.date?.toString(), deadline?.unresolved?.name, deadline?.nearTerm == true,
+            json.encodeToString(reasons), json.encodeToString(notes), incidentId, firstAt, lastAt, askedAt,
+        )
+
+        fun ItemRow.deadline(): Deadline? = deadlineLiteral?.let {
+            Deadline(it, deadlineAt, deadlineDate?.let(LocalDate::parse), deadlineIssue?.let(Deadline.Unresolved::valueOf), deadlineNear)
+        }
+        fun ItemRow.reasonList(): List<Reason> = json.decodeFromString(reasons)
+        fun ItemRow.noteList(): List<Note> = json.decodeFromString(notes)
+    }
+}
