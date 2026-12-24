@@ -4,15 +4,19 @@ Working notes for whoever picks this up next, including a fresh context window.
 
 ## Milestones
 
-- [x] Toolchain: SDK 37, Gradle 9.9.4, AGP 9.5.3, Kotlin 2.4.21, versions resolved from Maven
+- [x] Toolchain: SDK 37.2, Gradle 9.9.4, AGP 9.5.3, Kotlin 2.4.21, versions resolved from Maven
 - [x] Core logic: parsing, reconciliation, scope, ranking, incidents, deadlines, validation, scheduling
-- [ ] Real model evaluation on the Mac (`:eval`)
-- [ ] Slice 1: synthetic notification to encrypted store to ranked screen
-- [ ] Slice 2: live capture controls, onboarding, app lock
-- [ ] Slice 3: model import, inference, evidence validation
-- [ ] Slice 4: briefings, Ask, widget, alerts, scheduling
-- [ ] Slice 5: hardening, wipe races, canary scan, release checks
-- [ ] Docs, CI, field test checklist
+- [x] Real model evaluation on the Mac (`:eval`)
+- [x] Slice 1: synthetic notification to encrypted store to ranked screen
+- [x] Slice 2: live capture controls, onboarding, app lock
+- [x] Slice 3: model import, inference, evidence validation
+- [x] Slice 4: briefings, Ask, widget, alerts, scheduling
+- [x] Slice 5: hardening, wipe races, canary scan, release checks
+- [x] Docs, CI, field test checklist
+- [ ] Field test on a phone, see `docs/FIELD_TEST.md`
+- [ ] First push. CI has never run on GitHub.
+
+What was checked and what was not is in `docs/VERIFICATION.md`.
 
 ## Decisions
 
@@ -23,4 +27,14 @@ Working notes for whoever picks this up next, including a fresh context window.
 - Retention counts from the message time, so reposts never extend it.
 - Unknown workspace means "never merge", not "assume the usual one".
 - P0 needs a user rule with trusted sender, rotation, active word and incident ID.
-- Nothing is pushed. The GitHub repository exists and is empty.
+- On-demand mode is enforced in `Analyst`, not in its callers.
+- arm64 only, and the release build is not minified.
+- LiteRT-LM ships an HTTP updater. The app never calls it, and `scripts/check_apk.py` fails if that changes.
+
+## Traps
+
+- Compose needs compileSdk 37.1 or newer.
+- SQLCipher's `execute` refuses PRAGMAs that return a row. Use `executeForString`.
+- During a live Glance session `update` does not run `provideGlance` again. The widget collects flows inside `provideContent`.
+- The desktop build of LiteRT-LM needs Java 25 or newer.
+- Device tests set the PIN 2468 on the emulator and remove it. After an aborted run: `adb shell locksettings clear --old 2468`.
