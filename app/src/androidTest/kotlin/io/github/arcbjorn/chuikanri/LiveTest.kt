@@ -407,13 +407,34 @@ class LiveTest {
         runBlocking { WorkManager.getInstance(target).getWorkInfosForUniqueWorkFlow(Jobs.PERIODIC).first() }.forEach { assertTrue(it.outputData.keyValueMap.isEmpty()) }
     }
 
+    /** Android keeps this bundle outside the app, for the time after it ended the process. */
+    @Test fun theSavedStateOfTheScreenIsEmpty() {
+        start { it.copy(lock = it.lock.copy(enabled = false)) }
+        publish("CANARY")
+        until("the canary is stored") { texts().any { "ZQXCANARY7741" in it } }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity = instrumentation.startActivitySync(Intent(target, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Screen.see("ZQXCANARY7741")
+        val state = android.os.Bundle()
+        instrumentation.runOnMainSync { instrumentation.callActivityOnSaveInstanceState(activity, state) }
+        assertTrue("$state", state.isEmpty)
+        shell("input keyevent HOME")
+    }
+
     @Test fun eraseWinsAgainstArrivingNotifications() {
         start()
         runBlocking {
             // Android drops a notification that is cleared before it was delivered, so the first one stays.
             publish("REVIEW")
             until("something arrives") { texts().isNotEmpty() }
-            val flood = async(Dispatchers.IO) { repeat(6) { publish("CANARY"); publish("GROWING"); publish("CLEAR") } }
+            val flood = async(Dispatchers.IO) {
+                repeat(6) {
+                    publish("CANARY"); publish("GROWING")
+                    // Android hands over everything on the screen again each time it connects the listener.
+                    Device.revokeListener(); Device.allowListener()
+                    publish("CLEAR")
+                }
+            }
             delay(150)
             graph.eraseAll()
             flood.await()
