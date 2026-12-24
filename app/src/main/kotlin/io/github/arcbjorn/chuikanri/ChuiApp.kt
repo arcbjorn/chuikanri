@@ -29,6 +29,7 @@ class ChuiApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        keepTextOutOfCrashReports()
         graph = Graph(this)
         graph.start()
     }
