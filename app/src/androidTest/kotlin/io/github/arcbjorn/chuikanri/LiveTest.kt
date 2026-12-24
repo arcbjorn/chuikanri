@@ -234,6 +234,15 @@ class LiveTest {
         assertEquals(0, runBlocking { texts().size })
     }
 
+    @Test fun startingTheListenerOverKeepsThePermission() {
+        start()
+        runBlocking { graph.capture.rebind(startOver = true) }
+        until("Android disconnected and connected it again") { records.dao.coverage().first().map { it.endReason } == listOf(GapReason.DISCONNECTED, null) }
+        assertTrue(graph.capture.hasAccess())
+        publish("REVIEW")
+        until("the next message is stored") { texts().size == 1 }
+    }
+
     @Test fun dismissingChangesNothingButTheLink() {
         start()
         publish("REVIEW")

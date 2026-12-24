@@ -7,8 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.sqlite.SQLiteException
+import android.os.Build
 import android.os.PatternMatcher
 import android.os.Process
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import io.github.arcbjorn.chuikanri.core.capture.Look
@@ -63,6 +65,7 @@ class CaptureController(
     @Volatile private var gate: Gate? = null
     private val deciding = Mutex()
     @Volatile private var listener: CaptureListener? = null
+    @Volatile private var lostAt = SystemClock.elapsedRealtime()
     /** The listener connected, and what was on the screen at that moment has not been looked at yet. */
     private val behind = AtomicBoolean(false)
     /** The periods left open by an earlier process are closed. Only used inside [Store.write]. */
@@ -119,8 +122,21 @@ class CaptureController(
         val before = access.value
         access.value = hasAccess()
         if (before != access.value) scope.launch { refresh() }
-        if (access.value && gate != null && listener == null) {
-            runCatching { NotificationListenerService.requestRebind(component) }
+        if (access.value && gate != null && listener == null) rebind(startOver = SystemClock.elapsedRealtime() - lostAt > PATIENCE_MILLIS)
+    }
+
+    /**
+     * Android binds the listener again by itself after most failures. Where it gave up, it still counts the
+     * listener as wanted and ignores the plain request. Taking the wish back first makes it start over.
+     * The user's permission stays as it is.
+     */
+    internal fun rebind(startOver: Boolean) {
+        runCatching {
+            if (startOver && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                lostAt = SystemClock.elapsedRealtime()
+                NotificationListenerService.requestUnbind(component)
+            }
+            NotificationListenerService.requestRebind(component)
         }
     }
 
@@ -137,6 +153,7 @@ class CaptureController(
     fun onDisconnected(service: CaptureListener) {
         if (listener !== service) return
         listener = null
+        lostAt = SystemClock.elapsedRealtime()
         connected.value = false
         access.value = hasAccess()
         links.clear()
@@ -345,5 +362,6 @@ class CaptureController(
     private companion object {
         const val QUEUE = 256
         const val BATCH = 32
+        const val PATIENCE_MILLIS = 30_000L
     }
 }
