@@ -19,4 +19,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "chuikanri"
-include(":core", ":eval")
+include(":core", ":app", ":publisher", ":eval")
