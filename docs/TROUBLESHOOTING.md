@@ -9,6 +9,9 @@ Settings, Capture and coverage shows counts for each of these cases.
 | "Android has disconnected the listener" | The app was updated or stopped by the system | Open the app and wait half a minute, it then asks Android for a new connection. If it stays, turn notification access off and on. |
 | "Nothing is in scope yet" | No workspace, channel or direct messages are selected | Settings, What is captured |
 | "This phone ran out of space" | The latest messages could not be stored | Free some space. Capture goes on by itself, and what is still in the notification list is read again. |
+| "Your last change in the settings is not saved" | The phone is full. The change applies, but it is lost when Android closes the app. If it was about what is captured, capture then stays off. | Free some space and open the app again. |
+| "Your last change to what may be captured was lost" | Android closed the app before that change could be saved | Check "What is captured", then resume |
+| Times in the app, briefs and quiet hours are off by whole hours | The clock of the phone was set by hand and its time zone is wrong. The app uses the time from the network. | Set the time zone in Android's settings |
 | "Workspace not stated" goes up | Slack left out the workspace name, which it may do with one workspace | Under What is captured, state that Slack is signed in to this workspace only |
 | "Out of scope" goes up | The workspace or channel name differs from what you entered | Under Capture and coverage tap "Look now". It shows the names as Slack writes them and offers the right spelling of the workspace. |
 | "Slack app: not installed", but you use Slack on this phone | It is in a work profile or a private space | This app does not read it there. Android gives listeners inside a work profile nothing, and from the personal side this app ignores other profiles on purpose. |

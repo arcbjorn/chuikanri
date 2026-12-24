@@ -39,6 +39,11 @@ native libraries, in both processes of the app, because the permission belongs t
 LiteRT-LM contains an optional updater (`ModelSync`) that can fetch model files over HTTP. The app never calls it, the
 check fails if any class starts to, and without the permission it could not connect. AndroidX also contains unused network helper classes.
 
+The app does ask Android what time it is according to the network, because a wrong clock would delete messages too
+early or too late. Android finds that out by itself, and the app sends nothing for it.
+Right after a restart Android has not asked the network yet. If the clock of the phone is wrong as well, messages can expire
+early in that moment, and capture that is turned on then can begin too early or too late.
+
 An app without a network permission can still hand data to another app that has one. This app does that nowhere: it
 starts only Slack and Android settings, and passes no text to them.
 
