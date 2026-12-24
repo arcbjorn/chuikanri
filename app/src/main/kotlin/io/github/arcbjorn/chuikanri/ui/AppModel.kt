@@ -9,12 +9,12 @@ import io.github.arcbjorn.chuikanri.capture.Sources
 import io.github.arcbjorn.chuikanri.core.ask.Answers
 import io.github.arcbjorn.chuikanri.core.ask.Hit
 import io.github.arcbjorn.chuikanri.core.ask.Intent
+import io.github.arcbjorn.chuikanri.core.ask.LexicalSearch
 import io.github.arcbjorn.chuikanri.core.ask.QuestionReader
 import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
-import io.github.arcbjorn.chuikanri.core.model.Owner
+import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
-import io.github.arcbjorn.chuikanri.core.rank.Words
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.demo.Demo
 import io.github.arcbjorn.chuikanri.graph
@@ -285,28 +285,28 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val q = QuestionReader.read(text, now, graph.zone())
         val f = filters.value
         val from = listOfNotNull(q.since, f.hours?.let { now.minus(Duration.ofHours(it.toLong())) }, cutoff).max()
-        val kinds = Answers.kinds(q.intent)
-        val filter = SearchFilter(f.partition, f.person, f.channel, from)
+        val fromItems = Answers.fromItems(q.intent)
+        val filter = SearchFilter(f.partition, f.person, f.channel, from, q.until)
         val conversations = s.records.dao.allConversations().associateBy { it.id }
         val hits = s.records.search(filter, q.terms, cutoff)
         // Without words to look for, every message would "match".
-        val found = if (q.terms.isEmpty() && kinds != null) emptyList() else matches(s, hits, settings)
-        val period = "From ${Format.moment(from, now, graph.zone())} to now"
+        val found = if (q.terms.isEmpty() && fromItems) emptyList() else matches(s, hits, settings)
+        val period = "From ${Format.moment(from, now, graph.zone())} to ${q.until?.takeIf { it.isBefore(now) }?.let { Format.moment(it, now, graph.zone()) } ?: "now"}"
 
-        val stems = q.terms.map { Words.stem(it) }
-        val all = if (kinds == null) emptyList() else s.reader.items.first().filter { item ->
+        val all = if (!fromItems) emptyList() else s.reader.items.first().filter { item ->
             val c = conversations[item.conversationId]
-            item.kind in kinds && !item.lastAt.isBefore(from) &&
-                (q.intent != Intent.WAITING_ON_ME || (item.owner == Owner.SELF && item.status == Status.OPEN)) &&
+            val words = LexicalSearch.words(item.captured, *item.evidence.map { it.quote }.toTypedArray(), item.sender, c?.channel, c?.label)
+            Answers.accepts(q, item.kind, item.owner, item.status == Status.OPEN, item.deadline != null, item.lastAt, words) &&
+                !item.lastAt.isBefore(from) &&
                 (f.partition == null || c?.partition == f.partition) &&
                 (f.person.isBlank() || item.sender?.contains(f.person.trim(), true) == true) &&
-                (f.channel.isBlank() || c?.channel == f.channel.trim().removePrefix("#").lowercase()) &&
-                (stems.isEmpty() || Words.tokens(item.captured + " " + item.evidence.joinToString(" ") { it.quote }).map(Words::stem).toSet().containsAll(stems))
+                (f.channel.isBlank() || c?.channel == ScopeFilter.normalizeChannel(f.channel))
         }
         val lines = all.take(MAX_LINES).map { AskResult.Line((it.sender?.let { n -> "$n: " } ?: "") + it.title, it.evidence.map { e -> e.observationId }) }
 
         val note = listOfNotNull(
             "These people may be waiting. Your replies in Slack are usually not captured.".takeIf { q.intent == Intent.WAITING_ON_ME },
+            "Every open request that names a deadline. Look at the source for the exact words.".takeIf { q.intent == Intent.DUE },
             "Showing the first $MAX_LINES of ${all.size}. Use a filter to narrow it down.".takeIf { all.size > MAX_LINES },
         ).joinToString(" ").ifEmpty { null }
         if (lines.isNotEmpty()) return AskResult(text, lines, found, "From captured requests and changes, without a model", period, note)
@@ -318,7 +318,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         return AskResult(
             question = text, claims = claims, matches = found,
             by = if (claims.isNotEmpty()) "Written by ${settings.model.name}, each line checked against its source" else "Word search, without a model",
-            period = period, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || kinds != null } else null,
+            period = period, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || fromItems } else null,
         )
     }
 

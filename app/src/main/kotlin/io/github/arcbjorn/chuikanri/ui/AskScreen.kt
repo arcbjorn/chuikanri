@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcbjorn.chuikanri.store.AppSettings
 
-private val examples = listOf("Who might be waiting on me?", "What changed since 07:30?", "Which requests mention checkout latency?")
+private val examples = listOf("Who might be waiting on me?", "What is due?", "What changed since 07:30?", "Which requests mention checkout latency?")
 
 @Composable
 fun AskScreen(model: AppModel, session: Session) {
