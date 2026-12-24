@@ -6,7 +6,7 @@ import android.os.PowerManager
 
 enum class Hold { NONE, BATTERY, HEAT }
 
-/** Says whether the phone is in a state to run a model. A manual refresh may ignore battery, never heat. */
+/** Says whether the phone is in a state to run a model. A manual refresh may go further, but not on a hot phone. */
 class DeviceLimits(private val context: Context) {
     fun check(manual: Boolean): Hold {
         val power = context.getSystemService(PowerManager::class.java)

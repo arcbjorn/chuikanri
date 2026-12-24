@@ -164,6 +164,8 @@ class AnalystTest {
         val asked = engine.requests.size
         assertTrue(analyst.run(true, budget))
         assertEquals(asked, engine.requests.size)
+        assertEquals("nothing to do is no success", 1 to null, unread())
+        assertEquals(InferenceState.FAILED, analyst.status.value.state)
     }
 
     @Test fun stoppingIsNotRunningOutOfTime() = limited {

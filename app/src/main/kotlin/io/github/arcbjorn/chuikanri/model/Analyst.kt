@@ -35,6 +35,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
@@ -129,8 +130,8 @@ class Analyst(
 
         val pending = dao.pending(cutoff(settings), print)
         if (pending.isEmpty()) {
-            mutable.value = AnalysisStatus(InferenceState.READY, 0)
-            succeeded(open.generation)
+            // Nothing new was read, so neither the time of the last analysis nor its failure changes.
+            mutable.update { AnalysisStatus(if (it.state == InferenceState.FAILED && it.pending == 0) it.state else InferenceState.READY, 0) }
             return true
         }
         when (limits.check(manual)) {
