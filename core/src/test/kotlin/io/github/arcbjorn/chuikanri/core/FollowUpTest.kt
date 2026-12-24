@@ -2,6 +2,7 @@ package io.github.arcbjorn.chuikanri.core
 
 import io.github.arcbjorn.chuikanri.core.model.Conversation
 import io.github.arcbjorn.chuikanri.core.model.ConversationKind
+import io.github.arcbjorn.chuikanri.core.model.EvidenceRole
 import io.github.arcbjorn.chuikanri.core.model.Owner
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
@@ -159,7 +160,7 @@ class FollowUpTest {
         assertEquals(Priority.P1 to "can you send me the March numbers instead?", march.of(1)?.let { it.priority to it.summary })
         val lobby = items(DM, 0 says "can you review the coupon change?", 180 says "friendly reminder\nteam photo at 11 in the lobby")
         assertTrue(lobby.of(1) != null)
-        assertEquals(listOf("m0"), lobby.of(0)?.evidence?.map { it.observationId })
+        assertEquals(listOf("m0"), lobby.of(0)?.evidence?.filter { it.role != EvidenceRole.LATER }?.map { it.observationId })
     }
 
     @Test fun `a request next to an end is open`() {

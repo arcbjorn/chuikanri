@@ -102,9 +102,14 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val versions: MutableSet<String>,
         var declined: Boolean = false,
         var small: Boolean = false,
+        /** "Ok, thanks" and the like. */
+        var thanks: Boolean = false,
+        /** The user wrote it. */
+        val own: Boolean = false,
     ) {
         var ended: Signals.End.How? = null
         var endedAt: Instant? = null
+        var endedBy: Draft? = null
         var subjects: Set<String> = emptySet()
         var subjectsOf = 0
         /** What explains this request, the closest first. */
@@ -148,6 +153,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             cite(d, EvidenceRole.FOLLOW_UP, news = true)
             askedAt = maxOf(askedAt, d.askedAt)
             ended = null
+            endedBy = null
             notes += Note(NoteCode.REPEATED)
         }
 
@@ -159,6 +165,19 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             lastAt = maxOf(lastAt, d.lastAt)
             arrivedAt = maxOf(arrivedAt, d.arrivedAt)
             if (news) newsAt = maxOf(newsAt, d.newsAt)
+        }
+
+        /** Adds nothing to the item but these words. They are no source, no news and no reason to open the item again. */
+        fun wroteLater(said: List<Draft>) {
+            for (d in said) {
+                // After an edit, the words shown are those of the last version.
+                val e = d.evidence.last { it.observationId in d.versions }
+                if (evidence.none { it.observationId == e.observationId }) evidence += Evidence(e.observationId, EvidenceRole.LATER, e.quote)
+            }
+            for ((name, list) in said.groupBy { if (it.own) "You" else it.sender ?: "Somebody" }) {
+                val words = list.map { excerpt(it.text, SUMMARY / 2) }
+                notes += Note(NoteCode.LATER, "$name wrote later: “${words.reduce { a, b -> a + (if (a.endsWith("…")) " " else " … ") + b }}”")
+            }
         }
 
         fun wroteSame(d: Draft) = sender != null && sender.equals(d.sender, ignoreCase = true)
@@ -185,6 +204,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             conversation(group.filter { s -> consumed[s.o.id]?.let { byRule -> asksMe(s, byRule) } ?: true }, group, claims)
         }
         merge(claims, drafts, all)
+        drafts.groupBy { it.c.id }.values.forEach(::afterwards)
         return incidentItems + drafts.map { it.finish() }
     }
 
@@ -306,6 +326,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 edited.references += now.references
                 edited.declined = now.declined
                 edited.small = now.small
+                edited.thanks = now.thanks
                 edited.bare = now.bare
                 edited.form = now.form
                 edited.end = now.end
@@ -440,6 +461,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 if (over != null) {
                     over.ended = end.how
                     over.endedAt = d.firstOwn
+                    over.endedBy = d
                     over.cite(d, if (end.how in OFF) EvidenceRole.SUPERSEDES else EvidenceRole.RESOLUTION, news = false)
                     if (!d.action) {
                         // "Thanks! By the way, the payout job is failing" has more to say, which must not vanish in an item that the user already closed.
@@ -499,6 +521,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                     join(own, d, EvidenceRole.FOLLOW_UP)
                     own.notes += Note(NoteCode.REPEATED)
                     own.ended = null
+                    own.endedBy = null
                 }
                 // "Can someone water the plants?" and later "@ada can you do it?" is a new request, now to her.
                 own?.action == true -> d.cite(own, news = false)
@@ -509,6 +532,46 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         }
         drafts.removeAll(gone)
         drafts.forEach { if (it.around.isNotEmpty() && it.action && (it.bare || reader.isShort(it.summary))) it.summary = it.withSubject(::subjects) }
+    }
+
+    /**
+     * Most ends of a matter follow no pattern: "Caps lock. I'm so sorry". But whoever reads that knows at once. So a request
+     * shows what was written last and could belong to it, in the captured words and without saying what they mean.
+     */
+    private fun afterwards(drafts: List<Draft>) {
+        val asks = ArrayDeque<Draft>()
+        val later = HashMap<Draft, MutableList<Draft>>()
+        val answering = HashMap<Draft, String?>()
+        for (d in drafts) {
+            if (d.action && d.owner != Owner.OTHER) {
+                asks += d
+                if (asks.size > MOST_ASKS) asks.removeFirst()
+                continue
+            }
+            if (asks.isEmpty()) continue
+            val ask = named(asks, subjects(d, d.text)) ?: when {
+                d.kind != ItemKind.FYI && d.kind != ItemKind.CHANGE -> null
+                d.end == null && Phrases.SOCIAL.containsMatchIn(d.text) -> null
+                else -> meant(d, asks, answering)
+            }
+            if (ask != null) later.getOrPut(ask) { ArrayList() } += d
+        }
+        for (ask in drafts) if (ask.action && ask.owner != Owner.OTHER) {
+            val joined = ask.around.filter { it.firstOwn.isAfter(ask.firstOwn) && excerpt(it.summary, SUMMARY / 2) !in ask.summary }
+            val all = ask.endedBy?.let(::listOf) ?: (joined + later[ask].orEmpty()).sortedWith(compareBy({ it.firstOwn }, { it.seq }))
+            // "Haha" after "caps lock, sorry" says nothing more. But the user's own "done" says the most.
+            all.filter { it.own || !it.thanks || it.end != null }.ifEmpty { all }.takeLast(MOST_LATER).let(ask::wroteLater)
+        }
+    }
+
+    /** The request that a remark can belong to when it names none: the last one of the same person, or the one that somebody is answering. */
+    private fun meant(d: Draft, asks: List<Draft>, answering: MutableMap<Draft, String?>): Draft? {
+        asks.lastOrNull { recent(it, d) && (it.wroteSame(d) || d.c.kind == ConversationKind.DM) }?.let { return it }
+        val last = asks.last().takeIf { recent(it, d) } ?: return null
+        if (d.own) return last
+        val toThem = last.sender?.let { Words.tokens(it).firstOrNull() }?.let { Words.containsWord(d.text, it) } == true
+        // Whoever writes next is probably answering. What others add to a busy channel is not.
+        return last.takeIf { answering.getOrPut(it) { d.sender } == d.sender || toThem }
     }
 
     /** The request that "Any news?" means: the latest that is still open, or else the latest of all. */
@@ -769,7 +832,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             due = deadline ?: read.deadline?.takeIf { !o.fromSelf }?.let { deadline(it, o) },
             firstOwn = o.eventAt, seq = o.seq, firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, newsAt = o.capturedAt, arrivedAt = o.capturedAt, text = o.text, versions = mutableSetOf(o.id),
             declined = read.declined || read.end?.how in OFF,
-            small = read.acknowledgment || o.fromSelf,
+            small = read.acknowledgment || o.fromSelf, thanks = read.acknowledgment, own = o.fromSelf,
         )
     }
 
@@ -867,6 +930,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         private val LATER: Duration = Duration.ofHours(4)
 
         private const val MOST_ASKS = 40
+        private const val MOST_LATER = 2
         /** Words. Additions are shorter. */
         private const val STORY = 15
         /** A bot can write hundreds of messages in a row. */

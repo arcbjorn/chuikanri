@@ -57,6 +57,8 @@ enum class NoteCode(private val template: String) {
     UNVERIFIED_RESOLUTION("Someone other than your trusted source says it is resolved."),
     OTHER_RESOLUTION("A resolution was captured for %s, which is a different incident."),
     MAY_BE_SUPERSEDED("A later message may supersede this."),
+    /** Captured words, with the name of whoever wrote them. */
+    LATER("%s"),
     EDITED("This message may have been edited. Both versions are kept."),
     OWN_MESSAGE("You wrote in this conversation later. That is not treated as a reply."),
     REPEATED("Asked again later."),
@@ -124,7 +126,7 @@ object ItemIdentity {
     data class Existing(val id: String, val evidence: Set<String>)
 
     /** What a request only brings along does not make it the same item. Whoever moved a remark down did not mean the request after it. */
-    fun counts(role: EvidenceRole) = role != EvidenceRole.CONTEXT
+    fun counts(role: EvidenceRole) = role != EvidenceRole.CONTEXT && role != EvidenceRole.LATER
 
     private class Match(val item: Int, val old: Int, val same: Boolean, val started: Boolean, val shared: Int)
 

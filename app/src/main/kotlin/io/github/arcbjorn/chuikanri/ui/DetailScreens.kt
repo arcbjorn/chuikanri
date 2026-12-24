@@ -105,6 +105,7 @@ private fun roleText(role: EvidenceRole): String = when (role) {
     EvidenceRole.CONFLICT -> "Does not fit the others"
     EvidenceRole.SUPERSEDES -> "Replaces an earlier message"
     EvidenceRole.CONTEXT -> "Goes with it"
+    EvidenceRole.LATER -> "Written later"
 }
 
 @Composable
