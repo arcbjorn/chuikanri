@@ -1,9 +1,11 @@
 package io.github.arcbjorn.chuikanri
 
+import android.os.Build
 import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import io.github.arcbjorn.chuikanri.Device.shell
 import io.github.arcbjorn.chuikanri.Device.until
 import io.github.arcbjorn.chuikanri.Screen.device
@@ -17,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,6 +67,8 @@ class LockTest {
         assertTrue("ZQXLOCK" !in dump())
         // Leaving the prompt must not open anything.
         device.pressBack()
+        // On Android 13 the first step back only closes the keyboard.
+        if (!device.wait(Until.gone(By.textContains("Unlock Chūi kanri")), 2_000)) device.pressBack()
         see("Locked")
         gone("ZQXLOCK")
     }
@@ -105,6 +110,7 @@ class LockTest {
 
     /** TalkBack declares itself an accessibility tool and still works. So does this test, which reads the same text. */
     @Test fun otherAccessibilityServicesCannotReadMessages() {
+        assumeTrue("Android 13 has no such protection", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         val spy = "${target.packageName}.test/io.github.arcbjorn.chuikanri.spy"
         fun spyOn(word: String) = shell("am broadcast --receiver-foreground -n $spy.SpyReceiver --es word $word").substringAfter("data=\"", "").substringBefore('"')
         fill()
