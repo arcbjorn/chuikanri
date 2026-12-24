@@ -226,6 +226,19 @@ class RecordsTest {
         assertEquals(1, r.put("Ada, after the pause", 10, s = paused).stored)
     }
 
+    /** With 6 hours of retention, the morning brief is long expired when the next one is due. */
+    @Test fun aShortRetentionDoesNotRepeatABrief() = run { r ->
+        val short = settings.copy(retentionHours = 6)
+        val slots = ArrayList<String>()
+        repeat(4 * 30) {
+            r.purge(short, clock.now, ZoneOffset.UTC)
+            r.createDueBrief(short, clock.now, ZoneOffset.UTC)?.let { slots += it.due.slot }
+            clock.advance(Duration.ofMinutes(15))
+        }
+        assertEquals("$slots", slots.distinct(), slots)
+        assertEquals("both fixed briefs of a day at least once", 2, slots.map { it.substringBefore(':') }.distinct().size)
+    }
+
     @Test fun aBriefIsCreatedOnceAndLosesExpiredItems() = run { r ->
         r.put("Ada, please review #42", 30)
         r.deriveAll(settings, clock.now, ZoneOffset.UTC)

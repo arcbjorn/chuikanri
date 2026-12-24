@@ -65,7 +65,8 @@ data class BriefState(
 
 object BriefPlanner {
     private val NEAR_SLOT: Duration = Duration.ofMinutes(45)
-    private val LOOKBACK: Duration = Duration.ofHours(24)
+    /** How long a missed brief is still made up for. */
+    val LOOKBACK: Duration = Duration.ofHours(24)
 
     fun due(now: Instant, zone: ZoneId, config: ScheduleConfig, state: BriefState): DueBrief? {
         if (config.mode == ScheduleMode.ON_DEMAND) return null

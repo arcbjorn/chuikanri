@@ -217,7 +217,8 @@ class Records(private val db: BriefDatabase, salt: String) {
             dao.deleteBrokenClaims()
             dao.deleteUnsupportedItems()
             dao.deleteEmptyConversations()
-            dao.deleteOldBriefs(cutoff)
+            // They hold times and no text. Forgetting them too early would make the same brief come twice.
+            dao.deleteOldBriefs(minOf(cutoff, now.minus(BriefPlanner.LOOKBACK.multipliedBy(2))))
             dao.deleteOldCounters(cutoff.minus(Duration.ofHours(1)))
             dao.deleteOldCoverage(cutoff)
             val hashes = cutoff.minus(Duration.ofHours(72))

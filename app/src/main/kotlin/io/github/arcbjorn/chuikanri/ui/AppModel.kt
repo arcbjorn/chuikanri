@@ -170,7 +170,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         showToday()
         viewModelScope.launch {
             val records = graph.store.openRecords() ?: return@launch
-            val latest = records.unlessClosed(null) { records.dao.briefsNow().firstOrNull { !it.replaced } } ?: return@launch
+            val cutoff = Retention.cutoff(graph.clock.instant(), graph.store.settingsNow().retentionHours)
+            val latest = records.unlessClosed(null) { records.dao.briefs(cutoff).first().firstOrNull() } ?: return@launch
             stack.value = listOf(Screen.Today, Screen.Briefings, Screen.Brief(latest.id))
         }
     }
