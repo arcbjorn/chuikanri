@@ -64,6 +64,39 @@ class RankingTest {
         }
     }
 
+    @Test fun `the reason says how a message asks`() {
+        fun reason(t: String, c: io.github.arcbjorn.chuikanri.core.model.Conversation = DM) = one(t, c).also { assertEquals(t, Priority.P1, it.priority) }.reasons.first().code
+        assertEquals(ReasonCode.QUESTION, reason("whats the name of the flag for test merchants"))
+        assertEquals(ReasonCode.QUESTION, reason("does 10:30 work for you"))
+        assertTrue(one("the deploy is on hold until you say go").reasons.any { it.code == ReasonCode.BLOCKED_ON_YOU })
+        assertEquals(ReasonCode.DEPENDS_ON_YOU, reason("I put you down as reviewer for the consent screen"))
+        assertEquals(ReasonCode.MENTIONS_YOU, reason("For the demo: Omar shows the cart, @ada shows the refunds", CHANNEL))
+        assertEquals(ReasonCode.NAMES_YOU, reason("Next step is the rollout, and Ada has to sign off on it first", CHANNEL))
+    }
+
+    @Test fun `credit rhetoric and answered questions ask for nothing`() {
+        for (t in listOf("Kudos to @ada, that was quick", "As @ada said, it is the time zone", "cc @ada", "@ada already fixed it", "Paired with @ada on this, works now")) {
+            assertEquals(t, ReasonCode.GENERAL, one(t, conversation(ConversationKind.CHANNEL, "infra")).reasons.first().code)
+        }
+        for (t in listOf("is the server in UTC? yes it is, just checked", "Isn't it funny how fast this went?", "remember when deploys took an afternoon?", "what a concert, right?")) {
+            assertNotEquals(t, Priority.P1, one(t).priority)
+        }
+    }
+
+    @Test fun `problems and plans are worth knowing but nobody's task`() {
+        for ((t, code) in listOf(
+            "staging has been returning 503 since this morning" to ReasonCode.PROBLEM,
+            "the backup window is 22:00 to 23:30 tonight" to ReasonCode.UPCOMING,
+            "there is no outage, the dashboard was wrong" to ReasonCode.GENERAL,
+            "see you tomorrow at the birthday lunch" to ReasonCode.GENERAL,
+        )) {
+            val item = one(t, conversation(ConversationKind.CHANNEL, "infra"))
+            assertEquals(t, code, item.reasons.first().code)
+            assertEquals(t, if (code == ReasonCode.GENERAL) Priority.P3 else Priority.P2, item.priority)
+            assertEquals(t, Owner.NONE, item.owner)
+        }
+    }
+
     @Test fun `alias needs word boundaries`() {
         for (t in listOf("Adage, can you review?", "The Canada adapter can wait, can you review?", "Nada, please approve")) {
             assertNotEquals(t, Owner.SELF, one(t, CHANNEL).owner)

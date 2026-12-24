@@ -15,13 +15,19 @@ data class Signals(
     val reversal: String? = null,
     val proposal: String? = null,
     val change: String? = null,
+    val problem: String? = null,
+    /** Names a day or a date that is still to come. */
+    val upcoming: String? = null,
     val withdrawal: String? = null,
     val acknowledgment: Boolean = false,
     /** The message says that no action is needed. */
     val declined: Boolean = false,
     val references: Set<String> = emptySet(),
 ) {
-    data class Asked(val sentence: String, val addressing: Addressing, val name: String?, val explicit: Boolean)
+    /** How a message shows that it wants something. The explanation on the screen depends on it. */
+    enum class Form { REQUEST, QUESTION, INDIRECT, MENTION }
+
+    data class Asked(val sentence: String, val addressing: Addressing, val name: String?, val explicit: Boolean, val form: Form = Form.REQUEST)
 }
 
 /** Reads one message. It never decides priority, it only reports what the words say and to whom. */
@@ -31,14 +37,26 @@ class SignalReader(aliases: List<String>) {
     private val selfWord = Regex("(?<![\\p{L}\\p{N}_])@?(?:$self)(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
     private val selfAssigned = Regex(
         "(?:\\b(?:can|could|would|will|should|needs?|need|asking|assigned to|assign to|assigning to|waiting (?:on|for)|blocked (?:on|by)|over to|up to|owner:?|owned by)\\s+)@?(?:$self)(?![\\p{L}\\p{N}_])" +
-            "|(?<![\\p{L}\\p{N}_])@?(?:$self) (?:to|please|pls)\\b",
+            "|(?<![\\p{L}\\p{N}_])@?(?:$self),? (?:to|please|pls|(?:can|could|would|will|are|do|did|have) you|(?:still )?(?:has|needs) to|should|must)\\b" +
+            "|\\bonly @?(?:$self)(?![\\p{L}\\p{N}_])",
         RegexOption.IGNORE_CASE,
     )
     private val selfTrailing = Regex(",\\s*@?(?:$self)\\s*[?.!]*$", RegexOption.IGNORE_CASE)
-    private val selfThirdPerson = Regex(
-        "^@?(?:$self)(?:'s\\b|\\s+(?:is|was|has|had|said|says|already|did|does|approved|reviewed|mentioned|wants|wanted|asked|merged|fixed|suggested|thinks|will|would|and i|joined|left)\\b(?!\\s+you))",
+    private val reported = "(?:'s\\b|\\s+(?:is|was|has(?! to\\b)|had|said|says|already|did|does|approved|reviewed|mentioned|wants|wanted|asked|merged|fixed|suggested|thinks|will|would|and i|joined|left|found|wrote|told|confirmed|gave|helped)\\b(?!\\s+you))"
+    private val selfThirdPerson = Regex("^@?(?:$self)$reported", RegexOption.IGNORE_CASE)
+
+    /** "@ada" anywhere in a sentence. Slack notifies her because somebody wanted her to see it. */
+    private val selfTag = Regex("(?<![\\p{L}\\p{N}_.])@(?:$self)(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
+    private val selfCredited = Regex("\\b${Phrases.CREDIT}@(?:$self)(?![\\p{L}\\p{N}_])|@(?:$self)$reported", RegexOption.IGNORE_CASE)
+
+    /** An item in a list that is still open and carries the user's name, such as "docs (open, Ada)". */
+    private val selfOpen = Regex(
+        "\\b(?:open|pending|to ?do|missing|left|outstanding|remaining|owner|assignee|reviewer|next)\\W{1,3}(?:(?:on|for|from|with|is) )?@?(?:$self)(?![\\p{L}\\p{N}_])",
         RegexOption.IGNORE_CASE,
     )
+    private val waitsForSelf = Regex("(?:blocked (?:on|by)|waiting (?:on|for))\\s+@?(?:$self)(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
+    private val doneBySelf = Regex("\\bby @?(?:$self)(?![\\p{L}\\p{N}_])|^@?(?:$self)$reported|^@?(?:$self) \\w+ed\\b", RegexOption.IGNORE_CASE)
+    private val selfStuck = Regex("(?<![\\p{L}\\p{N}_])@?(?:$self)(?:'s| is| was| got)? (?:\\w+ )?(?:blocked|stuck)\\b", RegexOption.IGNORE_CASE)
 
     fun read(text: String, kind: ConversationKind): Signals {
         val normalized = Words.normalize(text)
@@ -50,41 +68,30 @@ class SignalReader(aliases: List<String>) {
         var deadline: String? = null
         var result = Signals(references = references(own))
 
-        for (sentence in Words.sentences(own)) {
+        val sentences = Words.sentences(own)
+        sentences.forEachIndexed { index, sentence ->
             val target = target(sentence, inherited, direct)
             inherited = target
-            val withdrawn = WITHDRAWAL.containsMatchIn(sentence)
+            val withdrawn = Phrases.WITHDRAWAL.containsMatchIn(sentence)
             if (withdrawn) result = result.copy(withdrawal = result.withdrawal ?: sentence)
+            val refused = Phrases.NOT_REQUEST.containsMatchIn(sentence)
+            if (refused) result = result.copy(declined = true)
 
-            if (NOT_REQUEST.containsMatchIn(sentence)) result = result.copy(declined = true)
+            val form = if (refused || withdrawn || Phrases.SOCIAL.containsMatchIn(sentence)) null else form(sentence, target, direct)
+            val answered = form == Signals.Form.QUESTION && sentences.drop(index + 1).take(2).any { Phrases.SELF_ANSWERED.containsMatchIn(it) }
+            if (form != null && !answered && better(target, request)) request = Signals.Asked(sentence, target.addressing, target.name, target.named, form)
 
-            val selfNamed = target.addressing == Addressing.SELF
-            val asks = !NOT_REQUEST.containsMatchIn(sentence) && !withdrawn && !SOCIAL.containsMatchIn(sentence) && (
-                REQUEST.containsMatchIn(sentence) ||
-                    (selfNamed && selfAssigned.containsMatchIn(sentence)) ||
-                    (target.named && IMPERATIVE.containsMatchIn(target.rest)) ||
-                    (sentence.endsWith("?") && (selfNamed || (direct && YOU.containsMatchIn(sentence))))
-                )
-            if (asks && better(target, request)) request = Signals.Asked(sentence, target.addressing, target.name, target.named)
-
-            if (BLOCKED.containsMatchIn(sentence) && !NOT_BLOCKED.containsMatchIn(sentence)) {
-                val onSelf = BLOCKED_ON_YOU.containsMatchIn(sentence) && (direct || selfNamed) ||
-                    Regex("(?:blocked (?:on|by)|waiting (?:on|for))\\s+@?(?:$self)(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(sentence)
-                if (onSelf) result = result.copy(blockedOnYou = true)
-                val onSomethingElse = !onSelf && BLOCKED_ON.containsMatchIn(sentence)
-                val addressing = when {
-                    onSelf -> Addressing.SELF
-                    onSomethingElse -> Addressing.OTHER
-                    else -> target.addressing
-                }
-                val asked = Signals.Asked(sentence, addressing, target.name.takeIf { !onSelf }, onSelf || target.named)
-                if (blocker == null || (blocker.addressing != Addressing.SELF && addressing == Addressing.SELF)) blocker = asked
+            val stuck = Phrases.BLOCKED.containsMatchIn(sentence) && !Phrases.NOT_BLOCKED.containsMatchIn(sentence)
+            if (stuck) {
+                val asked = blocker(sentence, target, direct)
+                if (asked.addressing == Addressing.SELF && asked.explicit) result = result.copy(blockedOnYou = true)
+                if (blocker == null || (blocker.addressing != Addressing.SELF && asked.addressing == Addressing.SELF)) blocker = asked
             }
 
-            if (asks || (BLOCKED.containsMatchIn(sentence) && !NOT_BLOCKED.containsMatchIn(sentence)) || DUE.containsMatchIn(sentence)) {
+            if (form != null || stuck || Phrases.DUE.containsMatchIn(sentence)) {
                 if (deadline == null) deadline = Deadlines.find(sentence)
             }
-            result = topics(result, sentence)
+            result = topics(result, sentence, refused)
         }
         return result.copy(
             request = request,
@@ -92,6 +99,60 @@ class SignalReader(aliases: List<String>) {
             deadline = deadline,
             acknowledgment = request == null && blocker == null && isAcknowledgment(own),
         )
+    }
+
+    /** Says how a sentence asks for something, or null when it does not. */
+    private fun form(sentence: String, target: Target, direct: Boolean): Signals.Form? {
+        val selfNamed = target.addressing == Addressing.SELF
+        val toMe = direct || selfNamed
+        val body = GREETING.replace(sentence, "")
+        return when {
+            Phrases.REQUEST.containsMatchIn(sentence) || Phrases.OPEN_CALL.containsMatchIn(sentence) -> Signals.Form.REQUEST
+            selfNamed && selfAssigned.containsMatchIn(sentence) -> Signals.Form.REQUEST
+            target.named && Phrases.IMPERATIVE.containsMatchIn(target.rest) -> Signals.Form.REQUEST
+            direct && Phrases.IMPERATIVE_WITH_OBJECT.containsMatchIn(body) -> Signals.Form.REQUEST
+            toMe && isQuestion(sentence) && !Phrases.EXCLAMATION.containsMatchIn(body) -> Signals.Form.QUESTION
+            toMe && listOf(Phrases.LEFT_TO_YOU, Phrases.NEEDS, Phrases.WONDERS).any { it.containsMatchIn(sentence) } -> Signals.Form.INDIRECT
+            // "Tests are red on your branch"
+            direct && Phrases.YOU.containsMatchIn(sentence) && isProblem(sentence) -> Signals.Form.INDIRECT
+            selfOpen.containsMatchIn(sentence) -> Signals.Form.INDIRECT
+            selfNamed && mentions(sentence) -> Signals.Form.MENTION
+            else -> null
+        }
+    }
+
+    private fun isProblem(sentence: String): Boolean =
+        Phrases.PROBLEM.containsMatchIn(sentence) && !Phrases.NO_PROBLEM.containsMatchIn(sentence) && !Phrases.PRAISE.containsMatchIn(sentence)
+
+    private fun mentions(sentence: String): Boolean =
+        selfTag.containsMatchIn(sentence) && !selfCredited.containsMatchIn(sentence) && !Phrases.FOR_INFORMATION.containsMatchIn(sentence)
+
+    /** By its mark or, because many people leave that out, by its word order. */
+    private fun isQuestion(sentence: String): Boolean {
+        if (Phrases.QUESTION_MARK.containsMatchIn(sentence)) return true
+        return sentence.split(COLON).any { part ->
+            part.split(CLAUSE).withIndex().any { (i, clause) ->
+                val start = LEAD_IN.replace(clause.trim(), "")
+                Phrases.ASKS_BY_VERB.containsMatchIn(start) || (i == 0 && Phrases.ASKS_BY_WORD.containsMatchIn(start))
+            }
+        }
+    }
+
+    /** Works out who a stuck person is waiting for. Explicit means that the words say it is the user. */
+    private fun blocker(sentence: String, target: Target, direct: Boolean): Signals.Asked {
+        val you = direct || target.addressing == Addressing.SELF
+        val onSelf = (you && Phrases.BLOCKED_ON_YOU.containsMatchIn(sentence)) || waitsForSelf.containsMatchIn(sentence)
+        val named = !direct && selfWord.containsMatchIn(sentence) && !selfStuck.containsMatchIn(sentence)
+        val onPerson = Phrases.BLOCKED_ON_PERSON.find(sentence)?.value?.substringAfterLast(' ')?.removePrefix("@")?.takeIf { it.lowercase() !in NOT_NAMES }
+        val addressing = when {
+            onSelf || named -> Addressing.SELF
+            onPerson != null -> Addressing.OTHER
+            // "Stuck on the webhook, and you wrote that part"
+            direct && Phrases.YOU.containsMatchIn(sentence) -> Addressing.SELF
+            BLOCKED_ON.containsMatchIn(sentence) -> Addressing.NOBODY
+            else -> target.addressing
+        }
+        return Signals.Asked(sentence, addressing, (onPerson ?: target.name).takeIf { addressing == Addressing.OTHER }, onSelf, Signals.Form.INDIRECT)
     }
 
     /** True when the message names the user anywhere outside quoted text. */
@@ -119,7 +180,7 @@ class SignalReader(aliases: List<String>) {
             if (selfThirdPerson.containsMatchIn(body)) return Target(Addressing.NOBODY, null)
             return Target(Addressing.SELF, null, true, body.substring(leading.range.last + 1).trim(' ', ',', ':', '-', '–'))
         }
-        if (selfAssigned.containsMatchIn(body) || selfTrailing.containsMatchIn(body)) return Target(Addressing.SELF, null, true, "")
+        if (selfAssigned.containsMatchIn(body) || selfTrailing.containsMatchIn(body) || selfOpen.containsMatchIn(body)) return Target(Addressing.SELF, null, true, "")
 
         val mention = AT_NAME.findAll(body).map { it.groupValues[1] }.toList()
         if (mention.any { selfWord.matches(it) }) return Target(Addressing.SELF, null, true, "")
@@ -128,32 +189,37 @@ class SignalReader(aliases: List<String>) {
         ASSIGNED_NAME.find(body)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.let { name ->
             if (name.lowercase() !in NOT_NAMES) return Target(Addressing.OTHER, name, true, "")
         }
-        if (EVERYONE.containsMatchIn(body)) return Target(Addressing.EVERYONE, null, false, "")
+        // "Has anyone looked at this?" in a direct message is still a question to its only reader.
+        if (!direct && EVERYONE.containsMatchIn(body)) return Target(Addressing.EVERYONE, null, false, "")
         return inherited.copy(named = false, rest = "")
     }
 
-    private fun topics(s: Signals, sentence: String): Signals {
+    private fun topics(s: Signals, sentence: String, refused: Boolean): Signals {
         var r = s
-        if (REVERSAL.containsMatchIn(sentence)) return r.copy(reversal = r.reversal ?: sentence)
-        val strong = STRONG_DECISION.containsMatchIn(sentence)
-        val proposal = PROPOSAL.containsMatchIn(sentence)
-        val undecided = UNDECIDED.containsMatchIn(sentence)
+        if (Phrases.REVERSAL.containsMatchIn(sentence)) return r.copy(reversal = r.reversal ?: sentence)
+        val strong = Phrases.STRONG_DECISION.containsMatchIn(sentence)
+        val proposal = Phrases.PROPOSAL.containsMatchIn(sentence)
+        val undecided = Phrases.UNDECIDED.containsMatchIn(sentence)
         when {
             undecided -> if (proposal) r = r.copy(proposal = r.proposal ?: sentence)
             strong -> r = r.copy(decision = r.decision ?: sentence)
             proposal -> r = r.copy(proposal = r.proposal ?: sentence)
-            WEAK_DECISION.containsMatchIn(sentence) -> r = r.copy(decision = r.decision ?: sentence)
+            Phrases.WEAK_DECISION.containsMatchIn(sentence) -> r = r.copy(decision = r.decision ?: sentence)
         }
-        if (CHANGE.containsMatchIn(sentence) && !NOT_CHANGE.containsMatchIn(sentence) && !sentence.endsWith("?")) {
-            r = r.copy(change = r.change ?: sentence)
-        }
+        if (refused || Phrases.QUESTION_MARK.containsMatchIn(sentence) || Phrases.SOCIAL.containsMatchIn(sentence)) return r
+        // What the user did, or is thanked for, is not news to them.
+        if (Phrases.PRAISE.containsMatchIn(sentence) || doneBySelf.containsMatchIn(sentence)) return r
+        if (Phrases.CHANGE.containsMatchIn(sentence) && !Phrases.NOT_CHANGE.containsMatchIn(sentence)) r = r.copy(change = r.change ?: sentence)
+        if (isProblem(sentence)) r = r.copy(problem = r.problem ?: sentence)
+        val plan = Phrases.UPCOMING.containsMatchIn(sentence) && !Phrases.OCCASION.containsMatchIn(sentence)
+        if (plan && Words.tokens(sentence).size >= 5) r = r.copy(upcoming = r.upcoming ?: sentence)
         return r
     }
 
     private fun isAcknowledgment(text: String): Boolean {
         val t = text.trim()
         if (t.none { it.isLetterOrDigit() }) return true
-        return Words.tokens(t).size <= 6 && ACK.containsMatchIn(t)
+        return Words.tokens(t).size <= 6 && Phrases.ACK.containsMatchIn(t)
     }
 
     companion object {
@@ -194,38 +260,9 @@ class SignalReader(aliases: List<String>) {
             "the", "these", "those", "there", "everything", "nothing", "ptal", "meanwhile", "otherwise", "honestly", "basically", "right", "cool", "perfect",
         )
 
-        private val YOU = rx("\\b(?:you|your|u)\\b")
-        private val REQUEST = rx(
-            "\\b(?:can|could|would|will) (?:you|u|one of you|someone|somebody|anyone|anybody)\\b" +
-                "|\\b(?:please|pls|plz|ptal)\\b" +
-                "|\\bneed (?:you|your|someone|somebody)\\b" +
-                "|\\b(?:i|we) (?:still )?need (?:an? |some |more )?(?:review|approval|sign[- ]?off|input|decision|help|eyes|reviewer|hand)\\b" +
-                "|\\bmind (?:taking|having|reviewing|checking|looking|helping|if)\\b" +
-                "|\\b(?:take|have) a look\\b|\\blet (?:me|us) know\\b" +
-                "|\\bwaiting (?:on|for) your?\\b|\\bare you able to\\b|\\bany chance (?:you|of)\\b|\\bcould use your\\b" +
-                "|\\byour (?:review|approval|input|sign[- ]?off|decision|turn|thoughts|feedback|take)\\b|\\b(?:in|on) your (?:queue|court|plate|desk)\\b|\\bneeds your\\b|\\b(?:are|do|did|have) you\\b[^?]{0,120}\\?",
-        )
-        private val IMPERATIVE = rx("^(?:please |pls |kindly )?(?:review|approve|check|fix|merge|confirm|update|send|share|look|sign|add|join|reply|answer|call|decide|pick|prepare|finish|deploy|take|give|help|verify|test|write|read|respond|own|handle|schedule|investigate|rebase|resolve)\\b")
-        private val NOT_REQUEST = rx(
-            "\\b(?:no need|not needed|no longer needed|(?:don't|do not|doesn't|does not|no longer) need|(?:don't|do not) have to|needn't|no action (?:is )?(?:needed|required)|nothing (?:needed|required|for you)|please (?:note|be aware|be advised|welcome|keep in mind|find attached|ignore|disregard)|yes,? please)\\b",
-        )
-        private val SOCIAL = rx("\\b(?:how are you|how's it going|how was (?:your|the)|what's up|good morning|happy birthday|have a (?:good|great|nice)|are you (?:ok|well|feeling))\\b")
-        private val WITHDRAWAL = rx("^(?:oh |ok |okay |actually,? |ah,? )?(?:never ?mind|nvm|scratch that|ignore (?:that|this|my|me)|disregard|please (?:ignore|disregard)|sorted\\b|all (?:good|sorted|set)(?: now)?\\b|no longer needed|already (?:sorted|handled|resolved))")
-
-        private const val STUCK = "(?:blocked|blocking|stuck|can't (?:proceed|continue|move|merge|ship|deploy|release)|cannot (?:proceed|continue|move|merge|ship|deploy|release)|unable to (?:proceed|continue|merge|ship|deploy|release)|holding (?:us |me )?up)"
-        private val BLOCKED = rx("\\b$STUCK\\b|\\bwaiting (?:on|for) (?:your?\\b|@)")
-        private val NOT_BLOCKED = rx("\\b(?:not|no longer|isn't|aren't|wasn't|never|won't be|not currently|nothing is|nothing)\\s+(?:be(?:ing)? )?(?:blocked|blocking|stuck)\\b|\\bnon-?blocking\\b|\\bunblocked\\b|\\bif (?:you're|we're|i'm|you are|we are|i am) (?:blocked|stuck)\\b")
         private val BLOCKED_ON = rx("\\b(?:blocked|stuck|waiting) (?:on|by|for|until)\\b")
-        private val BLOCKED_ON_YOU = rx("\\b(?:blocked|stuck|waiting|wait) (?:on|by|for) (?:you\\b|your\\b)|\\byou(?:'re| are) (?:blocking|holding)\\b")
-        private val DUE = rx("\\b(?:due|deadline)\\b")
-
-        private val STRONG_DECISION = rx("\\b(?:we|i|they|team)(?:'ve| have|'d| had)? (?:just |now |finally )?decided\\b|^decided\\b|\\bdecision(?: is|:| was made| made)|\\bfinal (?:call|decision)\\b|\\bit's (?:decided|official|final)\\b")
-        private val WEAK_DECISION = rx("\\b(?:we're|we are|we'll be|we will be) going (?:with|ahead)\\b|\\bwe(?:'ve| have)? agreed\\b|^agreed (?:to|on|that)\\b|\\b(?:has|have) been approved\\b|\\b(?:was|is|got) approved\\b|\\bsigned off on\\b|\\blet's go with\\b|\\bwe(?:'ll| will) go with\\b")
-        private val UNDECIDED = rx("\\b(?:not (?:yet )?decided|haven't decided|hasn't (?:been )?decided|have not decided|no decision|undecided|to be decided|tbd|need(?:s)? (?:a decision|to decide|to be decided)|pending (?:a )?decision|before we decide|not (?:been |yet )*approved|once approved|to be approved|when approved|if approved|decision pending)\\b")
-        private val REVERSAL = rx("\\b(?:changed (?:our|my|their) minds?|scratch that|not going (?:with|ahead)|no longer going (?:with|ahead)|(?:decision|plan) (?:is |was |has been )?(?:reversed|withdrawn|on hold|cancell?ed)|revers(?:ed|ing) (?:that|the|our) decision|we're not doing (?:that|this))\\b")
-        private val PROPOSAL = rx("\\b(?:propos(?:e|es|ed|al|als|ing)|rfc|what if we|should we|how about we|(?:i|i'd|i would|we) suggest|suggestion|thinking (?:of|about)|we could|design (?:doc|draft|review)|draft (?:design|proposal|spec)|let's consider)\\b")
-        private val CHANGE = rx("\\b(?:deployed|rolled (?:out|back)|rolling (?:out|back)|rollback|released|shipped|merged|migrat(?:ed|ing|ion)|deprecat(?:ed|ing)|removed|renamed|switched|switching|moved to|moving to|changed|reverted|reverting|disabled|enabled|upgraded|downgraded|bumped|breaking change|schema change|is (?:now )?(?:live|down|back up)|postponed|rescheduled|delayed|cancell?ed|(?:code|deploy) freeze)\\b")
-        private val NOT_CHANGE = rx("\\b(?:not|never|n't|hasn't been|haven't been|nothing) (?:yet )?(?:been )?(?:deployed|released|shipped|merged|migrated|changed|enabled|disabled|moved)\\b|\\bnothing (?:has )?changed\\b|\\bonce (?:it's |it is )?(?:deployed|released|merged)\\b|\\bcan't be merged\\b")
-        private val ACK = rx("^\\W*(?:ok|okay|k|thanks?|thank you|thx|ty|cool|nice|great|perfect|sounds good|sgtm|lgtm|\\+1|got it|will do|done|yep|yup|yes|no|nope|sure|lol|haha|np|no (?:problem|worries)|congrats|congratulations|welcome|good morning|good night|morning|hi|hello|hey|awesome|love it|agreed|same|noted|ack)\\b")
+        private val COLON = Regex(":\\s+")
+        private val CLAUSE = Regex("[,(]\\s*|\\s[–—-]+\\s+")
+        private val LEAD_IN = rx("^(?:(?:hey|hi|hello|morning|so|also|and|but|or|btw|ok|okay|wait|hmm+|um|oh|sorry|quick one|(?:quick|random|dumb|one|another|small)? ?question|just wondering)\\b[\\s,.–-]+)+")
     }
 }

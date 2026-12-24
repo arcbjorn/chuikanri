@@ -1,0 +1,200 @@
+NOISE	#payments	Ruth	Shoutout to @ada who found the rounding bug before any merchant did. That's the kind of thing that doesn't show up in velocity charts.
+MINE	dm	Elif	hiii, I exported the empty cart illustration in svg and png, which one do you need?
+NOISE	dm	Gus	fixed
+NOTE	#builds	buildbot	Nightly build failed on `main`: 3 of 412 tests. First failure: `refund_partial_spec`
+MINE	dm	Marco	A lady from Harbour Ceramics has written to us four times about a missing payout and I've run out of nice ways to say "we're looking into it". You had her case last month, so I'm hoping you remember what it was
+NOISE	dm	Philippa	You know what I did this weekend? I finally sorted out the garage, after three years of saying I would, and I found my old camera in there. Still works! Anyway, that's my Monday story.
+MINE	#payments	Tomasz	Hello @ada, I have make the change in the invoice module but I am not sure about the tax part, it is correct like this?
+NOISE	#payments	Priya	did the backfill for the missing invoices, all good
+NOTE	#product	Ruth	Small change of plan: the loyalty points work is moving behind the invoice redesign. Loyalty starts in February at the earliest.
+NOISE	dm	Leo	wait, is the test server in UTC? yes it is, just checked. ok carry on
+MINE	dm	Ruth	I have to send the promotion cases to HR on Friday and yours is still missing the self assessment
+NOISE	#tickets	ticketbot	PAY-288 was moved to Done by ada
+NOISE	#payments	Mina	@omar could you merge this before lunch? Ada has reviewed it already
+NOTE	dm	Kofi	The settlement file format changes in April, two new columns at the end. The bank sent a spec yesterday.
+NOISE	dm	Nadia	Thank you again for talking to the candidate yesterday, she told me it was the best conversation of the day!
+MINE	dm	Gus	still need you on PR 1190
+MINE	dm	Ivy	can you live with the release going out without the export button? I have to lock the scope in an hour
+MINE	#mobile	Yuki	The pay sheet crashes when the amount is null. @ada can the api really send null there or is that a bug on your side
+NOISE	#random	Felix	Is it Friday yet? No? ok
+NOTE	#support	Marco	People keep asking about the new fee line on their receipts, around 30 emails since this morning. We don't have an answer for them in the help centre.
+MINE	dm	ticketbot	PAY-310 "Refund button missing on split orders" was assigned to you by Ruth. Due: tomorrow
+NOISE	dm	Sam	if you ever need a test card that always fails, I have a whole drawer of them :smile:
+NOTE	#platform	Leo	I've removed the retry from the http client. Every service now has to decide itself whether it wants to retry.
+NOISE	#payments	Omar	I'll take the on-call handover notes, nobody has to prepare anything
+MINE	#design	Elif	final mockups for the saved cards page are up: https://example.com/m/saved-cards. @ada I left two variants for the delete button because I wasn't sure what's possible on your side, tell me which is less painful
+MINE	dm	Philippa	Hello Ada, I hope you're having a good week so far! I've been going through the contract with the Tidewick people and there's a paragraph about how quickly we have to react when their payments fail, and honestly it's all a bit over my head. It's on page 6. Is what they wrote there something we can actually promise?
+MINE	dm	Gus	2.7 needs your signoff, today
+NOISE	#payments	Noor	cc @ada @leo for visibility, nothing to do on your side
+NOTE	#support	Marco	Does anyone know if merchants can change their payout account themselves? The help page says yes but I can't find the button.
+MINE	dm	Tomasz	Sorry for disturb, the script you gave me it stops on line 40 and says permission denied. What I am doing wrong?
+NOISE	dm	Mina	what a concert, right? my ears are still ringing
+NOTE	dm	Ruth	I'm going on parental leave from the 1st of June. Omar will lead the team until I'm back. It'll be announced to everybody on Thursday.
+MINE	#incidents	Priya	Merchants in Austria get an empty payment page. Last change there was Ada's from 10:20, Ada can you confirm or rule that out
+NOISE	#builds	buildbot	Build #5107 passed. Author: ada. Duration: 6m 12s
+MINE	dm	Nadia	Hi Ada! The backend candidate has two slots left, Tuesday 11:00 or Wednesday 15:30. Both are free in your calendar. Which one shall I book for you?
+NOTE	#product	Elif	I'd rather not show the fees in red. Testers read it as an error, four out of six stopped there.
+NOISE	dm	Kofi	did you see that goal last night?! unreal, I woke up the whole house
+MINE	dm	Ivy	the merchant told me on the phone you promised them a call back before noon. it's ten to twelve
+NOTE	#ops	deploybot	`payments-api` 4.18.0 was rolled back to 4.17.3 in production. Reason: health check failed
+NOISE	#payments	Tom	Talked to Ada, she explained how the ledger lock works, makes sense to me now
+NOTE	#payments	Wei	From today the test data is reset every night at 3. If you create something in the test shop, next day it is gone.
+NOISE	dm	Priya	tested your fix on my phone as well, works like a charm
+NOISE	#payments	Ruth	Congratulations to Ada on five years with us today! :balloon: Cake at 3 in the big kitchen.
+MINE	dm	Marco	what do I tell a customer whose refund went to a card that's expired?
+NOTE	dm	Omar	no luck with the certificate, the provider wants a signed letter from our legal department first. So the Portugal launch has to wait
+NOISE	dm	Leo	I'm in the office all day in case the import acts up again
+MINE	#payments	Sam	moved the fee calculation into its own module. @ada before I delete the old one, is anybody outside our team calling it?
+NOISE	#random	Philippa	Does anybody else find it suspicious that the printer only breaks when I'm the one with a deadline? I'm starting to take it personally.
+MINE	dm	Elif	you have a better feeling for what merchants understand than I do. "Pending" or "On its way"?
+NOTE	#tickets	ticketbot	PAY-342 created by Marco, priority high, unassigned: "Merchants see yesterday's balance after midnight"
+MINE	dm	Gus	you still have my badge. am outside
+NOISE	#payments	Felix	@tom the numbers Ada posted on Monday are in the sheet now, could you add yours
+NOTE	#platform	Kofi	Suggestion: one shared calendar for all deploys, so we stop stepping on each other's toes. I'd set it up if there's interest.
+NOISE	dm	Tomasz	I have now understand it, thank you for your patience with me!
+MINE	dm	Ruth	The board wants one slide on payment reliability. I know you hate slides. It's one slide. Wednesday morning is when I present
+NOTE	#support	Marco	The phone line is down since 8, we only answer by chat and email for now
+NOISE	#payments	Yuki	ada showed me the trick with the replay tool, saved me half a day
+MINE	#payments	Omar	For Thursday's workshop with the bank: Priya brings the failure numbers, @ada the list of open questions on settlement, I'll handle the room.
+NOISE	dm	Nadia	No worries about yesterday, we found another interviewer in the end and it all went fine
+NOTE	dm	Sam	I'd split the payment table by month. Queries on it already take 4 seconds and it grows by 2 million rows a week
+MINE	#payments	Ruth	@ada when you're back from lunch, five minutes in my office? nothing bad
+MINE	dm	Wei	I am translating the error messages to Chinese. What means "soft decline" exactly? I can not find it in the dictionary
+MINE	#payments	Ivy	the contract for the test phones runs out tomorrow. @ada renew or let it go?
+NOISE	dm	buildbot	Your build #5122 passed on `refund-limits`. All 418 tests green.
+NOTE	#compliance	Philippa	After quite a bit of back and forth with the lawyers, and I'll spare you the details, the outcome is that we may no longer store the full name on the card. Last name and initial are fine. This applies to new customers from May and to everybody from September.
+MINE	dm	Sam	hit a wall with the currency table. it expects a rate for every day and there's none on bank holidays. how did you solve that in the old system?
+NOISE	dm	Kofi	remember when deploys took a whole afternoon? good times. not
+MINE	#support	Marco	Got a merchant here who was charged the setup fee twice (order 88213). Refunds above 200 need someone with ledger access and on today's list that's only Ada. He's waiting in the chat
+NOISE	#payments	Leo	cleaned up the old feature branches, 64 gone
+MINE	dm	Priya	I'm presenting our error budget tomorrow and I'm nervous about the numbers part. would you listen to a dry run tonight or first thing tomorrow
+NOISE	#design	Elif	Thanks to @ada for the quick prototype, it made the discussion with marketing so much easier :raised_hands:
+NOTE	#ops	Omar	The backup from Sunday is unusable. The one from Saturday is fine, so worst case we lose a day.
+MINE	dm	Nadia	I still don't have your notes from the interview with the data engineer, and the hiring committee meets at 4
+NOISE	dm	Tom	you won't believe it, the bug was a missing comma. three days. a comma
+NOTE	dm	Felix	heard from sales that Oakhurst Cinemas signed. That means ticket sales with seat reservations, so payments have to be held for 15 minutes
+MINE	#payments	Gus	@ada 5% or 10% for the first rollout step
+NOISE	dm	Ivy	How do I manage to forget my password every single monday? don't answer that
+MINE	dm	Philippa	This is probably a silly thing to bother you with, and feel free to laugh, but I've been staring at the merchant report for an hour and the column called "net" is higher than the one called "gross" for two customers. As far as I know that can't happen. Or can it?
+NOTE	#mobile	Yuki	the app store rejected 5.2 because of the wording on the payment screen. New version goes in tonight, review takes about two days
+NOISE	#payments	Mina	sorry for the noise, my script posted the same thing five times
+NOISE	dm	Marco	Customer is happy now, your explanation did the trick!
+NOISE	#payments	Felix	Ada's right, it's the timezone again
+NOTE	#payments	Tom	we're going to charge the fee at capture and not at authorization, talked it through with finance this morning
+NOISE	dm	Philippa	Isn't it funny how everybody suddenly wants to come to the offsite now that we've said there'll be a sauna? I counted eleven new sign-ups since Tuesday. We'll manage, I've already called the hotel and they have enough rooms.
+MINE	dm	Leo	the migration needs somebody at the keyboard on saturday at 6am who knows the schema, and that's basically you or me, and I'm at a wedding
+NOISE	#builds	buildbot	ada merged pull request 1203 into `main`: remove unused tax rates
+MINE	dm	Gus	where's the runbook
+NOTE	#recruiting	Nadia	We're changing the interview process: the take-home task is gone, instead there's a one hour pairing session. First candidates next week.
+NOISE	#payments	Noor	@leo can you send Ada's diagram to the bank? she said it's fine to share
+MINE	dm	Wei	In your document is written "see below" but below is nothing. The important part is maybe lost?
+NOISE	#random	Sam	Should I have a third coffee? The answer is yes
+NOTE	#platform	Omar	14 services still use the v1 auth library. It gets switched off on 15 March and after that they can't start anymore.
+NOISE	dm	Yuki	took care of the translations on my train ride, so that's one thing less for both of us
+MINE	#support	Marco	Customer question I can't answer: "Why was I charged in dollars when the shop shows pounds?" @ada you helped me with one like this before, is it the same thing again?
+NOISE	dm	Ruth	Really enjoyed your talk at the meetup. You make complicated things sound easy, and that's rare.
+NOTE	dm	Elif	usability test results are in: nobody finds the invoice download. 7 people, 0 found it. I want to move it to the top of the page
+NOISE	#payments	Priya	FYI @ada @kofi I closed the duplicate tickets, just so you don't wonder where they went
+MINE	dm	Tom	I've cleared two hours on Thursday to go through the ledger design with you. 2pm, unless that's bad for you?
+NOISE	dm	Tomasz	I was asking myself why the test is slow, then I saw I have started it two times, haha
+NOTE	#ops	Kofi	somebody's job is eating all the memory on worker-3, everything behind it is queueing up
+NOTE	#payments	Priya	has anybody ever turned off a payment method for a single country? I'm looking for an example to copy
+MINE	dm	Ruth	Quick heads up that I've volunteered us for the company demo day. I was thinking of your replay tool, if you're comfortable showing it. Let me know by tomorrow, otherwise I'll look for something else.
+MINE	#payments	deploybot	Deploy of `ledger` 2.9.1 to production is waiting for approval. Approver: @ada
+NOISE	dm	Omar	what would I do without you :heart:
+NOTE	dm	Mina	The wallet vendor raised their prices by 20%. Ruth is looking at two alternatives.
+MINE	#design	Elif	The "pay later" label is too long on small phones. @ada is the text fixed by the provider or may we shorten it?
+NOISE	#random	Tom	why does the lift always stop on 2. nobody ever gets in
+MINE	dm	Marco	I have promised the gentleman from Dunmore Cycles that an engineer will look at his export file. It has 3 rows instead of 3,000. I'm attaching it here, he's a very patient man but he did ask twice today
+NOTE	#product	Ruth	I'd like us to try two week cycles without estimates for the next quarter. We spend around six hours per sprint guessing numbers that nobody looks at afterwards. Let's talk about it on Monday.
+NOISE	#payments	Ivy	Restarted the queue worker, it's picking up jobs again
+MINE	dm	Gus	free at 4?
+NOTE	#compliance	Noor	The regulator has published the new rules for refunds: money must be back within 5 working days, currently we take up to 8
+NOISE	dm	Nadia	Happy new week! Hope the little one is sleeping better :baby:
+MINE	#payments	Wei	@ada yesterday you have said the limit is 1000, but in the code I see 10000. Which number is the true one?
+NOTE	dm	Leo	giving up on the upgrade for now, two of our libraries don't support it yet. we'll stay on the old version until summer
+NOISE	#payments	Sam	kudos to ada and noor, the settlement run finished in 12 minutes instead of 50
+MINE	dm	Philippa	I've put together the agenda for the partner visit. There'll be coffee at nine, then a tour, then lunch with everybody. In between there's a 45 minute slot called "how our payments work", and I took the liberty of writing your name next to it. I do hope that's not too presumptuous of me, just tell me if you'd rather not!
+NOISE	dm	Kofi	I'd offer you cake but I ate it. sorry not sorry
+MINE	dm	Felix	the alert you silenced last week, can it come back on?
+NOTE	#tickets	ticketbot	PAY-355 changed from priority low to critical by Ruth: "Duplicate payouts for merchants with two bank accounts". Assignee: none
+NOISE	#payments	Leo	@priya when you're done with Ada's ticket could you have a go at mine? it's the one about the date picker
+NOISE	dm	Elif	omg the new animation, have you ever seen something so smooth? I keep clicking it
+MINE	dm	Sam	noticed your name on the access list for the old vault. do you still need that or can I take you off
+NOISE	#payments	Ruth	Ada told the story about the fax machine at the team dinner and I still can't stop laughing
+NOTE	#platform	Yuki	The search index is two hours behind, so new orders don't show up in the admin tool yet
+MINE	#payments	Marco	@ada the man with the missing invoice from this morning has called again, do we have any news for him
+NOISE	dm	Tomasz	The update I make this evening by myself, you can go home :slightly_smiling_face:
+NOTE	#tickets	ticketbot	PAY-361 was reopened by Marco: "Receipt shows the wrong shop name for franchise stores". Assignee: none
+MINE	dm	Kofi	I'm writing the yearly goals for the team and under "payments" there's just a blank line. what would you want to see there
+NOTE	dm	Ruth	We didn't get the extra headcount. I'll try again in the autumn, but for this year it's the seven of us.
+MINE	dm	Priya	I've rewritten the intro of the error guide three times and it still reads like a tax form. be my guinea pig?
+MINE	dm	Gus	tests red on your branch. since yesterday
+NOISE	#builds	buildbot	Coverage report for pull request 1211 by ada: 87.4% (+0.3%)
+NOTE	#payments	Omar	the contract with the current card processor ends in November. We'd like to compare three providers before we renew, kickoff in two weeks
+NOISE	#payments	Mina	updated the wiki page with what Ada wrote in the thread yesterday
+MINE	#mobile	Yuki	I can have the new pay sheet ready on Monday if I get the field list by tomorrow. That's on your table @ada as far as I know
+NOISE	dm	Ivy	don't you just love it when the demo works on the first try
+MINE	dm	Nadia	One of our speakers for the student evening dropped out. It's next Thursday, 20 minutes, very informal, pizza afterwards... you can probably guess why I'm writing to you :innocent:
+NOISE	#payments	Tom	nothing from me today, was in workshops all day
+NOISE	dm	Wei	Today I learned the word "flabbergasted". I am flabbergasted about our tax code
+NOTE	dm	Omar	The bank confirmed it: instant payouts are possible from October. They want a fixed fee per payout, around 20 cents
+NOISE	#payments	Philippa	I just wanted to say how lovely it was to see everyone in person last week. Special thanks to Ada for organising the boat, to Kofi for the music and to whoever convinced the captain to let us steer. Let's not wait another year!
+MINE	#payments	Felix	the reports job needs an owner now that Hugo has left. @ada you've touched it most, would you take it
+MINE	dm	Gus	who takes PAY-370, you or me
+NOTE	#support	Marco	Since the weekend some customers land on a blank page after paying. The order goes through, but they think it didn't and pay again!
+NOISE	#payments	Leo	I'll check with the bank and post the answer here
+NOISE	dm	Sam	you: "it's never the cache". also you: *clears the cache*
+MINE	dm	Tomasz	I have write a mail to the bank in English, but my English is not so formal. You can read it before I send?
+NOTE	#payments	Noor	let's drop the nightly report. Only two people open it and one of them is me
+NOISE	#product	Ruth	Demo recording is up for those who missed it. Omar and @ada did a wonderful job: https://example.com/rec/17
+MINE	dm	Elif	I'm waiting with the icons until I know if the wallet page gets tabs or a list. You wanted to think about it over the weekend :eyes:
+NOISE	dm	Marco	ha, guess who just called again? right, the man with the parrot
+NOTE	#builds	buildbot	Builds are paused until 14:00 because of maintenance on the runners
+MINE	#incidents	Kofi	Payout run stopped at merchant 3,120 of 9,800. @ada resume from there or start over?
+NOISE	#payments	Priya	@sam, Ada mentioned you know the sandbox login for the wallet vendor. Could you DM it to me?
+NOTE	dm	Nadia	The senior candidate you talked to last week has accepted! She starts on the 1st of September.
+NOISE	dm	Leo	rebooted, had a tea, and what do you know, it works
+MINE	dm	Ruth	I've had two people from other teams ask when the replay tool will be open to them. I don't want to answer for you.
+NOTE	#platform	Ivy	the shared staging password has been changed, the new one is in the vault
+NOISE	#random	Yuki	the plant on the 4th floor has a name tag now. it's called Gerald
+NOISE	dm	Philippa	Do you know what the best part of working from home is? For me it's definitely the soup. I make a big pot on Sunday and that's lunch sorted until Wednesday.
+MINE	dm	Omar	the auditors picked five refunds at random and want to see who approved each of them. three are yours: 7731, 7802, 7960. a line per refund is enough
+NOISE	#payments	Tomasz	I have repaired the test which was broken since Tuesday, it was my mistake
+MINE	#payments	Priya	we can move the team lunch so @ada still catches her flight. Ada is 11:30 early enough?
+NOTE	#product	Elif	Proposal for the checkout header: logo left, help link right, no menu at all. Reasoning and pictures in https://example.com/m/header
+NOISE	#tickets	ticketbot	PAY-299 was closed by ada. Resolution: fixed
+MINE	dm	Marco	I know it's late. A customer paid 4,000 instead of 400 and the bank's cut-off for stopping it is in 25 minutes
+NOISE	dm	Mina	you don't need to come to the retro tomorrow, it's only the mobile people
+MINE	dm	Yuki	Which of these would annoy you less as a user: a popup or an extra page? Just your gut feeling
+NOISE	#payments	Kofi	As @ada said in standup, the numbers look better but it's too early to celebrate
+NOTE	#ops	deploybot	`checkout-web` 7.3.0 is live in production. This version turns on instalments for all merchants in Belgium.
+MINE	#payments	Wei	I am finished with the currency list. @ada please to check the countries with two currencies, there I am not sure
+NOISE	dm	Tom	I already answered the merchant, just leaving you in cc so you're not surprised
+MINE	dm	Nadia	Would you be comfortable with me giving your number to the candidate? She has some questions about the team that I can't answer
+MINE	#payments	Gus	@ada logs from last night, where
+NOTE	dm	Leo	I talked to the db people. Moving to the bigger machine means about 40 minutes of downtime and it has to be on a Sunday
+MINE	dm	Ivy	is that your red bike in front of the garage? the delivery truck can't get in
+NOISE	#payments	Noor	reran the export from last night, went through without errors this time
+NOISE	dm	Felix	Not me spending an hour looking for a bug in a file I never saved
+NOTE	#recruiting	Nadia	Looking for two more engineers who'd like to join interviews this autumn. No experience needed, I'll train you.
+NOTE	#payments	Ruth	We've agreed with sales that no new payment methods go live in the last two weeks of a quarter. That starts with this quarter.
+NOISE	dm	Priya	ok so apparently "quick sync" means 90 minutes now?? I need a snack
+MINE	dm	Sam	the talk proposal for the conference closes tonight and the co-speaker field is empty. still in?
+NOISE	#payments	Marco	Ada already told the customer, so this one is settled
+NOTE	dm	Tomasz	The bank has changed the test cards, the old numbers are not working anymore. New ones are in the wiki since today.
+NOISE	#payments	Omar	I'm happy to pair on the reconciliation stuff whenever, I'm around all week
+MINE	#design	Elif	@ada I'm curious what you think about https://example.com/m/receipt-v3, especially the part with the split payments
+NOTE	#support	Marco	Could somebody explain to the support team how partial captures work? 15 minutes would do, any day this week
+NOISE	dm	Philippa	Never in my life have I seen so many people fight over one window seat. Anyway, I gave it to the intern, problem solved.
+NOISE	#builds	buildbot	ada restarted build #5140. Status: passed
+NOTE	dm	Gus	prod db ran full. read-only till tonight, vendor's on it
+MINE	dm	Kofi	between us, do you think Leo is ready to be on call alone
+NOISE	dm	Ruth	Enjoy your days off, you've earned them. We'll survive!
+NOTE	#platform	Wei	I propose we write all times in the logs in UTC. Now we have three different formats and it is very confusing for searching.
+MINE	dm	Mina	I'm looking for the test phone with the cracked corner, you're the last one on the sign-out list
+NOISE	#payments	Tom	@ivy yes go ahead and approve it, Ada and I looked at it together this morning
+MINE	#payments	Noor	Open points from the review:\n- naming of the status field: Leo changes it\n- missing index: I'll add it\n- what happens with orders in two currencies: @ada
+NOISE	dm	Yuki	I'm an idiot, the answer was in the first line of your email
+NOTE	#payments	Felix	Instalments don't work with vouchers, turns out the provider never supported it. We need to hide one when the other is selected.
+MINE	dm	Marco	The newspaper Eastfield Courier has asked for a comment on yesterday's outage. The press person is on holiday and told me the technical facts should come from you

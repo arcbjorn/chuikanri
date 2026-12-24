@@ -43,7 +43,11 @@ android {
     }
     sourceSets {
         getByName("main").kotlin.directories.add("src/litert/kotlin")
-        getByName("androidTest").assets.directories.add("schemas")
+        getByName("androidTest").apply {
+            assets.directories.add("schemas")
+            kotlin.directories.add("../core/src/testShared/kotlin")
+            resources.directories.add("../core/src/testShared/resources")
+        }
     }
     dependenciesInfo {
         includeInApk = false

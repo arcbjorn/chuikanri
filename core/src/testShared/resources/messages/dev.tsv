@@ -1,0 +1,150 @@
+MINE	dm	Priya	hey, did you get a chance to look at the refund PR? no rush but Leo wants to cut the branch at 4
+NOTE	#checkout	Tom	We're moving the card form rollout to next Tuesday. Legal still needs to sign off on the new consent copy.
+NOISE	#random	Ivy	whoever brought the lemon cake, you are my favourite person
+MINE	#checkout	Leo	the retry logic in `charge_worker` looks off to me, @ada is that intentional?
+NOISE	dm	Sam	haha yeah exactly
+NOTE	dm	Mina	fyi the sandbox keys get rotated tonight so anything hardcoded will stop working tomorrow morning
+MINE	dm	Omar	still stuck on the webhook signature thing, nothing I try works and you wrote that part
+NOISE	#checkout	Dana	@leo can you review https://example.com/pr/812 when you're back from lunch?
+NOTE	#payments-oncall	Felix	Anyone know why settlement latency doubled since 9? Graphs here https://example.com/d/settle
+MINE	#checkout	Noor	Ada, your call on whether we keep the old endpoint alive for another release
+NOISE	dm	Tom	never mind, found it
+MINE	dm	Dana	quick one: which currency codes do we round to zero decimals
+NOTE	#eng-announcements	Priya	From Monday all services have to use the new base image. Old one stops getting security patches on the 30th.
+MINE	#payments-oncall	Sam	I've got the incident call open and we're just waiting on ada before we roll back
+NOISE	dm	Mina	please ignore the alert you just got, I was testing the pager
+NOTE	#checkout	Omar	I'd suggest we drop the second confirmation step entirely, it costs us around 3% of completed orders and nobody can remember why it was added.
+MINE	dm	Felix	Can you approve my access request for the ledger dashboard? It's been sitting in your queue since yesterday
+NOISE	#random	Leo	monday again huh
+NOTE	dm	Noor	the vendor pushed their go-live to the 14th, they found a bug in the payout export
+MINE	dm	Ivy	I need the numbers from the March reconciliation by noon :pray:
+MINE	#proj-wallets	Tom	Thanks all for the quick turnaround on the copy. Last open item is the threshold for manual review, @Ada could you pick a number by Thursday so I can put it in the spec?
+NOTE	#checkout	Priya	Blocked on the fraud service, staging has been returning 503 since this morning
+NOISE	dm	Leo	thanks a lot, that fixed it!
+NOISE	#checkout	Sam	Ada already fixed the flaky test yesterday, so we're green again
+MINE	dm	Noor	are you joining the 2pm or should I just take notes for you
+NOTE	#data	Mina	Column `customer_ref` is going away in v3 of the orders export, use `buyer_id` instead
+MINE	#checkout	Dana	> we should log the raw payload\n@ada are you ok with that given the PII rules
+NOTE	dm	Omar	I ended up going with idempotency keys per cart instead of per attempt. Much simpler on the retry side.
+MINE	dm	Sam	the deploy is paused until you say go
+NOISE	#general	Felix	Happy birthday Ivy!! :tada: :cake:
+NOTE	#infra	Ivy	heads up, db maintenance window tonight 22:00 to 23:30 UTC. Writes to the payments cluster may fail for a few minutes
+MINE	dm	Leo	Morning! Finished the draft of the migration doc, it's at https://example.com/docs/mig-7. Sections 3 and 4 are about your service so I'd love your eyes on those before I send it round
+NOISE	dm	Priya	no need to review that one, Tom already did
+MINE	#checkout	Omar	@ada ping on the comment I left in the schema PR, still open
+NOISE	dm	Dana	can you believe this weather
+NOTE	#support-escalations	Noor	Three merchants report that partial refunds show up twice in the dashboard. Money moved correctly, only the display is wrong.
+MINE	#payments-oncall	Mina	swapping shifts with Felix if nobody minds. Ada that would put you on secondary this weekend, does that work
+NOISE	#checkout	Tom	Omar, please update the ticket with the root cause before standup
+NOTE	dm	Sam	turns out the timeout is set in the gateway and not in our code, thats why none of our changes had any effect
+MINE	dm	Felix	wondering if you'd be up for giving the checkout walkthrough to the new joiners next week
+MINE	dm	Mina	whats the name of the flag that turns off 3ds for test merchants
+NOISE	dm	Priya	lol the linter strikes again
+NOTE	#checkout	Leo	Decisions from today's sync:\n- hosted fields, no custom iframe\n- Norway goes first\nNotes in https://example.com/n/441
+NOISE	dm	Ivy	sorry wrong chat
+MINE	#design-reviews	Dana	I'm torn between the two error states. @Ada as the one who has to build it, which would you rather have?
+NOTE	#qa	Omar	need someone to run the regression suite on tablets before Friday, I'm out from tomorrow
+MINE	dm	Tom	your expense report from the offsite got bounced, finance wants the receipt for the train
+NOISE	#general	Sam	The kitchen on 3 has new coffee beans, they're actually good
+NOTE	#infra	Felix	build queue is backed up, about 40 min wait right now
+MINE	dm	Priya	Leo can't start on the exports until your branch is in
+NOISE	#checkout	Noor	@sam approve when you get a sec pls, it's a one line change
+MINE	#checkout	Ivy	release notes for 1.8 are done apart from the tax rounding paragraph, still missing that from @ada
+NOTE	dm	Leo	I'm leaning towards moving the risk check after the auth call. Fewer false declines and we'd save one round trip.
+NOISE	dm	Dana	ok cool
+MINE	dm	Omar	do you remember why we cap the basket at 99 items?
+NOTE	#eng-announcements	Tom	Code freeze starts Dec 18 and ends Jan 4. Hotfixes need sign-off from the release manager.
+MINE	dm	Sam	I said you'd get back to the Brightcart folks about the sandbox limits, hope that's alright. They're expecting a reply today
+NOISE	#random	Mina	my cat just walked over the keyboard and approved a PR. ship it
+NOTE	#checkout	Dana	Does anybody have a merchant account with SEPA turned on that I could borrow for testing?
+MINE	#proj-wallets	Felix	Status:\n- phone sheet done\n- tablet sheet in QA\n- token refresh: needs a decision from @ada (see thread)
+MINE	#checkout	Sam	@Ada mind taking the flaky `cart_total_spec`? you know that code best
+NOISE	#payments-oncall	Leo	all clear, false alarm, no action needed
+NOTE	dm	Priya	the auditors are coming on the 9th, two days earlier than planned
+MINE	dm	Noor	If you have ten minutes this afternoon I'd really appreciate a second pair of eyes on the ledger query, it returns duplicates and I can't see why
+NOTE	#api-platform	Tom	Proposal: cut the default page size from 500 to 100 on all list endpoints. Comments welcome until Wednesday.
+NOISE	dm	Mina	got it, I'll ask Omar to do it then
+NOISE	#checkout	Felix	great demo today everybody, the new flow looks so clean
+MINE	dm	Ivy	Should the failed payment email go out right away or after the second retry
+NOTE	#support-escalations	Dana	Pinewheel Toys can't pay with saved cards since the update, they're losing orders every hour
+MINE	#checkout	Omar	I rebased everything and CI is green. Only thing left is a thumbs up from you @ada and then it can go out
+NOISE	dm	Tom	no worries at all :slightly_smiling_face:
+NOTE	#infra	Sam	staging is down while I restore the snapshot, back in an hour or so
+MINE	dm	Dana	Could you move our 1:1 to Wednesday? I have a dentist appointment
+MINE	#data	Priya	Numbers for Q3 don't match between finance and us. @ada you exported the finance version, what filter did you use?
+NOISE	#random	Omar	climbing was brutal last night, can't feel my arms
+NOTE	dm	Felix	I'm blocked on the bank's test environment, their support says Thursday at the earliest
+NOISE	dm	Ivy	oops that was a reminder to myself, please disregard
+NOTE	#checkout	Noor	we agreed with legal to keep card fingerprints for 90 days and not 180
+MINE	#checkout	Mina	what happens if the voucher expires while the customer is on the bank page? ada?
+MINE	dm	Leo	pls rerun the backfill for 4 june, the job died halfway
+NOTE	#checkout	Tom	The `legacy_total` field is deprecated as of this morning. It still works but logs a warning.
+MINE	dm	Omar	The onboarding doc still says to use the old CLI. You own that page right? New people keep tripping over it
+NOISE	dm	Priya	you were right, as usual :joy:
+MINE	#release	Dana	Release checklist for 2.14: QA signed off (Noor), docs updated (Leo), feature flags cleaned up (still open, Ada), comms drafted (me).
+NOISE	#checkout	Sam	Priya could you take a look at the translation keys when you have time? the German ones look cut off
+NOTE	#hiring	Mina	We're opening a second backend position for payments, posting goes live tomorrow
+MINE	dm	Felix	hi! I'm new on the risk team and was told you're the person to ask about chargebacks. Where do I find the reason code mapping?
+NOISE	#general	Ivy	the deploy song is stuck in my head again
+NOTE	dm	Tom	they declined our request for a higher rate limit. we stay at 50 rps
+MINE	dm	Sam	the Fernlight people are in the call already, they keep asking where you are
+NOISE	dm	Leo	ignore my last question, I was on the wrong branch
+MINE	#checkout	Priya	@ada yes or no on shipping the voucher change today? I have to tell support something
+NOTE	#checkout	Omar	Looking for a volunteer to write the postmortem for Monday's outage
+NOTE	#legal-ask	Noor	From January receipts in Italy need the tax number of the buyer printed on them. Applies to all orders over 100 euro.
+MINE	dm	Mina	I put you down as reviewer for the consent screen, it's blocking the mobile build
+NOISE	#checkout	Dana	Still working on the css bug, slowly getting there
+MINE	#api-platform	Felix	We got a question from a partner about our signing algorithm, I'm forwarding it to @Ada since she built it. They'd like an answer this week.
+NOISE	#random	Tom	you need to try the ramen place next to the station. urgent. life changing
+NOTE	dm	Ivy	Just got word that the budget for the load testing tool was approved, we can start using it next sprint
+MINE	dm	Noor	does 10:30 work for you
+MINE	dm	Sam	I keep getting `insufficient_scope` on the payouts api with the token you gave me. can you check whats wrong with it
+NOTE	#security	Leo	We rotate all production credentials on Thursday. Services that read secrets only at startup have to be restarted afterwards.
+NOISE	dm	Dana	merged, thanks for the review!
+MINE	#checkout	Tom	For tomorrow's demo: Omar shows the cart, @ada shows the refund flow, I do intro and questions. 5 minutes each, so keep it short
+NOISE	#random	Mina	Ada and I grabbed lunch with the Lisbon folks, lovely bunch
+NOTE	#payments-oncall	Priya	error rate on /authorize went from 0.2% to 4% after the 11:05 deploy, rolling back now
+MINE	dm	Omar	hey Ada, kind of embarrassing but I deleted the test merchant. is there a way to get it back
+NOISE	#checkout	Felix	@noor your turn to run retro, want to swap with me?
+NOTE	dm	Mina	Sam is off sick for the rest of the week, his tickets go to Leo
+MINE	#qa	Ivy	I can reproduce the double charge on a slow connection. @ada do you want the network trace or is the log enough
+NOTE	dm	Noor	we can't start the pilot, the contract with Quillpay isn't signed yet
+NOISE	dm	Felix	:+1:
+MINE	dm	Priya	Here's the summary from the merchant call. They liked the new flow, had two complaints about loading time and want invoices as PDF. I promised them a date for the PDF part, what can I tell them?
+NOISE	#checkout	Leo	no one needs to do anything here, just leaving the link for later https://example.com/a/29
+MINE	#checkout	Sam	the amount formatter breaks for yen and git blame says @ada so tag, you're it :eyes:
+NOTE	dm	Dana	Sprint planning is now Tuesdays at 10, the Monday slot is gone
+MINE	dm	Tom	Sign the updated NDA by end of day please, link is in your mail
+NOTE	#infra	Omar	certificate for the callback domain expires in 6 days and the auto renewal is failing
+MINE	dm	Leo	would it be crazy to have you join the architecture review on friday? half an hour tops
+NOISE	#random	Priya	Approved: one (1) team lunch
+NOISE	dm	Ivy	haha please no more meetings
+MINE	#support-escalations	Noor	The merchant is on the phone and wants to know if their settlement arrives today. @Ada any idea?
+NOTE	dm	Felix	after talking to design we'll hide the voucher field behind a link instead of removing it
+MINE	dm	Dana	I have you on the list for the security training, you haven't done module 3 yet and the deadline is tomorrow
+NOISE	dm	Omar	all good now, it was a caching thing on my laptop
+NOTE	#mobile	Mina	The app team can't ship until the new token endpoint is available in production
+MINE	dm	Ivy	are we still supporting bank transfers for Poland? asking because the tests for it are all skipped
+NOISE	#general	Tom	Good morning from a very rainy train
+NOTE	dm	Sam	I've changed my mind about the queue, we should just poll every 10 seconds and be done with it
+MINE	#checkout	Leo	@ada when you touch the tax module next, please bump the version in `rates.json` too, otherwise the cache won't refresh
+MINE	dm	Felix	Not sure who else to turn to. The month-end report shows a gap of 1,240.50 and finance closes the books tonight
+NOISE	dm	Mina	hope you had a nice weekend!
+NOTE	dm	Priya	new minimum for express checkout is 5 euro, the provider changed it without telling anyone
+MINE	#checkout	Omar	Hi @Ada, Tom says you have the recording of the merchant interview. Would you mind dropping it in the project folder
+NOISE	#checkout	Dana	Tom, need your approval on the invoice for the usability lab
+NOTE	#data	Leo	orders table is missing everything between 02:00 and 03:15 last night. Reloading from the raw events, dashboards will look odd until then
+MINE	dm	Noor	So what do you think, two smaller PRs or one big one?
+NOISE	#random	Sam	who keeps naming servers after cheese, I love you
+NOTE	#api-platform	Ivy	can someone from payments look at the openapi diff before we publish it?
+MINE	dm	Priya	let me know when the hotfix is out so I can tell the merchant
+NOISE	dm	Ivy	sounds good, see you there
+NOTE	#checkout	Tom	Tests on main are red because of the date change, please don't merge until I've fixed it
+MINE	dm	Omar	I'd need your ok on the wording before this goes to all merchants:\n> Your payout will arrive one day later than usual.
+NOISE	#checkout	Felix	> is this branch still needed?\n@mina yes please keep it, my PR builds on yours
+MINE	#release	Sam	hotfix is built and sitting in staging. ada has the only prod key this week so we're on hold till she's back at her desk
+NOISE	dm	Leo	I took care of the ticket you mentioned, nothing left to do
+NOTE	#security	Noor	New phishing mails going around that look like our invoice notifications. They link to a fake login page.
+MINE	dm	Mina	did the bank ever answer you about the rejected mandates
+NOTE	dm	Dana	Just out of the steering meeting: wallet project is approved for Q1 but with one engineer less
+MINE	#checkout	Priya	I'd like to add a second webhook for disputes, @ada does that clash with what you're building?

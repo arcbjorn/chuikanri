@@ -274,7 +274,14 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 owner = Owner.SELF
                 sentence = if (requestOwner == Owner.SELF) request.sentence else blocker!!.sentence
                 if (requestOwner == Owner.SELF) {
-                    reasons += Reason(if (request.explicit) ReasonCode.NAMES_YOU else ReasonCode.ASKS_YOU)
+                    reasons += Reason(
+                        when (request.form) {
+                            Signals.Form.REQUEST -> if (request.explicit) ReasonCode.NAMES_YOU else ReasonCode.ASKS_YOU
+                            Signals.Form.QUESTION -> ReasonCode.QUESTION
+                            Signals.Form.INDIRECT -> ReasonCode.DEPENDS_ON_YOU
+                            Signals.Form.MENTION -> ReasonCode.MENTIONS_YOU
+                        },
+                    )
                 }
                 if (read.blockedOnYou) reasons += Reason(ReasonCode.BLOCKED_ON_YOU)
                 else if (blocker != null && blocker.addressing != Addressing.OTHER) reasons += Reason(ReasonCode.BLOCKED)
@@ -328,7 +335,22 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 reasons += Reason(ReasonCode.CHANGE)
             }
 
+            read.problem != null -> {
+                kind = ItemKind.CHANGE
+                priority = Priority.P2
+                sentence = read.problem
+                reasons += Reason(ReasonCode.PROBLEM)
+            }
+
             read.acknowledgment -> reasons += Reason(ReasonCode.ACKNOWLEDGMENT)
+
+            read.upcoming != null -> {
+                kind = ItemKind.CHANGE
+                priority = Priority.P2
+                sentence = read.upcoming
+                reasons += Reason(ReasonCode.UPCOMING)
+            }
+
             else -> reasons += Reason(ReasonCode.GENERAL)
         }
 

@@ -1,0 +1,142 @@
+package io.github.arcbjorn.chuikanri.core.rank
+
+/**
+ * The wording that the rules look for, in English. Patterns describe a form that many messages share.
+ * "MessageSetTest" measures them on messages that were written without knowledge of this file.
+ */
+internal object Phrases {
+    private fun rx(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+
+    // Requests
+
+    val YOU = rx("\\b(?:you|your|u)\\b")
+
+    val REQUEST = rx(
+        "\\b(?:can|could|would|will) (?:you|u|one of you|someone|somebody|anyone|anybody)\\b" +
+            "|\\b(?:please|pls|plz|ptal)\\b" +
+            "|\\bneed (?:you|your|someone|somebody)\\b" +
+            "|\\b(?:i|we) (?:still )?need (?:an? |some |more )?(?:review|approval|sign[- ]?off|input|decision|help|eyes|reviewer|hand)\\b" +
+            "|\\bmind (?:taking|having|reviewing|checking|looking|helping|if)\\b" +
+            "|\\b(?:take|have) a look\\b|\\blet (?:me|us) know\\b" +
+            "|\\bwaiting (?:on|for) your?\\b|\\bare you able to\\b|\\bany chance (?:you|of)\\b|\\b(?:could use|love|appreciate|value) your\\b" +
+            "|\\byour (?:review|approval|input|sign[- ]?off|signature|decision|turn|thoughts|feedback|take|call|ok|okay|go[- ]ahead|blessing|opinion|vote|answer|reply)\\b" +
+            "|\\b(?:in|on) your (?:queue|court|plate|desk)\\b|\\bneeds your\\b|\\b(?:are|do|did|have) you\\b[^?]{0,120}\\?",
+    )
+
+    /** An order at the start of a sentence. The object keeps "Merge is done" and "Review comments are in" out. */
+    private const val ORDER = "review|approve|check|fix|merge|confirm|update|send|share|look|sign|add|join|reply|answer|call|decide|pick|prepare|finish|deploy|take|give|help|verify|test|write|read|respond|own|handle|schedule|investigate|rebase|resolve"
+    val IMPERATIVE = rx("^(?:please |pls |kindly )?(?:$ORDER)\\b")
+    val IMPERATIVE_WITH_OBJECT = rx("^(?:please |pls |kindly )?(?:$ORDER) (?:(?:at|over|into|to|with|for|on) )?(?:the|this|that|these|those|my|our|your|it|them|me|us|an?|PR|#\\d)\\b")
+
+    val NOT_REQUEST = rx(
+        "\\b(?:no need|not needed|no longer needed|(?:don't|do not|doesn't|does not|no longer) need|(?:don't|do not) have to|needn't|no action (?:is )?(?:needed|required)|nothing (?:needed|required|for you)|(?:no one|nobody) (?:needs|has) to|please (?:note|be aware|be advised|welcome|keep in mind|find attached|ignore|disregard|no\\b|don't worry)|yes,? please)\\b",
+    )
+
+    val SOCIAL = rx(
+        "\\b(?:how are you|how are things|how's it going|how's life|how was (?:your|the)|what's up|good morning|happy birthday|(?:have|had|having) a (?:good|great|nice|lovely)|are you (?:ok|okay|well|feeling)\\b(?! with)" +
+            "|can you believe|(?:would|will|did|won't) you believe|you won't believe|guess (?:what|who)|(?:do )?you know what|who (?:knew|would have thought)|(?:did|have) you (?:see|seen|watch|watched|hear|heard) (?:the|that) (?:game|match|goal|show|film|movie|episode|weather|news)" +
+            "|isn't it (?:funny|great|nice|amazing|crazy|weird|strange|lovely|wonderful|ironic)|don't you (?:just )?(?:love|hate)|have you ever (?:seen|heard|noticed|wondered)|remember when|what would (?:i|we) do without|how do i (?:always |even )?manage to|am i the only one|is it just me|is it \\w+day yet" +
+            "|(?:up for|grab|grabbing|fancy|want|wanna get|get) (?:a |some )?(?:lunch|coffee|drinks?|beers?|dinner|snacks?|ice cream))\\b",
+    )
+
+    /** The writer answers the question in the same message, or never meant it as one. */
+    val SELF_ANSWERED = rx("^(?:yes|yep|yeah|no|nope|right|never ?mind|found it|got it|just checked|turns out|the answer|for me|anyway|don't answer|good times|ok,? carry on)\\b(?!,? (?:please|can|could|or))|\\bjust (?:checked|found (?:it|out))\\b")
+    val EXCLAMATION = rx("^(?:\\w+ )?what an? (?!\\w+ (?:do|does|did|is|are|should|can)\\b)")
+
+    /** Credit and good wishes. A change that is mentioned along the way is not the point of such a message. */
+    val PRAISE = rx("\\b(?:thanks|thank you|thx|kudos|congrats|congratulations|well done|shout-?out|props|(?:great|nice|good|amazing|awesome|wonderful) (?:work|job|catch)|works like a charm)\\b")
+
+    val WITHDRAWAL = rx("^(?:oh |ok |okay |actually,? |ah,? |oops,? )?(?:never ?mind|nvm|scratch that|ignore (?:that|this|my|me)|disregard|please (?:ignore|disregard)|sorted\\b|all (?:good|sorted|set)(?: now)?\\b|no longer needed|already (?:sorted|handled|resolved)|(?:sorry,? )?wrong (?:chat|channel|person|window))")
+
+    // Questions. Many people leave out the question mark, so the form has to do.
+
+    val QUESTION_MARK = Regex("\\?[!?.)\\s]*$")
+    private const val THING = "the|this|that|there|these|those|your|our|my|its|it|any\\w*|some\\w*|\\d[\\w:.]*"
+    private const val PERSON = "you|we|i|they|he|she"
+    val ASKS_BY_VERB = rx("^(?:(?:can|could|would|will|should|shall|did|does|are|is|was|were|am|has) (?:$PERSON|$THING)|(?:do|have|don't|haven't) (?:$PERSON))\\b(?! (?:bit|same|one)\\b)")
+    val ASKS_BY_WORD = rx(
+        "^(?:(?:what|where|who|how|why)(?:'?s|'?re| is| are| was| were| do| does| did| can| could| should| would| will) (?!why\\b|how\\b|what\\b)" +
+            "|who (?:takes|owns|does|has|wants|covers|handles|goes)\\b" +
+            "|(?:what|which|whose|who|where|how|why)\\b[^,.!?]{0,50}? (?:do|does|did|can|should|could|would) (?:$PERSON|$THING)\\b)",
+    )
+    val WONDERS = rx("\\b(?:wondering|curious) (?:if|whether|what|which|who|how|why|where|when)\\b|\\b(?:who|whom) (?:else )?to (?:ask|turn to|talk to)\\b|\\bany (?:idea|update|news|progress|thoughts|word|objections|preference)s?\\b")
+
+    // Statements that only make sense if the reader does something
+
+    private const val MOMENT = "(?:\\w+ ){0,3}?(?:minutes?|mins?|moment|time|secs?|seconds?|chance|cycles|capacity)"
+    val LEFT_TO_YOU = rx(
+        "\\b(?:until|till|unless|without) you(?:r|'ve|'re|'ll)?\\b(?!r? (?:holiday|vacation|weekend|birthday))" +
+            "|\\b(?:up to|depends on|down to|over to|counting on|relying on|left (?:for|to)) you\\b|\\b(?:thumbs up|answer|reply|decision|green light|go|ok|word|come|comes|coming|hear|heard|need) from you\\b" +
+            "|\\basking (?:\\w+ ){0,2}you\\b|\\bwaiting (?:\\w+ ){1,3}you\\b|\\bhoping you\\b(?! (?:had|have a|are well|enjoyed|feel|slept|like)\\b)" +
+            // Somebody else already promised it.
+            "|\\b(?:put|added|assigned|signed|tagged|volunteered|nominated|have|listed|named|marked) you (?:down|up|as|on|for)\\b" +
+            "|\\b(?:said|told \\w+(?: \\w+)?|promised \\w+(?: \\w+)?) (?:that )?you(?:'d|'ll| would| will| can| could)\\b" +
+            "|\\bassigned (?:it |this )?to you\\b|\\byour name (?:next to|on|down|in|under|as|for|against)\\b|\\byou (?:promised|offered|agreed|volunteered|wanted|were going) (?:to|them|him|her|me|us)\\b|\\byou or me\\b" +
+            // Something of yours is stuck, missing or needed by somebody.
+            "|\\byours (?:is|are|was|were|still|needs)\\b|\\b(?:is|are) (?:still )?yours\\b|\\byou still have (?:my|the|our|his|her)\\b|\\b(?:don't|haven't|didn't|hasn't|never) (?:have |got |gotten |get |received? |seen? |heard? )+(?:\\w+ ){0,2}?(?:your|from you)\\b" +
+            "|\\byou (?:still )?(?:haven't|have not|owe)\\b|\\byou (?:still |also |really )?(?:need to|have to|must|should) (?!see\\b|try\\b|hear\\b|watch\\b|taste\\b|have\\b|be proud\\b)" +
+            "|\\byou(?:'re| are) (?:the (?:one|only|person|owner|reviewer|expert|last)|next\\b|up next|late|overdue|on the hook|down for|assigned|expected|needed|blocking|holding)" +
+            "|\\byour (?:[\\w'-]+ ){1,6}?(?:(?:got|was|is|has|are|were|keeps?|still|been) ){0,3}(?:bounced|rejected|failing|fails?|failed|expired|expires|expiring|overdue|due|missing|broken|breaking|blocking|incomplete)\\b" +
+            "|\\bif you(?:'ve| have| get| find| can find| can spare| got) $MOMENT\\b|\\bwhen(?:ever)? you(?:'ve| have| get| find| got) $MOMENT\\b|\\bwhen(?:ever)? you(?:'re| are) (?:free|back|around|done|ready)\\b",
+    )
+    val NEEDS = rx(
+        "\\b(?:i|he|she|they)(?:'d| would|'m| am)? (?:still |really |just |urgently |also |kind of |desperately )*(?:need|needs|needing|missing)\\b (?:to know|the|some|an?|another|those|these|that|this|it|more|\\d+|help)\\b(?! (?:\\w+ )?(?:coffee|break|nap|holiday|vacation|drink|beer|snack|weekend)\\b)" +
+            "|\\bi(?:'d| would) (?:really |also )?(?:love|like|appreciate|want) (?:for )?(?:you|your|some help|a (?:hand|second|quick|review)|help)\\b|\\bsecond (?:pair|set) of eyes\\b",
+    )
+
+    // Somebody is stuck
+
+    private const val STUCK = "(?:blocked|blocking|stuck(?! in (?:my|your|our|the) (?:head|traffic|elevator|lift|rain))|on hold|can't (?:proceed|continue|move|merge|ship|deploy|release|start)|cannot (?:proceed|continue|move|merge|ship|deploy|release|start)|unable to (?:proceed|continue|merge|ship|deploy|release|start)|holding (?:us |me )?up)"
+    val BLOCKED = rx("\\b$STUCK\\b|\\bwaiting (?:on|for) (?:your?\\b|@)")
+    val NOT_BLOCKED = rx("\\b(?:not|no longer|isn't|aren't|wasn't|never|won't be|not currently|nothing is|nothing)\\s+(?:be(?:ing)? )?(?:blocked|blocking|stuck)\\b|\\bnon-?blocking\\b|\\bunblocked\\b|\\bif (?:you're|we're|i'm|you are|we are|i am) (?:blocked|stuck)\\b")
+    val BLOCKED_ON_PERSON = Regex("\\b(?:[Bb]locked|[Ss]tuck|[Ww]aiting) (?:on|by|for) @?\\p{Lu}\\p{Ll}+\\b(?!'s)")
+    val BLOCKED_ON_YOU = rx("\\b(?:blocked|stuck|waiting|wait) (?:on|by|for) (?:you\\b|your\\b)|\\byou(?:'re| are) (?:blocking|holding)\\b|\\b(?:until|till|unless|without) your?\\b")
+    val DUE = rx("\\b(?:due|deadline)\\b")
+
+    // Worth knowing, without a request
+
+    val STRONG_DECISION = rx("\\b(?:we|i|they|team)(?:'ve| have|'d| had)? (?:just |now |finally )?decided\\b|^decided\\b|^decisions?\\b[^.!?]{0,40}:|\\bdecision(?: is|:| was made| made)|\\bfinal (?:call|decision)\\b|\\bit's (?:decided|official|final)\\b")
+    val WEAK_DECISION = rx(
+        "\\b(?:we're|we are|we'll be|we will be) going (?:with|ahead)\\b|\\bwe(?:'ve| have)? agreed\\b|\\bagreed (?:to|on|that|with)\\b|\\b(?:is|was|were|got|has been|have been|are) (?:approved|declined|rejected|turned down|signed off)\\b|\\bsigned off on\\b|\\blet's go with\\b|\\bwe(?:'ll| will) go with\\b" +
+            "|\\b(?:ended up|i'm|i am|we) (?:going|went|gone) with\\b|\\b(?:they|he|she|we|legal|finance|management) (?:\\w+ )?(?:approved|declined|rejected|turned down)\\b|\\bwe(?:'ll| will)? (?:stay|stick) (?:at|with|to)\\b|\\b(?:we'll|we will|we're going to|we are going to)\\b[^.?!]{3,80}\\binstead\\b",
+    )
+    val UNDECIDED = rx("\\b(?:not (?:yet )?decided|haven't decided|hasn't (?:been )?decided|have not decided|no decision|undecided|to be decided|tbd|need(?:s)? (?:a decision|to decide|to be decided)|pending (?:a )?decision|before we decide|not (?:been |yet )*approved|once approved|to be approved|when approved|if approved|decision pending)\\b")
+    val REVERSAL = rx("\\b(?:changed (?:our|my|their) minds?|scratch that|not going (?:with|ahead)|no longer going (?:with|ahead)|(?:decision|plan) (?:is |was |has been )?(?:reversed|withdrawn|on hold|cancell?ed)|revers(?:ed|ing) (?:that|the|our) decision|we're not doing (?:that|this))\\b")
+    val PROPOSAL = rx("\\b(?:propos(?:e|es|ed|al|als|ing)|rfc|what if we|should we|how about we|why don't we|(?:i|i'd|i would|we|we'd) (?:suggest|propose|vote)|suggestion|suggesting|leaning towards?|i'd (?:rather|split|like us to|move|drop|keep|change|replace|remove)|i want to (?:move|change|drop|replace|remove|split)|let's (?:drop|try|move|use|keep|change|remove|replace|stop|start|switch|split)|would it make sense|might be (?:better|worth|easier)|thinking (?:of|about)|we could|design (?:doc|draft|review)|draft (?:design|proposal|spec)|let's consider)\\b")
+    val CHANGE = rx(
+        "\\b(?:deployed|rolled (?:out|back)|rolling (?:out|back)|rollback|released|shipped|merged|migrat(?:ed|ing|ion)|deprecat(?:ed|ing)|removed|renamed|switched|switching|moved to|moving to|moved from|changed|reverted|reverting|disabled|enabled|upgraded|downgraded|bumped|breaking change|schema change|is (?:now )?(?:live|down|back up)|postponed|rescheduled|delayed|cancell?ed|(?:code|deploy) freeze" +
+            "|going away|goes away|(?:gets?|being|is|are) (?:rotated|replaced|retired|removed|moved|dropped|switched off|turned off)|rotate|rotating|(?:is|are) now|new (?:minimum|maximum|limit|version|process|policy|default|rule|address|endpoint)|no longer|instead of|as of|(?:has|have|had) been (?:moved|replaced|dropped|extended|increased|reduced)" +
+            "|we(?:'re| are) (?:now )?(?:changing|dropping|replacing|adding|removing|moving|stopping|opening|closing|introducing|merging|splitting|going to (?!lunch|dinner|the))|from (?:today|now on)|(?:is|are|got|was|were) (?:paused|suspended|reopened|reset|discontinued)|(?:raised|lowered|increased|cut|reduced|doubled) (?:their|the|our|its)|(?:has|have|will have|had) to wait|(?:priority|severity) (?:high|critical|urgent)|to (?:critical|high priority)|new rules" +
+            "|(?:pushed|moved|moving|pushing|shifted|brought) (?:[\\w-]+ ){1,5}(?:to|back|forward)|(?:is|are) (?:off|out|away) (?:sick|today|until|till|for|from|this|next|on)|on (?:leave|parental leave|holiday|vacation)|takes? over)\\b",
+    )
+    val NOT_CHANGE = rx("\\b(?:not|never|n't|hasn't been|haven't been|nothing) (?:yet )?(?:been )?(?:deployed|released|shipped|merged|migrated|changed|enabled|disabled|moved)\\b|\\bnothing (?:has )?changed\\b|\\bonce (?:it's |it is )?(?:deployed|released|merged)\\b|\\bcan't be merged\\b")
+
+    val PROBLEM = rx(
+        "\\b(?:is|are|was|were|went|been|still|keeps?|keep) (?:\\w+ )?(?:down|failing|broken|red|unavailable|unreachable|corrupt\\w*|missing|timing out|unstable|flaky|crashing|offline|wrong)\\b" +
+            "|\\b(?:fails|failed|failing|crash(?:es|ed|ing)|times out|timed out|timeouts?)\\b|\\breturn(?:s|ing|ed) (?:an? )?[45]\\d\\d\\b|\\b[45]\\d\\ds\\b" +
+            "|\\b(?:errors?|error rate|latency|queue|backlog|load|traffic|costs?)\\b[^.!?]{0,40}\\b(?:doubled|tripled|jumped|spiked|grew|grown|climbing|rising|went (?:up|from)|backed up|piling up|(?:is|are) (?:up|high))\\b|\\bbacked up\\b" +
+            "|\\b(?:customers?|merchants?|users?|partners?|people|they)\\b[^.!?]{0,30}\\b(?:report|reports|reported|complain\\w*|can't|cannot|see|seeing|losing)\\b|\\b(?:don't|doesn't|do not|does not|won't) (?:work|show up|load|arrive|start|open|support|respond)\\b|\\b(?:hours?|days?|minutes?) behind\\b|\\b(?:tests?|builds?|ci|pipeline|checks?) (?:is |are |still )*(?:red|failing|broken)\\b|\\b(?:keep|keeps) (?:asking|calling|writing|complaining)\\b" +
+            "|\\b(?:unusable|out of (?:memory|disk|space)|(?:queue?ing|piling) up|(?:blank|empty|white) (?:page|screen)|eating (?:all|up)|(?:ran|is|disk) full|no luck with|gave up on|giving up on)\\b|\\b(?:can't|cannot|couldn't) (?:pay|log ?in|sign ?in|connect|check ?out|access|open|load)\\b" +
+            "|\\b(?:expires?|expiring|runs out|running out)\\b|\\bphishing\\b|\\bvulnerabilit\\w+\\b|\\bCVE-\\d|\\b(?:data loss|outage|downtime|root cause|turns out|turned out|workaround|shows? up twice|double[- ]charged?|losing (?:orders|money|data|customers))\\b",
+    )
+
+    val NO_PROBLEM = rx("\\b(?:no|not|never|without|zero|isn't|aren't|wasn't|nothing|no longer) (?:\\w+ ){0,2}(?:outage|downtime|down|failing|broken|missing|wrong|crash\\w*|errors?|timeouts?|problems?|issues?)\\b|\\bfalse alarm\\b|\\ball clear\\b|\\b(?:repaired|fixed|solved)\\b|\\bworks (?:now|again|fine)\\b|\\bif you ever\\b")
+
+    /** A day or a date that is still to come. Without an occasion around it, a date in a message is usually a plan. */
+    private const val WEEKDAY = "(?:mon|tues|wednes|thurs|fri|satur|sun)days?"
+    private const val MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    val UPCOMING = rx(
+        "\\b(?:tonight|tomorrow|(?:from|on|by|until|till|starting|before|after|this|next|to|now) $WEEKDAY|next (?:week|sprint|month|quarter|year)|(?:from|in|until|by|starting|before|after|on) $MONTH\\b(?: \\d{1,2})?|$MONTH \\d{1,2}(?:st|nd|rd|th)?|(?:the|on|by|to) \\d{1,2}(?:st|nd|rd|th)|in \\d{1,2} (?:minutes|mins|hours|days|weeks)|q[1-4]|\\d{1,2}(?::\\d\\d)? (?:to|until|-) \\d{1,2}(?::\\d\\d)?)\\b",
+    )
+    val OCCASION = rx("\\b(?:see you|lunch|dinner|breakfast|coffee|drinks?|beers?|party|cake|cookies|birthday|movie|game|match|concert|weekend|haha|lol|run club|yoga|football|karaoke|pizza)\\b")
+
+    val OPEN_CALL = rx("\\blooking for (?:an? |some |one more |another )?(?:volunteers?|someone|somebody|reviewers?|help|people|hands?)\\b|\\bvolunteers?\\b[^.!]{0,30}\\?|\\b(?:anyone|anybody|someone|somebody|folks) (?:know|knows|have|has|got|seen|able|up|free|around|interested|willing|want|wants|else)\\b|\\b(?:does|has|is|did|can|could|would) any(?:one|body)\\b|\\bwho (?:owns|knows|can|could|wants|has|is on call)\\b")
+
+    val ACK = rx("^\\W*(?:ok|okay|k|thanks?|thank you|thx|ty|cool|nice|great|perfect|sounds good|sgtm|lgtm|\\+1|got it|will do|done|yep|yup|yes|no|nope|sure|lol|haha|np|no (?:problem|worries)|congrats|congratulations|welcome|good morning|good night|morning|hi|hello|hey|awesome|love it|agreed|same|noted|ack)\\b")
+
+    // Around a mention of the user
+
+    /** Words before "@name" that report or credit instead of asking. */
+    const val CREDIT = "(?:with|by|cc|as|per|like|via|thanks|thank you|thx|kudos|credits?|props|congrats|congratulations|shout-?out|welcome|happy birthday|well done|great work|nice (?:work|one|job))(?: to| for)?[\\s,:]+"
+    val FOR_INFORMATION = rx("\\b(?:fyi|for your information|for visibility|just so you know|cc|thanks|thank you|thx|kudos|congrats|congratulations|well done|(?:great|nice|good|amazing|awesome) (?:work|job|one|catch)|you were right|happy birthday|welcome)\\b")
+}

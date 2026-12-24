@@ -1,0 +1,150 @@
+NOTE	#payments	Hugo	Invoices over 10k now go through a manual check. Expect a delay of about a day for those.
+MINE	dm	Rosa	hey hey, where did you save the screenshots from the usability session?
+NOISE	dm	Kofi	omg yes
+MINE	#cart	Bea	rebasing the discount branch was a nightmare but it's done. @ada you can continue on top of it now, the sooner the better since QA starts tomorrow
+NOISE	#frontend	Jonas	Yuki please have a look at the icon build, it's failing on your component
+NOTE	#ops	Omar	Switching the payout cron from hourly to every 15 min at lunch today
+MINE	dm	Tom	I owe the auditor an explanation for the manual booking on 12 May. It has your initials on it
+NOTE	dm	Felix	no progress from my side on the import, the file from the bank is corrupted and they won't resend before Monday
+NOISE	#watercooler	Ivy	someone left a single sock in meeting room Oslo. we have questions
+MINE	dm	Leo	coffee at 3? want to talk through the promotion thing with you
+MINE	#incidents	Priya	@Ada we're in the war room, can you join? need somebody who knows the capture flow
+NOISE	dm	Dana	that's so kind of you, thank you!!
+NOTE	#platform	Yuki	The old build images will be removed from the registry at the end of the month
+NOISE	#payments	Sam	cancel that, the test passes now. no review required anymore
+MINE	dm	Hugo	Two things. First, the retro notes are up. Second, the budget sheet has a hole where your team's hosting costs go and I submit it at 5
+NOTE	#merchant-support	Mina	Getting lots of tickets about the declined card message, people think their bank blocked them when it's actually our address check.
+MINE	#cart	Kofi	do we want to sort payment methods by country or by popularity? I'd go with country. @ada?
+NOTE	dm	Bea	I think we should stop supporting guest refunds through the app. Hardly used and it's behind half of our fraud cases
+NOISE	#payments	Noor	Felix is presenting our roadmap at the all hands, can't wait
+MINE	dm	Jonas	the build agent has been holding on to your job for 3 hours, kill it?
+NOISE	#frontend	Rosa	TIL you can fold code with alt+z. ten years in this job
+MINE	dm	Priya	have you filled in the survey about on-call load yet? we only miss 2 people and you're one of them
+NOTE	#compliance	Dana	Strong authentication is required for all recurring payments above 30 euro starting 1 March. There's no grace period this time.
+MINE	#release-train	Tom	go/no-go round for this afternoon:\nBackend: go\nMobile: go\nPayments: @ada ?
+NOISE	dm	Omar	I'm just venting, you don't have to do anything about it
+NOTE	#payments	Ivy	the fix for duplicate emails made it into this morning's release
+MINE	dm	Yuki	Is it ok if I use your diagram in my talk? I'd credit you of course
+NOISE	#cart	Leo	@bea can you resend the invite? my calendar ate it
+NOTE	dm	Sam	The gateway team refuses to add the header. We'd have to pass the merchant id in the body instead.
+MINE	#payments	Felix	I pushed the change @ada requested on https://example.com/mr/377 about an hour ago, so over to you again Ada
+MINE	dm	Mina	Ada!! the printer thing from yesterday, how did you fix it
+NOTE	#analytics	Kofi	Conversion in the new flow is 2.1 points higher than in the old one after a week. Sample is still small for tablets.
+MINE	dm	Noor	I can't open the vault anymore since you changed the permissions
+NOISE	#payments	Hugo	yep same here
+NOISE	dm	Jonas	don't bother with the spreadsheet, Rosa found a newer version
+MINE	#merchant-support	Bea	Lindenhof Bikes ask for a refund of their setup fee. Support can't decide that, so I'd like @Ada to say whether the outage was our fault
+NOTE	#payments	Yuki	there's no one covering on-call on the 26th yet
+NOTE	dm	Priya	The meeting with the acquirer went ok. They will open a second data centre in autumn and want to test failover with all partners before that.
+NOISE	#watercooler	Sam	day 4 without coffee machine. morale is low
+MINE	dm	Dana	would you rather present on Tuesday or Thursday
+NOISE	dm	Rosa	will do!
+MINE	#cart	Ivy	I was about to delete `old_basket.ts` but then saw @ada still imports it in two places. ada can I go ahead or will that break you
+NOTE	#ops	Felix	vpn is flaky today, reconnecting twice usually helps
+NOISE	#payments	Tom	Big thanks to Ada and Kofi for staying late yesterday to get the payout run through :heart:
+MINE	dm	Hugo	Reminder: feedback for Yuki is due tonight and yours hasn't come in
+NOTE	#platform	Leo	I want to propose that we stop using feature branches for config changes. Short writeup: https://example.com/w/cfg
+MINE	dm	Bea	when's the last day I can still change the texts in the receipt
+NOISE	#frontend	Omar	wow that loading spinner is hypnotic
+MINE	dm	Kofi	The Tamarind Hotels contract says 48h for refunds and our job takes 72. You know the job better than anyone, how hard would it be to speed it up?
+NOTE	dm	Mina	my laptop died so I'm offline until IT gives me a new one, probably tomorrow noon
+NOTE	#payments	Noor	We keep the old invoice numbering for now. Changing it in the middle of the fiscal year is too risky, says finance.
+MINE	dm	Sam	one more approval missing on the firewall change and you're in the group that can give it
+NOISE	#cart	Priya	jonas, can you approve the library upgrade? been open for a week
+NOISE	dm	Tom	btw your talk was really good, people were still discussing it at dinner
+MINE	#payments	Rosa	Good news first: the currency switcher works in all browsers.\nBad news: rounding is off by a cent for CHF. @ada that's in the helper you added on Friday, please fix it before the 2pm build
+NOTE	#merchant-support	Dana	Known issue with gift cards bought before 2021:\n- can't be combined with store credit\n- workaround is to pay in two steps
+MINE	dm	Ivy	pick a date for the team dinner, everyone else has voted
+NOISE	#watercooler	Kofi	urgent question: is a hot dog a sandwich
+NOTE	#compliance	Hugo	looking for one engineer from any team to sit in on the audit interviews next month
+MINE	dm	Felix	is it normal that the reconciliation job prints 400 warnings
+MINE	dm	Jonas	Would tomorrow morning suit you for pairing on the mandate import?
+NOTE	dm	Leo	The intern starts on the 3rd, not the 10th. HR mixed up the dates.
+MINE	#frontend	Yuki	@ada the icon you asked for is called `bank-outline`. Do you want it in 16 or 24?
+NOISE	#payments	Bea	finally got my tests to pass, going home before they change their mind
+NOTE	#incidents	Omar	Root cause found: the load balancer dropped connections after 60 seconds, so long captures were cut off and retried.
+NOISE	dm	Priya	forget what I said about the report, Dana is taking it
+MINE	#payments	Mina	nobody touched the chargeback inbox while you were on holiday. @ada welcome back, 63 cases are waiting for you :sweat_smile:
+NOISE	#ops	Noor	deploy done, everything looks normal
+MINE	dm	Rosa	let me know what you'd like for lunch, I'm ordering at half past 11
+NOTE	#cart	Sam	the voucher service isn't answering in the test env, so I can't finish the checkout tests
+NOISE	#payments	Kofi	hugo: 2 small comments on your PR, please check
+MINE	#analytics	Dana	I count 14,200 failed payments, the dashboard @ada made says 11,900. Which one is right, Ada?
+NOTE	#payments	Tom	from now on refunds over 500 need a second person to confirm them in the admin tool
+MINE	dm	Omar	You said you'd send me the merchant list on Friday. Still nothing in my inbox, did it get lost
+NOISE	dm	Ivy	hahaha stop
+NOTE	dm	Hugo	We're probably going to lose Cedarmoor Lamps as a customer. They went with another provider because of the fees.
+MINE	#payments	Jonas	Could we get the PCI questionnaire off the table this week? It's 90% done, what's missing is the network section and that one is with ada. @ada what do you need from us to finish it
+NOISE	#watercooler	Mina	please review my new desk plant. 10/10 or 11/10
+NOTE	#platform	Priya	I'd like to merge the two logging libraries into one. Would touch nearly every service but we'd get rid of the weird duplicates.
+MINE	dm	Yuki	blocked. need the encryption key id from you
+NOTE	dm	Noor	finance wants to switch to weekly payouts in the summer, not official yet
+MINE	#payments	Leo	I vote we drop support for magnetic stripe. @ada @tom fine with you?
+NOISE	dm	Sam	ah ok that makes sense now
+MINE	dm	Bea	Hi Ada, the travel agency needs your name exactly as printed in your passport, otherwise they can't book the flight to the offsite
+NOTE	#frontend	Rosa	New design tokens are in. Buttons that use the old `primary-2` colour will turn grey until they're migrated.
+NOISE	#cart	Felix	Ada said she'd be ten minutes late, so let's start without her
+MINE	dm	Tom	The rollback script assumes theres only one region. Correct or am I misreading your code?
+NOISE	dm	Kofi	got your message, everything's clear, no reply needed
+NOTE	#release-train	Jonas	3.2 slips by a week. The translators need more time.
+MINE	#merchant-support	Ivy	ticket 4471 was assigned to @Ada two days ago and the customer just wrote a third time
+MINE	dm	Priya	how confident are you in the estimate, the sales guys are already telling customers it'll be May
+NOISE	#payments	Rosa	good luck with the launch today! :rocket:
+NOTE	#payments	Hugo	has anyone seen the `AMOUNT_MISMATCH` error with instalments before? happens about once per hour
+MINE	#cart	Noor	Reviewers for the new basket API: Sam (errors), Ada (money handling), Kofi (docs). Please be done by Wednesday evening.
+NOTE	dm	Jonas	The load test broke at 300 orders per minute. Database connections run out first.
+NOISE	#frontend	Leo	I need a holiday after that merge conflict
+MINE	dm	Felix	I'll hold the release till I hear from you
+NOISE	dm	Mina	see you tomorrow, have a good evening
+NOTE	#compliance	Omar	the data retention policy changed: logs with email addresses must be deleted after 30 days
+MINE	dm	Dana	Do we bill the customer before or after the trial day? The doc says both
+NOISE	#ops	Tom	@yuki can you restart the runner, it's stuck again
+MINE	#payments	Bea	> Ada will know more about that\nwell here I am :smile: @ada how do we test wallet payments without a real phone
+NOTE	dm	Rosa	I had to revert Kofi's change to the address form, it rejected every postcode from Ireland
+MINE	dm	Sam	mind if I take over the instalments ticket from you? I've got some free time this week
+NOISE	dm	Hugo	oh nice, congrats on the new flat!
+NOTE	#payments	Ivy	We won't get the second acquirer live this quarter, their certification takes 8 weeks
+MINE	dm	Omar	can u pls accept the calendar invite for the vendor demo, they want a final headcount
+NOISE	#payments	Dana	- coffee\n- snacks\n- more coffee\nthat's my whole plan for release day
+MINE	#incidents	Jonas	Timeline for the postmortem is complete except 14:10 to 14:35. @Ada that was when you were on the call with the bank, could you fill that in
+NOTE	#analytics	Yuki	tracking for the pay button has been broken since 2.9, so the click numbers from the last three weeks are useless
+NOISE	dm	Bea	np
+NOTE	#platform	Kofi	Git hosting will be read only on Saturday from 8 to 12 for the migration
+MINE	dm	Mina	Did you mean to leave `DEBUG=1` in the prod config?
+MINE	#payments	Priya	Kofi's PR and mine conflict in the fee table. we agreed to let @ada decide which one goes in first
+NOISE	#watercooler	Hugo	can you guys hear that drilling too or am I losing it
+NOTE	#cart	Omar	Idea: show the total including shipping already on the product page. We'd need the shipping quote earlier but the surprise at the end is the top reason people leave.
+MINE	dm	Leo	The customer from yesterday's call wrote back, see below. What should I answer?\n> We still see two charges on our statement, one for 89.00 and one for 8.90.
+NOISE	#payments	Felix	> can someone approve this\ntom did already, so this is done
+NOTE	dm	Ivy	the office is closed on Friday because of the fire alarm test
+MINE	dm	Noor	3 days now and the staging db still has your test data in it, my import trips over it every time
+NOTE	#payments	Sam	I can't continue with the statement export, waiting for the bank to allow our new IP range
+MINE	dm	Yuki	what do i have to put into the `reason` field for a goodwill refund
+NOISE	#frontend	Mina	Approving my own existence today and nothing else
+MINE	#release-train	Dana	17 of 18 boxes ticked for 3.4. The last one is the rollback test and has @Ada next to it.
+NOISE	dm	Tom	Found your mug in the dishwasher, it's back on your desk
+NOTE	#merchant-support	Leo	Phone support closes at 16:00 for the rest of December
+MINE	dm	Kofi	any chance you could talk to Hugo about the deadline? he listens to you more than to me
+NOISE	#cart	Jonas	scratch my question from this morning, I misread the docs
+NOTE	dm	Rosa	we decided against the popup, it'll be a banner at the top
+MINE	#payments	Omar	@ada The statement parser chokes on umlauts again. Test file is at https://example.com/f/umlaut.csv, would be great to have this sorted before the German launch
+MINE	dm	Ivy	Hey, hope the move went well! When you're settled in, could you send me the access codes for the bank portal? I'm covering for Tom from Wednesday
+NOISE	#payments	Yuki	ok who broke the emoji reactions :sob:
+NOTE	#incidents	Felix	Card payments in Norway are failing. The acquirer confirmed a problem on their side, no ETA.
+MINE	#payments	Hugo	Sam thinks the fee should be charged per order and Rosa thinks per shipment. Ada, you have the last word here
+NOTE	#ops	Bea	disk on the report server is at 94%, someone should clean up the old exports
+NOISE	dm	Dana	good catch, thanks
+MINE	dm	Jonas	There's a merchant in the lobby who says he has an appointment with you
+NOISE	#cart	Kofi	noor please ask the design team about the icon, not urgent
+NOTE	dm	Priya	Our biggest merchant is planning a flash sale on the 20th, they expect five times the usual traffic
+MINE	dm	Sam	what's your take on the new retry proposal
+NOISE	dm	Omar	I talked to Leo and he'll handle the review, so you're off the hook
+MINE	#cart	Rosa	main has been red since the commit @ada pushed last night and everybody's merges are stuck. Ada are you on it?
+NOTE	#payments	Noor	The fee for international cards goes up from 1.4% to 1.9% in April
+NOISE	#payments	Ivy	Great work everyone, what a week
+MINE	dm	Hugo	please be honest, is the October date realistic
+NOTE	#platform	Mina	All repos need an owners file by the end of the month, the merge button gets disabled without one
+MINE	#merchant-support	Tom	Following up on the thread from Monday about Silverfern Books. They still have no payout and @Ada wanted to check with the bank. Any news?
+NOISE	dm	Felix	It was the cable. It's always the cable
+NOTE	dm	Bea	The partner agreed to our price, so the integration is happening. Kickoff is in the second week of May.
+MINE	dm	Leo	you forgot to hit send on the review i think, it still shows as pending on my end
