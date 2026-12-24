@@ -15,6 +15,7 @@ import io.github.arcbjorn.chuikanri.core.ask.QuestionReader
 import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
 import io.github.arcbjorn.chuikanri.core.model.Conversation
+import io.github.arcbjorn.chuikanri.core.model.EvidenceRole
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.Status
@@ -367,7 +368,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
         val all = if (!fromItems) emptyList() else s.reader.items.first().filter { item ->
             val c = conversations[item.conversationId]
-            val words = LexicalSearch.words(item.captured, *item.evidence.map { it.quote }.toTypedArray(), item.sender, c?.channel, c?.label)
+            val words = LexicalSearch.words(item.captured, *item.evidence.filter { it.role != EvidenceRole.LATER }.map { it.quote }.toTypedArray(), item.sender, c?.channel, c?.label)
             Answers.accepts(q, item.kind, item.owner, item.status == Status.OPEN, item.deadline != null, item.lastAt, words) &&
                 !item.lastAt.isBefore(from) &&
                 (f.partition == null || c?.partition == f.partition) &&
@@ -376,7 +377,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
         val lines = all.take(MAX_LINES).map { item ->
             // "Never mind, sorted" has to be visible here as well, or the answer would be misleading.
-            val detail = listOfNotNull(item.apart?.let { "$it." }, item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, if (item.over) "${item.reasons.first()}." else item.notes.firstOrNull()).joinToString(" ")
+            val detail = listOfNotNull(item.apart?.let { "$it." }, item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, if (item.over) "${item.reasons.first()}." else item.notes.firstOrNull(), *item.later.toTypedArray()).joinToString(" ")
             AskResult.Line((item.sender?.let { "$it: " } ?: "") + item.title, item.evidence.map { it.observationId }, detail.ifEmpty { null })
         }
 

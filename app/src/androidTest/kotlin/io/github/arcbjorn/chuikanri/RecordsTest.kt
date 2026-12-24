@@ -170,6 +170,25 @@ class RecordsTest {
         assertEquals("its deadline counts again", "can you unlock the invoice folder today?", reader(r).today.first().top.first().title)
     }
 
+    /** Most ends are for the user to recognize. The words are shown with the request, and nothing else follows from them. */
+    @Test fun whatWasWrittenLaterIsShownWithTheRequest() = run { r ->
+        r.put("can you find out why staging rejects my password?", 50)
+        r.settle(clock.now, ZoneOffset.UTC)
+        val before = reader(r).items.first().single()
+        assertEquals(emptyList<String>(), before.later)
+        r.put("caps lock. I'm so sorry", 30)
+        r.settle(clock.now, ZoneOffset.UTC)
+        val ask = reader(r).items.first().first { it.id == before.id }
+        assertEquals(listOf("Mika wrote later: “caps lock. I'm so sorry”"), ask.later)
+        assertEquals("it still counts as open and rests on one message", Triple(Priority.P1, Status.OPEN, 1), Triple(ask.priority, ask.status, ask.sources))
+        assertEquals("both can be read", 2, reader(r).messages(ask.evidence.map { it.observationId }, settings).size)
+        r.decide(ask.id, Status.DONE, clock.now)
+        clock.advance(Duration.ofMinutes(5))
+        r.put("coffee is on me tomorrow")
+        r.settle(clock.now, ZoneOffset.UTC)
+        assertEquals("a remark does not open it again", Status.DONE, reader(r).items.first().first { it.id == ask.id }.status)
+    }
+
     /** Slack holds notifications back while somebody is active at a computer, so a message can arrive long after it was sent. */
     @Test fun aMessageThatArrivesLateIsStillNews() = run { r ->
         r.put("Ada, please review #42", 30)

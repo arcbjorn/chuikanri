@@ -64,8 +64,8 @@ fun rememberNow(clock: Clock): State<Instant> = produceState(clock.instant()) {
 }
 
 @Composable
-fun Body(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = color)
+fun Body(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, lines: Int = Int.MAX_VALUE) =
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun Small(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
@@ -147,8 +147,9 @@ fun ItemRow(item: ItemView, now: Instant, zone: ZoneId, model: AppModel, morning
         )
         Body(Format.safe(Reader.source(item)), Modifier.padding(top = 2.dp, end = 12.dp))
         item.deadline?.let { Body("Due ${Format.deadline(it, now, zone)}", Modifier.padding(top = 2.dp, end = 12.dp), MaterialTheme.colorScheme.onSurface) }
+        item.later.forEach { Body(Format.safe(it), Modifier.padding(top = 4.dp, end = 12.dp), MaterialTheme.colorScheme.onSurface, lines = 4) }
         val why = item.explanation ?: item.reasons.firstOrNull()
-        Small(listOfNotNull(why?.let(Format::safe), StatusText.plural(item.evidence.size, "source")).joinToString(". "), Modifier.padding(top = 2.dp, end = 12.dp))
+        Small(listOfNotNull(why?.let(Format::safe), StatusText.plural(item.sources, "source")).joinToString(". "), Modifier.padding(top = 2.dp, end = 12.dp))
         if (item.notes.isNotEmpty()) Small(Format.safe(item.notes.first()), Modifier.padding(top = 2.dp, end = 12.dp), MaterialTheme.colorScheme.tertiary)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (open) {

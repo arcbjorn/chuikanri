@@ -67,6 +67,8 @@ data class ItemView(
     val reasons: List<String>,
     val notes: List<String>,
     val evidence: List<Cited>,
+    /** What was written afterwards and could belong to it: "Sam wrote later: “caps lock, sorry”" */
+    val later: List<String>,
     val lastAt: Instant,
     val arrivedAt: Instant,
     val blocked: Boolean,
@@ -81,6 +83,9 @@ data class ItemView(
 
     /** The validated model wording reads better in a list. The captured words are always one tap away. */
     val title: String get() = reading ?: captured
+
+    /** How many messages it rests on. */
+    val sources: Int get() = evidence.count { it.role != EvidenceRole.LATER }
 }
 
 data class Today(
@@ -202,7 +207,8 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             explanation = effective.explanation, captured = item.summary, reading = item.aiSummary, readingBy = item.aiModel,
             foundByModel = item.origin == Origin.MODEL, deadline = item.deadline(), reasons = reasons.map { it.text }, 
             // The reason already says it.
-            notes = notes.filter { n -> n.code != NoteCode.MAY_BE_SUPERSEDED || reasons.none { it.code == ReasonCode.WITHDRAWN } }.map { it.text },
+            notes = notes.filter { n -> n.code != NoteCode.LATER && (n.code != NoteCode.MAY_BE_SUPERSEDED || reasons.none { it.code == ReasonCode.WITHDRAWN }) }.map { it.text },
+            later = notes.filter { it.code == NoteCode.LATER }.map { it.text },
             evidence = row.evidence.sortedBy { it.position }.map { ItemView.Cited(it.observationId, it.role, it.quote) },
             lastAt = item.lastAt, arrivedAt = item.arrivedAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
             conflicting = notes.any { it.code.conflicting }, withdrawn = notes.any { it.code == NoteCode.WITHDRAWN_BY_SLACK },
