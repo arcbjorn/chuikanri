@@ -196,6 +196,9 @@ fun HealthCounts(model: AppModel, session: Session, s: AppSettings) {
                 null -> "not checked yet"
             },
         )
+        if (checks[Sources.SLACK_PACKAGE] == SourceCheck.NOT_INSTALLED) {
+            Small("Slack in a work profile or a private space is kept apart by Android and is not read here, on purpose.", Modifier.padding(bottom = 6.dp))
+        }
         Count("Messages stored", "${n(Counters.STORED)}")
         Count("Without a preview", "${n(Counters.HIDDEN, Counters.HIDDEN_ENTRY)}")
         Count("Workspace not stated", "${n(SkipReason.WORKSPACE_UNKNOWN.name)}")

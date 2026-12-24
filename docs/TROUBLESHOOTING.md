@@ -9,6 +9,8 @@ Settings, Capture and coverage shows counts for each of these cases.
 | "Android has disconnected the listener" | The app was updated or stopped by the system | Open the app. If it stays, turn notification access off and on. |
 | "Workspace not stated" goes up | Slack left out the workspace name, which it may do with one workspace | Under What is captured, state that Slack is signed in to this workspace only |
 | "Out of scope" goes up | The workspace or channel name differs from what you entered | Compare the spelling with a real notification |
+| "Slack app: not installed", but you use Slack on this phone | It is in a work profile or a private space | This app does not read it there. Android gives listeners inside a work profile nothing, and from the personal side this app ignores other profiles on purpose. |
+| Requests are missed or land in the wrong list | Slack may fill its notifications differently from what the parser expects | Look at "What Slack puts in its notifications". Low shares there explain most mistakes, and the counts can be reported without any message. |
 | "Without a preview" goes up | Slack or your employer hides message text in notifications | Nothing here can or should change that |
 | Nothing arrives while you use Slack on a computer | Slack holds back mobile notifications while you are active elsewhere | In Slack, Notifications, set mobile notifications to be sent immediately, even if you are active |
 | "The installed Slack app could not be verified" | It is signed with a certificate that Slack did not publish when this was built | Compare with `slack.com/.well-known/assetlinks.json` and update `Sources.kt` |
