@@ -54,6 +54,10 @@ class AskTest {
         ask("what does Nora need from me?")
         see("Nora Lind: the refund export only has 3 lines since this morning … can you have a look?")
 
+        ask("what does Jonas need from me?")
+        see("Jonas Holt: can you find out why staging rejects my password?")
+        see("Jonas Holt wrote later: “caps lock. I'm so sorry”")
+
         ask("What is due?")
         see("Every open request that names a deadline")
         see("Mina Cho: Confirm the new p95")

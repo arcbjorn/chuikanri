@@ -43,6 +43,8 @@ object Corpus {
         dm("Dana Fox", "The offsite photos are up" to 95),
         // One thought in several messages. The last one alone would say nothing.
         dm("Nora Lind", "hey" to 38, "the refund export only has 3 lines since this morning" to 37, "should be around 900" to 37, "can you have a look?" to 36),
+        // No rule knows that this is over, but whoever reads it does.
+        dm("Jonas Holt", "can you find out why staging rejects my password?" to 160, "caps lock. I'm so sorry" to 141),
         channel(
             "checkout",
             Triple("Mina Cho", "Checkout latency p95 went from 180 ms to 420 ms after the connection pool change", 150),
