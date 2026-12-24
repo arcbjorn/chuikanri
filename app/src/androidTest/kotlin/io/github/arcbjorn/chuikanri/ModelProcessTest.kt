@@ -89,7 +89,7 @@ class ModelProcessTest {
     @Test fun aProcessThatIsKilledWhileIdleComesBackOnlyWhenItIsNeeded() = runBlocking {
         val settings = model()
         host.use(settings) { }
-        shell("run-as ${target.packageName} kill -9 ${pid()}")
+        android.os.Process.killProcess(pid().toInt())
         until("it is gone") { pid() == "" }
         repeat(25) {
             delay(100)

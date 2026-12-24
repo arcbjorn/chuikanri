@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -66,6 +67,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -282,6 +284,7 @@ class LiveTest {
     }
 
     @Test fun startingTheListenerOverKeepsThePermission() {
+        assumeTrue("Android 13 has no call for it, see rebind", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         start()
         // Both can happen within a moment. Then no gap is recorded, so only the new service proves it.
         fun service() = CaptureController::class.java.getDeclaredField("listener").apply { isAccessible = true }.get(graph.capture)

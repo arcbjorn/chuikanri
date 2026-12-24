@@ -28,6 +28,8 @@ import java.time.Instant
 class AccessibilityTest {
     private val problems = LinkedHashSet<String>()
     private var tappable = 0
+    /** The navigation bar of the system can have one with the same name. */
+    private val back = By.pkg(target.packageName).desc("Back")
 
     @Before fun start() {
         Device.requireEmulator()
@@ -62,13 +64,15 @@ class AccessibilityTest {
         launch()
         tap("Settings")
         look("Settings")
+        // On a small screen the first rows are out of sight now.
+        repeat(5) { device.findObject(By.scrollable(true))?.scroll(Direction.UP, 1f) }
         for (page in SettingPage.entries) {
             tap(page.title)
             // While one screen replaces the other, the rows of the old one are still there and already empty.
-            assertTrue(page.title, device.wait(Until.hasObject(By.desc("Back")), 5_000))
+            assertTrue(page.title, device.wait(Until.hasObject(back), 5_000))
             look(page.title)
             device.pressBack()
-            assertTrue("back from ${page.title}", device.wait(Until.gone(By.desc("Back")), 5_000))
+            assertTrue("back from ${page.title}", device.wait(Until.gone(back), 5_000))
         }
         result()
     }

@@ -36,7 +36,8 @@ post() {
 post ASSIGNED_TO_OTHER
 # The way Android ends a process when it needs the memory: without a word to the app.
 old=$(on pidof "$app")
-on run-as "$app" kill -9 "$old"
+# Android 13 does not let run-as send signals. Emulators have su.
+on run-as "$app" kill -9 "$old" 2>/dev/null || on su 0 kill -9 "$old"
 replaced() { local now; now=$(on pidof "$app") && [[ $now != "$old" ]]; }
 wait_for "Android starting the app after it was killed" replaced
 echo "ok: Android started the app after it was killed"
