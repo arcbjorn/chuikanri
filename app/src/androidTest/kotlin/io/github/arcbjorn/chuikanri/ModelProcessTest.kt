@@ -44,7 +44,7 @@ import kotlin.system.measureTimeMillis
 class ModelProcessTest {
     private val box = Sandbox()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val host = ModelHost(box, scope, ModelProcess(target, FakeModelService::class.java))
+    private val host = ModelHost(box, scope, minFree = 0, ModelProcess(target, FakeModelService::class.java))
     private val process = "${target.packageName}:fakemodel"
 
     @After fun clean() {

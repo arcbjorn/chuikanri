@@ -61,7 +61,7 @@ class AnalystTest {
     private fun good(id: String = "n1", quote: String = text) =
         """{"items":[{"kind":"request","summary":"Restart the nightly ledger job","owner":"self","deadline_text":null,"evidence":[{"id":"$id","quote":"$quote"}]}]}"""
 
-    private fun host(loader: EngineLoader) = ModelHost(box, scope, loader)
+    private fun host(loader: EngineLoader) = ModelHost(box, scope, minFree = 0, loader)
     private fun analyst(host: ModelHost) = Analyst(store, host, DeviceLimits(target), clock) { ZoneOffset.UTC }
 
     private suspend fun prepare(change: (AppSettings) -> AppSettings = { it }): AppSettings {

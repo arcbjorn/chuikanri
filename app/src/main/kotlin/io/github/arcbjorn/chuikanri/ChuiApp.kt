@@ -72,7 +72,7 @@ class Graph(
     val zone: () -> ZoneId = { ZoneId.systemDefault() }
     val clock: Clock = TrueClock(Clock.systemUTC(), ::networkTime)
     val store = Store(app)
-    val host = ModelHost(app, scope, loader)
+    val host = ModelHost(app, scope, loader = loader)
     val limits = DeviceLimits(app)
     val alerts = Alerts(app)
     val jobs = Jobs(app)

@@ -59,7 +59,7 @@ class ImporterTest {
     private suspend fun import(started: () -> Unit = {}, answer: suspend () -> String) {
         val chosen = File(box.cacheDir, "chosen").apply { writeBytes(bytes) }
         File(dir.apply { mkdirs() }, "old.litertlm").writeText("in use")
-        val host = ModelHost(box, CoroutineScope(Dispatchers.Default)) { _, _, _, _ -> ScriptedEngine(passes = false) { request -> if (request.jsonSchema == null) "ready" else { started(); answer() } } }
+        val host = ModelHost(box, CoroutineScope(Dispatchers.Default), minFree = 0) { _, _, _, _ -> ScriptedEngine(passes = false) { request -> if (request.jsonSchema == null) "ready" else { started(); answer() } } }
         host.import(Uri.fromFile(chosen), hash, ModelSettings("old.litertlm", "Old", "00")) { }
     }
 
@@ -74,7 +74,7 @@ class ImporterTest {
     /** What the runtime prepares for a model can be large, and nothing else in the app shows it. */
     @Test fun whatWasPreparedForAModelGoesWithIt() {
         val cache = ErasableFiles.modelCache(box)
-        val host = ModelHost(box, CoroutineScope(Dispatchers.Default)) { _, _, _, path -> File(path, "prepared").writeText("x"); ScriptedEngine { "ready" } }
+        val host = ModelHost(box, CoroutineScope(Dispatchers.Default), minFree = 0) { _, _, _, path -> File(path, "prepared").writeText("x"); ScriptedEngine { "ready" } }
         runBlocking {
             for (name in listOf("one.litertlm", "two.litertlm")) {
                 File(dir.apply { mkdirs() }, name).writeText("model")

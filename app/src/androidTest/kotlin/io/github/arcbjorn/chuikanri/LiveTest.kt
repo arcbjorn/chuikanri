@@ -617,7 +617,7 @@ class LiveTest {
         val file = java.io.File(ErasableFiles.models(target).apply { mkdirs() }, "test.litertlm").apply { writeText("not a model") }
         val reading = CompletableDeferred<Unit>()
         val go = CompletableDeferred<Unit>()
-        val host = ModelHost(target, graph.scope) { _, _, _, _ -> ScriptedEngine { reading.complete(Unit); go.await(); """{"items":[]}""" } }
+        val host = ModelHost(target, graph.scope, minFree = 0) { _, _, _, _ -> ScriptedEngine { reading.complete(Unit); go.await(); """{"items":[]}""" } }
         val analyst = Analyst(graph.store, host, graph.limits, graph.clock, graph.zone)
         val refresher = Refresher(target, graph.store, graph.capture, analyst, graph.alerts, graph.jobs, graph.clock, graph.zone)
         fun job() = WorkManager.getInstance(target).getWorkInfosForUniqueWork(Jobs.BRIEF).get().single { !it.state.isFinished }.id

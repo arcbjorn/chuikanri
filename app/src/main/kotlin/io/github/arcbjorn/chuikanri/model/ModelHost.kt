@@ -38,7 +38,7 @@ fun interface EngineLoader {
 }
 
 /** Holds at most one loaded model and lets one caller use it at a time. Releases it when idle. */
-class ModelHost(private val context: Context, private val scope: CoroutineScope, private val loader: EngineLoader) {
+class ModelHost(private val context: Context, private val scope: CoroutineScope, private val minFree: Long = MIN_FREE_BYTES, private val loader: EngineLoader) {
     private val mutex = Mutex()
     private var engine: LocalInferenceEngine? = null
     private var loadedPath: String? = null
@@ -142,7 +142,7 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
     private fun hasMemory(): Boolean {
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
-        return !info.lowMemory && info.availMem > MIN_FREE_BYTES
+        return !info.lowMemory && info.availMem > minFree
     }
 
     /**
