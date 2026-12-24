@@ -233,9 +233,9 @@ class RankingTest {
         assertTrue("sent before the decision", item.askedAt.isBefore(done.at))
         assertEquals(Status.OPEN, Decisions.effective(item.priority, item.newsAt, done, T0.plusSeconds(1300)).status)
         assertEquals(late.capturedAt, item.arrivedAt)
-        // Something that only supports the request is no new request.
+        // Whoever is stuck may still be, and the user did not know that when closing it.
         val more = derive(DM, first, obs("We're blocked.", minute = 9).copy(capturedAt = T0.plusSeconds(1200))).single()
-        assertEquals(Status.DONE, Decisions.effective(more.priority, more.newsAt, done, T0.plusSeconds(1300)).status)
+        assertEquals(Status.OPEN, Decisions.effective(more.priority, more.newsAt, done, T0.plusSeconds(1300)).status)
         assertEquals(T0.plusSeconds(1200), more.arrivedAt)
     }
 

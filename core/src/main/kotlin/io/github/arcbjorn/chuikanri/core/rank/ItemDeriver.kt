@@ -84,6 +84,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         /** What this message says about the end of an earlier matter. */
         var end: Signals.End?,
         var nudge: Boolean,
+        var pointsOn: Boolean,
         var reopens: Boolean,
         /** When something is due, also when the message asks for nothing: "It has to be out before noon." */
         var due: Deadline?,
@@ -309,6 +310,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 edited.form = now.form
                 edited.end = now.end
                 edited.nudge = now.nudge
+                edited.pointsOn = now.pointsOn
                 edited.reopens = now.reopens
                 edited.due = now.due
                 edited.text = now.text
@@ -367,7 +369,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             if (target != null) {
                 target.add(o, EvidenceRole.SUPPORTING, quote(o.text, blocker.sentence))
                 // It only supports the request. But whoever is still stuck after the user closed it did not get what they need.
-                target.newsAt = maxOf(target.newsAt, o.eventAt)
+                target.heardMore(o)
                 if (target.reasons.none { it.code == ReasonCode.BLOCKED }) target.reasons += Reason(ReasonCode.BLOCKED)
                 return true
             }
@@ -444,7 +446,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                         fun besides(text: String) = Phrases.named(subjects(d, text) - subjects(over)).size
                         val more = when (d.kind) {
                             ItemKind.DECISION, ItemKind.INCIDENT -> true
-                            ItemKind.FYI -> besides(d.text) > (if (d.priority < Priority.P3) 1 else FEW_WORDS)
+                            ItemKind.FYI -> besides(d.text) > 1
                             else -> besides(d.evidence.first().quote) > 0 || besides(d.text) > 1
                         }
                         if (!more) gone += d
@@ -473,7 +475,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 when {
                     last == null -> { explain(d, waiting.asReversed()); ask = d }
                     // "Got a minute?" and then the matter itself
-                    last.bare && !d.bare && last.around.isEmpty() -> { explain(d, waiting.asReversed()); join(d, last, EvidenceRole.CONTEXT); ask = d }
+                    last.bare && !d.bare && last.around.isEmpty() && (d.owner == Owner.SELF || d.owner == last.owner) -> { explain(d, waiting.asReversed()); join(d, last, EvidenceRole.CONTEXT); ask = d }
                     waiting.isEmpty() && (d.bare && Phrases.belongsToLast(d.text) || Phrases.goesOn(d.text)) -> join(last, d, EvidenceRole.CONTEXT)
                     d.bare -> { explain(d, waiting.asReversed()); ask = d }
                     else -> {
@@ -512,6 +514,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
     /** The request that "Any news?" means: the latest that is still open, or else the latest of all. */
     private fun nudged(d: Draft, asks: List<Draft>): Draft? {
         val own = asks.filter { it.wroteSame(d) && it.burst != d.burst && (it.owner == Owner.SELF || (it.owner == Owner.UNCERTAIN && (d.owner != Owner.SELF || d.c.kind == ConversationKind.DM))) }
+        // "Did you see that? The server room is flooded"
+        if (d.pointsOn) return named(own, subjects(d, d.text))
         return own.lastOrNull { it.ended == null } ?: own.lastOrNull()
     }
 
@@ -520,7 +524,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val last = asks.filter { it.ended != null && it.wroteSame(d) && within(it.endedAt!!, d.firstOwn, LATER) }.maxByOrNull { it.endedAt!! } ?: return null
         val words = subjects(d, d.text)
         // "Still no sound" goes on. "Production is down again" is another matter.
-        return last.takeIf { shared(it, words) > 0 || Phrases.named(words).isEmpty() || (words.size <= FEW_WORDS && Phrases.GOES_BACK.containsMatchIn(d.text)) }
+        return last.takeIf { shared(it, words) > 0 || Phrases.named(words).isEmpty() || (Phrases.named(words).size <= 1 && Phrases.GOES_BACK.containsMatchIn(d.text)) }
     }
 
     /**
@@ -553,7 +557,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             Signals.End.How.TAKEN -> if (own.isEmpty()) answered(2) else mine(2)
             Signals.End.How.DONE -> if (own.isEmpty()) answered(if (Phrases.ALREADY.containsMatchIn(end.sentence)) 2 else some) else mine(if (Phrases.DID.containsMatchIn(end.clause) && !back) 0 else if (named(own) != null) 2 else some)
             Signals.End.How.RECEIVED -> mine(if (Phrases.GOT_FROM.containsMatchIn(end.sentence)) 2 else some)?.takeIf { it.wantsAThing() }
-            Signals.End.How.HELPED -> mine(2)
+            // "Thanks for the quick fix @omar"
+            Signals.End.How.HELPED -> mine(2)?.takeIf { !reader.namesOther(d.text) }
             Signals.End.How.REPORT -> named(own)?.takeIf { it.wantsAThing() && besides(it) <= 2 }
             // Thanks after a question mean an answer. After "can you" they may only mean that somebody promised it.
             Signals.End.How.THANKS -> own.singleOrNull()?.takeIf { it.form == Signals.Form.QUESTION && d.small && recent(it, d) && !Phrases.WISHES.containsMatchIn(it.text) }
@@ -568,9 +573,11 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         }
         if (target.burst == d.burst && !clear) return null
         if (end.how == Signals.End.How.DONE || end.how == Signals.End.How.REPORT) {
-            if (Phrases.WAITS_FOR.containsMatchIn(target.text)) return null
+            val merged = Phrases.MERGED.containsMatchIn(end.clause)
+            // "Can you merge it when it's green?" is over when it is merged, not when it is green.
+            if (Phrases.WAITS_FOR.find(target.text)?.let { !merged || Phrases.MERGED.containsMatchIn(it.value) } == true) return null
             // After "can you test the login page?" it only says that the page is there now.
-            if (Phrases.MERGED.containsMatchIn(end.clause) && target.references.isEmpty() && !Phrases.REVIEW.containsMatchIn(target.text)) return null
+            if (merged && target.references.isEmpty() && !Phrases.REVIEW.containsMatchIn(target.text)) return null
         }
         // Whoever asked again afterwards still wants it.
         return target.takeIf { it.owner != Owner.OTHER && !it.askedAt.isAfter(d.firstOwn) }
@@ -580,6 +587,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
 
     /** Whether [d] can still mean [before] without naming it. */
     private fun recent(before: Draft, d: Draft): Boolean = within(if (before.askedAt.isAfter(d.firstOwn)) before.firstOwn else before.askedAt, d.firstOwn, LATER)
+
+    private fun named(asks: List<Draft>, words: Set<String>) = asks.filter { shared(it, words) > 0 }.maxWithOrNull(compareBy<Draft> { shared(it, words) }.thenBy { it.askedAt })
 
     /** How many words of a request come up in what somebody writes. */
     private fun shared(ask: Draft, words: Set<String>) = subjects(ask).count(words::contains)
@@ -756,7 +765,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             references = reading.references.toMutableSet(),
             reasons = reasons,
             evidence = mutableListOf(Evidence(o.id, EvidenceRole.PRIMARY, quote(o.text, sentence))),
-            burst = s.burst, bare = request != null && read.bare, form = request?.form, end = read.end.takeIf { !o.fromSelf }, nudge = read.nudge && !o.fromSelf, reopens = read.reopens && !o.fromSelf,
+            burst = s.burst, bare = request != null && read.bare, form = request?.form, end = read.end.takeIf { !o.fromSelf }, nudge = read.nudge && !o.fromSelf, pointsOn = read.pointsOn, reopens = read.reopens && !o.fromSelf,
             due = deadline ?: read.deadline?.takeIf { !o.fromSelf }?.let { deadline(it, o) },
             firstOwn = o.eventAt, seq = o.seq, firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, newsAt = o.capturedAt, arrivedAt = o.capturedAt, text = o.text, versions = mutableSetOf(o.id),
             declined = read.declined || read.end?.how in OFF,
@@ -857,8 +866,6 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         /** How long a request without a subject can still mean what was written before. */
         private val LATER: Duration = Duration.ofHours(4)
 
-        /** "Fixed the typo" may end a request that does not mention it. A sentence with more to say is about something else. */
-        private const val FEW_WORDS = 3
         private const val MOST_ASKS = 40
         /** Words. Additions are shorter. */
         private const val STORY = 15

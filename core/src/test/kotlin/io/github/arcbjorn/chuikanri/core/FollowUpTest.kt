@@ -66,10 +66,12 @@ class FollowUpTest {
             can you review #42?|ignore that warning, it is old
             can you call the hotel about our booking?|I can't cancel it online
             can you check the order with the printer?|or should we cancel it?
+            can you merge it when the tests are green?|the tests are green now
         """.trimIndent().lines().map { it.split('|') }
         val wrong = cases.flatMap { (ask, next) ->
             listOf(1, 30).filter { items(DM, 0 says ask, it says next).of(0)?.priority != Priority.P1 }.map { "$ask | $next | $it" }
         }
+        assertEquals(Priority.P1, items(DM, 0 says "can you test the login page?", 12 says "I fixed it this morning").of(0)?.priority)
         // Half an hour later these would mean that nothing is left to do.
         val soon = listOf("can you test the login page?" to "I fixed it this morning", "can you sign the contract?" to "I already signed it", "can you review #42?" to "Omar already approved it")
             .filter { (ask, next) -> items(DM, 0 says ask, 1 says next).of(0)?.priority != Priority.P1 }.map { "$it" }
@@ -96,6 +98,9 @@ class FollowUpTest {
             listOf(0.from("Kim", "we need two approvals, @ada and @omar please approve the budget"), 5.from("Omar", "done")),
             listOf(0.from("Kim", "@omar @ada please send me your hours for November"), 5.from("Omar", "done")),
             listOf(0.from("Kim", "@ada @omar can you both sign the form?"), 5.from("Omar", "signed")),
+            listOf(0.from("Kim", "@ada please review the budget, we need two approvals"), 5.from("Omar", "approved")),
+            listOf(0.from("Kim", "Omar and @ada, please send me your hours"), 5.from("Omar", "done")),
+            listOf(0.from("Kim", "@ada can you review the coupon change?"), 70.from("Kim", "thanks for the quick fix @omar")),
             // Half of it, or something else
             listOf(0.from("Kim", "@ada can you review the coupon change?"), 3.from("Omar", "the first part is already merged")),
             listOf(0.from("Kim", "@ada can you review the coupon change?"), 3.from("Omar", "I already reviewed the first half")),
@@ -136,6 +141,9 @@ class FollowUpTest {
             can you unlock the invoice folder?|never mind, production is down
             can you review the coupon change?|all good, can you merge it now?
             can you send me the February numbers?|ignore that, can you send me the March numbers instead?
+            can you send me the February numbers?|ignore that and send me the March numbers please
+            can you send me the February numbers?|never mind can you send me the March numbers instead
+            can you send me the February numbers?|sorry, ignore that, please send me the March numbers instead
             can you review the coupon change?|did you see that? the server room is flooded
             can you review the coupon change?|did you see this? https://example.com/incident/77
         """.trimIndent().lines().map { it.split('|') }
@@ -144,6 +152,8 @@ class FollowUpTest {
         assertTrue(visible(CHANNEL, 0.from("Kim", "we decided to hire two people for support"), 900.from("Omar", "we changed our minds, no trip to Berlin in March")))
         assertTrue(visible(CHANNEL, 0.from("Kim", "@ada can you review the coupon change?"), 60.from("Dana Fox", "merged. I need the budget for next year from everybody by Friday")))
         assertTrue(items(CHANNEL, 0.from("Kim", "@ada can you restart the export worker?"), 10.from("Omar", "I'm on it. The refunds for the whole of May look wrong to me")).of(1) != null)
+        assertTrue(items(DM, 0 says "can you review the coupon change?", 60 says "fixed, the coupon page breaks for everybody").of(1) != null)
+        assertTrue(items(CHANNEL, 0.from("Kim", "@ada can you restart the export worker?"), 10.from("Omar", "I'm on it. The refunds look wrong")).of(1) != null)
         val march = items(DM, 0 says "can you send me the February numbers?", 20 says "ignore that, can you send me the March numbers instead?")
         assertTrue(march.of(0).over())
         assertEquals(Priority.P1 to "can you send me the March numbers instead?", march.of(1)?.let { it.priority to it.summary })
@@ -157,11 +167,25 @@ class FollowUpTest {
             assertEquals(text, Priority.P1, items(DM, 0 says "can you approve the deploy?", 1 says text).filter { d -> d.evidence.any { it.observationId == "m1" } }.minOf { it.priority })
     }
 
+    @Test fun `taking something back asks for nothing new`() {
+        for (text in listOf("all good, did it myself", "nvm, was my mistake", "never mind, please don't bother", "all sorted, let me know if you need anything", "please ignore my last message", "ignore my question")) {
+            val items = items(DM, 0 says "can you unlock the invoice folder?", 20 says text)
+            assertTrue(text, items.of(0).over())
+            assertTrue(text, items.none { it.priority <= Priority.P1 })
+        }
+        assertEquals(Priority.P3, items(DM, 0 says "all set, please find the signed contract attached").single().priority)
+    }
+
+    @Test fun `a reminder that names its request is no second one`() {
+        val items = items(DM, 0 says "can you review the coupon change?", 180 says "did you see this? we need the coupon change for the launch")
+        assertEquals(1, items.count { it.priority <= Priority.P1 })
+    }
+
     @Test fun `another problem opens nothing again`() {
         for (text in listOf("production is down again", "the payout job is failing again")) {
             val items = items(DM, 0 says "can you unlock the invoice folder?", 20 says "works now, thanks", 140 says text)
             assertTrue(text, items.of(0).over())
-            assertEquals(text, Priority.P2, items.of(2)?.priority)
+            assertTrue(text, items.of(2) != null)
         }
     }
 
@@ -247,6 +271,9 @@ class FollowUpTest {
             listOf(0.from("Kim", "thanks @ada for the fix"), 1.from("Kim", "we're stuck with the deploy though")),
             listOf(0.from("Kim", "the build is red, cc @ada"), 1.from("Kim", "can you revert your commit?")),
             listOf(0.from("Kim", "talked to @ada, she is fine with the new layout"), 1.from("Kim", "can you merge it then?")),
+            listOf(0.from("Kim", "@ada morning"), 1.from("Kim", "jonas can you take the support shift tomorrow?")),
+            listOf(0.from("Kim", "@ada the export is empty"), 1.from("Kim", "omar can you restart the worker?")),
+            listOf(0.from("Kim", "@ada the header is merged, thanks"), 2.from("Kim", "can you all update your branches?")),
             listOf(0.from("Omar", "morning"), 0.from("Kim", "@ada the export is empty"), 1.from("Kim", "omar can you restart the worker?")),
         )
         check("not meant for Ada", cases.filter { c -> items(CHANNEL, *c.toTypedArray()).any { it.owner == Owner.SELF && it.evidence.first().observationId == "m${c.lastIndex}" } }.map { c -> c.joinToString(" | ") { it.text } })

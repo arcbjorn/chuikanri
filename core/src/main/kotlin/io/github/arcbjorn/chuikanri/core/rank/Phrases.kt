@@ -60,7 +60,7 @@ internal object Phrases {
 
     /** "Ignore that part" */
     private const val NOT_ALL = "(?! ?(?:that |this |the )?(?:part|bit|one|line|first|second|last)\\b)"
-    val WITHDRAWAL = rx("^(?:oh |ok |okay |actually,? |ah,? |oops,? )?(?:never ?mind|nvm|scratch that|(?:please |pls )?(?:ignore|disregard)(?: (?:that|this|it|me))?$ALONE|(?:please |pls )?(?:ignore|disregard) my\\b$NOT_ALL|(?:please |pls )?(?:ignore|disregard) (?:the |that |this )?(?:(?:last|previous|earlier|above) )?(?:message|question|request|ping|mail)\\b|sorted\\b|all (?:good|sorted|set)(?: now)?\\b|no longer needed|already (?:sorted|handled|resolved)|(?:sorry,? )?wrong (?:chat|channel|person|window))")
+    val WITHDRAWAL = rx("^(?:oh |ok |okay |actually,? |ah,? |oops,? )?(?:never ?mind|nvm|scratch that|(?:please |pls )?(?:ignore|disregard)(?: (?:that|this|it|me))?$ALONE|(?:please |pls )?(?:ignore|disregard) my\\b$NOT_ALL|(?:please |pls )?(?:ignore|disregard) (?:the |that |this |my )?(?:(?:last|previous|earlier|above) )?(?:message|question|request|ping|mail)\\b|sorted\\b|all (?:good|sorted|set)(?: now)?\\b|no longer needed|already (?:sorted|handled|resolved)|(?:sorry,? )?wrong (?:chat|channel|person|window))")
 
     // The end of a matter. Thanks alone says little, because people also thank in advance.
 
@@ -149,16 +149,19 @@ internal object Phrases {
     val PROBLEM_BACK = rx("\\b(?:errors?|problems?|issues?|bugs?|failures?|crash(?:es)?|alerts?|outage|noise|leak|warnings?)\\b[^.!?]{0,20}\\b(?:is|are|'s|came) back\\b")
     val ON_MY_SIDE = rx("\\b(?:on|from|at) my (?:side|end|part)\\b")
     val REFUSES = rx("\\b(?:can't|cannot|couldn't|won't|unable|not|nobody|no one)\\b|n't\\b")
-    val STILL_OPEN = rx("\\b(?:not|n't|never|nobody|no one|none|still|but|except|only|unless|until|waiting|missing|once|if|half|parts?|partly|partially|most|some|rest)\\b|n't\\b")
+    val STILL_OPEN = rx("\\b(?:not|n't|never|nobody|no one|none|still|but|except|only|unless|until|waiting|missing|once|if|half|parts?|partly|partially|most|some|rest|this morning|yesterday|earlier|last (?:night|week|time))\\b|n't\\b")
+
+    /** A real request after something was taken back. */
+    val ASKS_ANEW = rx("(?:^|\\s)((?:can|could|would|will) (?:you|u|one of you|someone|somebody|anyone|anybody)\\b|(?:please|pls|plz) (?!find\\b|don't\\b|do not\\b|ignore\\b|disregard\\b|forget\\b|note\\b|excuse\\b|forgive\\b|let\\b|no\\b)\\w+|(?<=\\b(?:and|just|but) )(?:$ORDER) (?:me|us)\\b)")
 
     /** Can point to what comes next as well: "Did you see that? The server room is flooded" */
     val POINTS_ON = rx("\\b(?:reminder|nudge|ping|(?:seen?|get|got|read) (?:this|that|it))\\b")
 
     /** "Can you review the slides when they are ready?" So "they are ready" is the moment to do it. */
-    val WAITS_FOR = rx("\\b(?:when|once|as soon as|after)\\b[^.!?]{0,40}\\b(?:ready|done|finished|up|there|here|in|complete|merged|live|out|arrived?|arrives|over|through|back|fixed|approved)\\b")
+    val WAITS_FOR = rx("\\b(?:when|once|as soon as|after)\\b[^.!?]{0,40}\\b(?:ready|done|finished|finish(?:es)?|up|there|here|in|complete|merged|live|out|arrived?|arrives|over|through|back|fixed|approved|green|clear|paid|signed|sent|closed|passed|online|deployed|released|published)\\b")
 
     /** A request to several people. What one of them did does not settle it for the others. */
-    val EACH = rx("\\b(?:both|each|all of you|everybody|everyone|you all|all)\\b")
+    val EACH = rx("\\b(?:(?:two|three|four|\\d+) (?:approvals|reviews|reviewers|signatures|people|votes)|both|each|all of you|everybody|everyone|you all|all)\\b")
 
     val NUDGE = rx("^(?:bump\\w*|ping|(?:any|some) (?:news|update|updates|progress|luck|thoughts|word)(?: (?:on|about|with|from) (?:this|that|it|here|your side))?|(?:gentle |friendly |quick |just a )*+(?:reminder|nudge|ping)|did you (?:get|have) (?:a )?(?:chance|time)(?: to (?:look|check|see)(?: at)?(?: (?:it|this|that))?)?|(?:have|did) you (?:seen?|get|got|read) (?:this|that|it|my message)|still (?:need|waiting)(?: (?:for|on))? (?:this|that|it))[^\\p{L}\\p{N}]*+$")
 
@@ -203,8 +206,8 @@ internal object Phrases {
     fun subjectsBesidesEnd(subjects: Set<String>): Set<String> = subjects - END_WORDS
 
     /** What a message still names when the usual words around a request or its end are left out. */
-    fun named(subjects: Set<String>): Set<String> = subjects - END_WORDS - REQUEST_WORDS
-    private val REQUEST_WORDS = (PLAIN_REQUESTS + "comments comment notes note helpful useful quick fast again broken locked empty down failing fails error problem same crashed stopped stuck working worked happened happens".split(' ')).mapTo(HashSet(), Words::stem)
+    fun named(subjects: Set<String>): Set<String> = subjects.filterTo(HashSet()) { it == "wrong" || (it !in END_WORDS && it !in REQUEST_WORDS) }
+    private val REQUEST_WORDS = (PLAIN_REQUESTS + "comments comment notes note helpful useful quick fast spoke completely totally again broken locked empty down failing fails error problem same crashed stopped stuck working worked happened happens".split(' ')).mapTo(HashSet(), Words::stem)
 
     /** So short that it cannot say much: "Size?" */
     fun isShort(text: String) = Words.tokens(text).size <= 4 && '`' !in text && "://" !in text && SignalReader.references(text).isEmpty()
