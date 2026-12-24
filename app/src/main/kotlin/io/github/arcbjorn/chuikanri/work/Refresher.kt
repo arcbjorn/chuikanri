@@ -18,6 +18,7 @@ import io.github.arcbjorn.chuikanri.widget.BriefWidget
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.time.ZoneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -41,6 +42,8 @@ class Refresher(
     @Volatile private var nextBrief: Instant? = null
     @Volatile private var lastRound = Instant.EPOCH
     private val planning = Mutex()
+    /** Alerts that went out while the phone had no space to note it. */
+    private val sent = ConcurrentHashMap.newKeySet<String>()
 
     /** Returns false when work is left that a later run should pick up. */
     suspend fun run(manual: Boolean): Boolean {
@@ -89,13 +92,20 @@ class Refresher(
         capture.recheckAccess()
         lastRound = now
         val generation = store.currentGeneration
-        val (purged, late) = store.write(generation) { r ->
-            capture.alive(r, now)
-            r.purge(settings, now, zone()) to r.settle(now, zone())
-        } ?: (false to emptyList())
-        if (late.isNotEmpty()) alert(late, settings, generation)
+        // Ranking a page and announcing it belong together, even when the job that does it is replaced meanwhile.
+        val changed = withContext(NonCancellable) {
+            var late = emptyList<Pair<String, DerivedItem>>()
+            val purged = store.write(generation) { r ->
+                capture.alive(r, now)
+                // Before the cleanup, which ranks as well but tells nobody what it found.
+                late = r.settle(now, zone())
+                r.purge(settings, now, zone())
+            }
+            alert(late, settings, generation)
+            purged == true || late.isNotEmpty()
+        }
         if (settings.capture.running) brief()
-        if (purged || late.isNotEmpty()) BriefWidget.refresh(context)
+        if (changed) BriefWidget.refresh(context)
         return settings
     }
 
@@ -122,7 +132,10 @@ class Refresher(
     private suspend fun brief() = withContext(NonCancellable) {
         val settings = store.settingsNow()
         val now = clock.instant()
-        val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return@withContext
+        val created = store.write(store.currentGeneration) { r ->
+            // The user may have paused a moment ago.
+            if (r.settingsNow().capture.running) listOfNotNull(r.createDueBrief(settings, now, zone())) else emptyList()
+        }?.firstOrNull() ?: return@withContext
         // The fixed briefs remind of everything open. A digest in between only interrupts for something new.
         val material = if (created.due.kind == BriefKind.DIGEST) created.fresh else created.relevant
         if (!inFront && AlertPolicy.brief(settings.alerts, settings.schedule.quiet, material > 0, now, zone())) {
@@ -143,8 +156,11 @@ class Refresher(
         for ((id, item) in items) {
             fun verdict(sent: Boolean) = AlertPolicy.incident(item, settings.alerts, settings.schedule.quiet, settings.capture.running, sent, now, zone())
             if (verdict(sent = false) != AlertVerdict.SEND) continue
+            val key = AlertPolicy.key(id, item)
             // The insert decides who sends, so two batches can never alert for the same incident.
-            val first = store.write(generation) { it.dao.insertAlert(AlertRow(AlertPolicy.key(id, item), now)) != -1L } ?: return
+            val first = store.write(generation) { it.settingsNow().capture.running && it.dao.insertAlert(AlertRow(key, now)) != -1L }
+                // Without space for the note, a page is still a page. After erasing it is none.
+                ?: (generation == store.currentGeneration && sent.add(key))
             if (verdict(sent = !first) == AlertVerdict.SEND) alerts.incident(Duration.ofHours(settings.retentionHours.toLong()))
         }
     }

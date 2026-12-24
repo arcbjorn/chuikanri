@@ -35,6 +35,7 @@ import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.ModelHost
+import io.github.arcbjorn.chuikanri.store.AlertRow
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.ErasableFiles
 import io.github.arcbjorn.chuikanri.store.ModelSettings
@@ -272,18 +273,47 @@ class LiveTest {
         assertEquals("counted once, however often it was tried", 1, runBlocking { late() })
     }
 
+    private fun page() = dm("INC-17 triggered for checkout-oncall: p95 latency above 4 s", graph.clock.instant(), "PagerBot", workspace = Corpus.WORKSPACE)
+        .copy(conversationTitle = "#incidents", isGroupConversation = true)
+
     /** The page was stored, but the process ended before anybody looked at it. */
     @Test fun anIncidentThatWasOnlyStoredStillAlerts() {
-        start { it.copy(alerts = AlertSettings(incidents = true)) }
-        val page = dm("INC-17 triggered for checkout-oncall: p95 latency above 4 s", graph.clock.instant(), "PagerBot", workspace = Corpus.WORKSPACE)
-            .copy(conversationTitle = "#incidents", isGroupConversation = true)
+        start()
         runBlocking {
-            graph.store.write(graph.store.currentGeneration) { r -> r.ingest(page, ADAPTER, r.settingsNow(), graph.clock.instant()) }
-            assertEquals(1, texts().size)
-            assertEquals(0, items().size)
+            graph.store.write(graph.store.currentGeneration) { r ->
+                r.ingest(page(), ADAPTER, r.settingsNow(), graph.clock.instant())
+                // Another message there has expired meanwhile. Cleaning up ranks as well, but announces nothing.
+                val old = graph.clock.instant().minus(Duration.ofHours(25))
+                r.dao.insertObservations(r.dao.observations(Instant.EPOCH, 1).map { it.copy(seq = 0, id = "old", text = "The build is green", reportedAt = old, eventAt = old, anchorAt = old) })
+            }
+            assertEquals(2 to 0, texts().size to items().size)
             graph.refresher.maintain()
+            assertEquals("the old one is gone", 1, texts().size)
         }
         until("the alert is there") { manager.activeNotifications.size == 1 }
+    }
+
+    /** The page is stored with the last free space. That it was announced cannot be noted any more. */
+    @Test fun anIncidentAlertsOnceOnAFullPhone() {
+        start()
+        runBlocking {
+            val generation = graph.store.currentGeneration
+            val settings = graph.store.settingsNow()
+            val found = graph.store.write(generation) { r ->
+                r.ingest(page(), ADAPTER, settings, graph.clock.instant())
+                r.settle(graph.clock.instant(), graph.zone())
+            }!!
+            records.limit(pages = 1)
+            var n = 0
+            while (runCatching { records.dao.insertAlert(AlertRow("filler ${n++}", graph.clock.instant())) }.isSuccess) check(n < 5_000)
+            graph.refresher.afterCapture(found, settings, generation)
+            until("the alert is there") { manager.activeNotifications.size == 1 }
+            manager.cancelAll()
+            graph.refresher.afterCapture(found, settings, generation)
+            delay(500)
+            assertEquals("only once", 0, manager.activeNotifications.size)
+            records.limit(pages = 1_000_000)
+        }
     }
 
     @Test fun aPauseHoldsOnAFullPhone() {
