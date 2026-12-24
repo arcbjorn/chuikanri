@@ -206,7 +206,8 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             evidence = row.evidence.sortedBy { it.position }.map { ItemView.Cited(it.observationId, it.role, it.quote) },
             lastAt = item.lastAt, arrivedAt = item.arrivedAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
             conflicting = notes.any { it.code.conflicting }, withdrawn = notes.any { it.code == NoteCode.WITHDRAWN_BY_SLACK },
-            over = reasons.any { it.code == ReasonCode.SETTLED || it.code == ReasonCode.WITHDRAWN },
+            // Whoever set the priority by hand knows better.
+            over = decision?.priority == null && reasons.any { it.code == ReasonCode.SETTLED || it.code == ReasonCode.WITHDRAWN },
         )
     }
 
