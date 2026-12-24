@@ -27,9 +27,19 @@ on input keyevent WAKEUP; on wm dismiss-keyguard; sleep 1; on input text "$pin";
 wait_for "the unlock" unlocked
 wait_for "Android starting the app again" running
 echo "ok: Android started the app again"
-sleep 3
-on am broadcast --receiver-foreground --include-stopped-packages -a io.github.arcbjorn.chuikanri.publisher.POST \
-    -n io.github.arcbjorn.chuikanri.publisher/.ScenarioReceiver --es scenario ASSIGNED_TO_OTHER > /dev/null
-sleep 3
+post() {
+    sleep 3
+    on am broadcast --receiver-foreground --include-stopped-packages -a io.github.arcbjorn.chuikanri.publisher.POST \
+        -n io.github.arcbjorn.chuikanri.publisher/.ScenarioReceiver --es scenario "$1" > /dev/null
+    sleep 3
+}
+post ASSIGNED_TO_OTHER
+# The way Android ends a process when it needs the memory: without a word to the app.
+old=$(on pidof "$app")
+on run-as "$app" kill -9 "$old"
+replaced() { local now; now=$(on pidof "$app") && [[ $now != "$old" ]]; }
+wait_for "Android starting the app after it was killed" replaced
+echo "ok: Android started the app after it was killed"
+post DRILL
 half after
-echo "ok: data and capture survived the restart"
+echo "ok: data and capture survived the restart and the kill"

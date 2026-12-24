@@ -74,6 +74,7 @@ class RestartTest {
         val texts = runBlocking { texts() }
         assertEquals("the message from before the restart, once", 1, texts.count { "#42" in it })
         assertTrue("the message captured without opening the app: $texts", texts.any { "please approve" in it })
+        assertTrue("the message captured after the process was killed: $texts", texts.any { "drill" in it.lowercase() })
         val coverage = runBlocking { (graph.store.state.value as StoreState.Open).records.dao.coverage().first() }
         assertEquals("$coverage", GapReason.PROCESS_ENDED, coverage.first().endReason)
         assertEquals("the time it was gone is a gap", coverage.first().aliveAt, coverage.first().end)
