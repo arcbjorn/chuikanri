@@ -1,0 +1,147 @@
+package io.github.arcbjorn.chuikanri
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.arcbjorn.chuikanri.store.BriefDatabase
+import io.github.arcbjorn.chuikanri.store.Encrypted
+import io.github.arcbjorn.chuikanri.store.StoreProblem
+import io.github.arcbjorn.chuikanri.store.StoreState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+
+@RunWith(AndroidJUnit4::class)
+class StoreTest {
+    private val box = Sandbox()
+    private val now = Instant.now()
+    private val main get() = box.getDatabasePath(BriefDatabase.FILE)
+
+    @After fun clean() = box.close()
+
+    private suspend fun filled(text: String = "Ada, please review ZQXSTORE today") = box.store().also { store ->
+        checkNotNull(store.update { capturing(now) }) { "store did not open: ${store.state.value}" }
+        store.write(store.currentGeneration) { r ->
+            r.ingest(dm(text, now), ADAPTER, capturing(now), now)
+            r.deriveAll(capturing(now), now, ZoneOffset.UTC)
+        }
+    }
+
+    @Test fun nothingIsCreatedBeforeTheUserSetsSomething() = runBlocking {
+        val store = box.store()
+        assertNull(store.openRecords())
+        assertEquals(StoreState.FirstRun, store.state.value)
+        assertFalse(store.settingsNow().capture.enabled)
+        assertEquals(emptyList<File>(), box.files())
+    }
+
+    @Test fun reopensWithTheWrappedKeyAndKeepsNoPlaintext() = runBlocking {
+        filled()
+        // The first store is still open, so its write-ahead log is on disk as well.
+        val second = box.store()
+        val records = second.openRecords()!!
+        assertEquals("Ada, please review ZQXSTORE today", records.dao.observations(Instant.EPOCH, 10).single().text)
+        assertEquals(listOf("Ada"), second.settingsNow().profile.aliases)
+        assertTrue(box.files().any { it.name == "brief.db-wal" })
+        for (file in box.files()) {
+            val bytes = file.readBytes().toString(Charsets.ISO_8859_1)
+            for (secret in listOf("ZQXSTORE", "SQLite format 3", "CREATE TABLE", "Mika", "aliases")) assertFalse("$secret in ${file.name}", secret in bytes)
+        }
+    }
+
+    @Test fun missingKeyIsReportedAndDeletesNothing() = runBlocking {
+        filled()
+        File(box.noBackupFilesDir, "database.key").delete()
+        val before = main.readBytes()
+        val store = box.store()
+        assertNull(store.createRecords())
+        assertEquals(StoreState.Unavailable(StoreProblem.KEY_MISSING), store.state.value)
+        assertArrayEquals(before, main.readBytes())
+        assertNull(store.update { it.copy(retentionHours = 6) })
+    }
+
+    @Test fun lostKeystoreEntryIsReportedAndDeletesNothing() = runBlocking {
+        filled()
+        val wrapped = File(box.noBackupFilesDir, "database.key").readBytes()
+        box.vault().destroy()
+        File(box.noBackupFilesDir, "database.key").writeBytes(wrapped)
+        val before = main.readBytes()
+        val store = box.store()
+        assertNull(store.createRecords())
+        assertEquals(StoreState.Unavailable(StoreProblem.KEY_UNUSABLE), store.state.value)
+        assertArrayEquals(before, main.readBytes())
+    }
+
+    @Test fun damagedDatabaseIsReportedAndDeletesNothing() = runBlocking {
+        filled()
+        Encrypted.files(box).drop(1).forEach { it.delete() }
+        val garbage = ByteArray(40_000) { (it * 31).toByte() }
+        main.writeBytes(garbage)
+        val store = box.store()
+        assertNull(store.createRecords())
+        assertEquals(StoreState.Unavailable(StoreProblem.DATABASE_UNREADABLE), store.state.value)
+        assertArrayEquals(garbage, main.readBytes())
+        store.erase { }
+        assertNotNull(store.update { it.copy(retentionHours = 6) })
+        assertEquals(6, store.settingsNow().retentionHours)
+    }
+
+    @Test fun eraseRemovesEveryFileAndRefusesLateWrites() = runBlocking {
+        val store = filled()
+        File(box.noBackupFilesDir, "models").mkdirs()
+        File(box.noBackupFilesDir, "models/a.litertlm").writeText("weights")
+        File(box.cacheDir, "leftover").writeText("cache")
+        val old = store.currentGeneration
+        val inside = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val running = async { store.write(old) { inside.complete(Unit); release.await(); it.ingest(dm("late one", now), ADAPTER, capturing(now), now) } }
+        inside.await()
+        val erasing = launch(kotlinx.coroutines.Dispatchers.Default) { store.erase { } }
+        while (store.currentGeneration == old) kotlinx.coroutines.delay(5)
+        val tooLate = async { store.write(old) { it.ingest(dm("too late", now), ADAPTER, capturing(now), now) } }
+        release.complete(Unit)
+        running.await()
+        erasing.join()
+        assertNull(tooLate.await())
+        assertNull(store.update(old) { it.copy(retentionHours = 6) })
+        assertEquals(StoreState.FirstRun, store.state.value)
+        assertEquals(emptyList<File>(), box.files())
+        assertNull(store.openRecords())
+    }
+
+    @Test fun anInterruptedEraseIsFinishedOnTheNextStart() = runBlocking {
+        filled()
+        File(box.noBackupFilesDir, "erase.pending").createNewFile()
+        val store = box.store()
+        assertNull(store.openRecords())
+        assertEquals(StoreState.FirstRun, store.state.value)
+        assertEquals(emptyList<File>(), box.files())
+    }
+
+    @get:Rule val migrations = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), BriefDatabase::class.java, emptyList(), Encrypted.factory(ByteArray(32) { 7 }))
+
+    /** Version 1 is the first schema. This opens a file created from the exported schema, which later versions build on. */
+    @Test fun currentCodeOpensADatabaseFromTheExportedSchema() = runBlocking {
+        val name = "migration.db"
+        migrations.createDatabase(name, 1).use { it.execSQL("INSERT INTO settings(id, json) VALUES(1, '{\"retentionHours\":48}')") }
+        val db = androidx.room.Room.databaseBuilder(target, BriefDatabase::class.java, name).openHelperFactory(Encrypted.factory(ByteArray(32) { 7 })).build()
+        assertEquals("{\"retentionHours\":48}", db.dao().settingsNow())
+        db.close()
+        target.deleteDatabase(name)
+        Unit
+    }
+}

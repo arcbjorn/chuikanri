@@ -1,0 +1,118 @@
+package io.github.arcbjorn.chuikanri
+
+import android.view.WindowManager
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import io.github.arcbjorn.chuikanri.Device.shell
+import io.github.arcbjorn.chuikanri.Device.until
+import io.github.arcbjorn.chuikanri.Screen.device
+import io.github.arcbjorn.chuikanri.Screen.dump
+import io.github.arcbjorn.chuikanri.Screen.gone
+import io.github.arcbjorn.chuikanri.Screen.launch
+import io.github.arcbjorn.chuikanri.Screen.see
+import io.github.arcbjorn.chuikanri.Screen.tap
+import io.github.arcbjorn.chuikanri.ui.MainActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** First run, demo, lock and erase, the way a person sees them. Sets a PIN, so emulator only. */
+@RunWith(AndroidJUnit4::class)
+class LockTest {
+    private val graph get() = target.graph
+    private val secret = "Ada, please review ZQXLOCK today"
+
+    @Before fun fresh() {
+        Device.requireEmulator()
+        runBlocking { graph.eraseAll() }
+        shell("locksettings clear --old 2468")
+    }
+
+    @After fun clean() {
+        shell("input keyevent HOME")
+        shell("locksettings clear --old 2468")
+        runBlocking { graph.eraseAll() }
+    }
+
+    private fun fill() = runBlocking {
+        val settings = capturing(graph.clock.instant())
+        checkNotNull(graph.store.update { settings })
+        graph.store.write(graph.store.currentGeneration) { r ->
+            r.ingest(dm(secret, graph.clock.instant()), ADAPTER, settings, graph.clock.instant())
+            r.deriveAll(settings, graph.clock.instant(), graph.zone())
+        }
+    }
+
+    @Test fun detailsStayHiddenUntilThePinIsEntered() {
+        shell("locksettings set-pin 2468")
+        fill()
+        launch()
+        // The system prompt comes up by itself. Behind it there is only the lock screen of the app.
+        until("the system asks for the PIN") { "Unlock Chūi kanri" in dump() }
+        assertTrue("ZQXLOCK" !in dump())
+        shell("input text 2468"); shell("input keyevent ENTER")
+        see("ZQXLOCK")
+        device.pressHome()
+        device.waitForIdle()
+        launch()
+        until("it is locked again") { "Unlock Chūi kanri" in dump() }
+        assertTrue("ZQXLOCK" !in dump())
+        // Leaving the prompt must not open anything.
+        device.pressBack()
+        see("Locked")
+        gone("ZQXLOCK")
+    }
+
+    @Test fun withoutAScreenLockNothingIsShown() {
+        fill()
+        launch()
+        see("no screen lock")
+        gone("ZQXLOCK")
+    }
+
+    @Test fun firstRunLeadsToTheDemoAndBackWithoutStoringAnything() {
+        launch()
+        tap("Try it with invented messages")
+        see("DEMO")
+        see("Review #42")
+        tap("Review #42")
+        see("Model interpretation")
+        device.pressBack()
+        tap("Settings")
+        see("DEMO")
+        tap("Close demo")
+        see("See what needs you in Slack")
+        assertTrue(!target.getDatabasePath("brief.db").exists())
+        assertTrue(!java.io.File(target.noBackupFilesDir, "database.key").exists())
+    }
+
+    @Test fun onlyTheDemoMayBeCapturedInAScreenshot() {
+        val monitor = InstrumentationRegistry.getInstrumentation().addMonitor(MainActivity::class.java.name, null, false)
+        launch()
+        val activity = monitor.waitForActivityWithTimeout(6_000)
+        fun secure() = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+        until("the window is secure") { secure() }
+        tap("Try it with invented messages")
+        until("the demo can be captured") { !secure() }
+        tap("Close demo")
+        until("it is secure again") { secure() }
+    }
+
+    @Test fun eraseFromSettingsReturnsToTheFirstScreen() {
+        fill()
+        runBlocking { graph.store.update { it.copy(lock = it.lock.copy(enabled = false)) } }
+        launch()
+        see("ZQXLOCK")
+        tap("Settings")
+        tap("Erase everything")
+        until("the button is there") { device.findObjects(By.text("Erase everything")).size >= 2 }
+        device.findObjects(By.text("Erase everything")).last().click()
+        tap("Erase")
+        see("See what needs you in Slack")
+        assertTrue(!target.getDatabasePath("brief.db").exists())
+    }
+}

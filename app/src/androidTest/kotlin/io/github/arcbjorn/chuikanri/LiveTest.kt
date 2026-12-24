@@ -1,0 +1,278 @@
+package io.github.arcbjorn.chuikanri
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import io.github.arcbjorn.chuikanri.Device.publish
+import io.github.arcbjorn.chuikanri.Device.shell
+import io.github.arcbjorn.chuikanri.Device.until
+import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.model.IncidentRule
+import io.github.arcbjorn.chuikanri.core.model.Owner
+import io.github.arcbjorn.chuikanri.core.model.Priority
+import io.github.arcbjorn.chuikanri.core.model.Profile
+import io.github.arcbjorn.chuikanri.core.model.Scope
+import io.github.arcbjorn.chuikanri.core.model.ScopeMode
+import io.github.arcbjorn.chuikanri.core.model.Status
+import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
+import io.github.arcbjorn.chuikanri.core.schedule.AlertSettings
+import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
+import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
+import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
+import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.StoreState
+import io.github.arcbjorn.chuikanri.ui.ItemView
+import io.github.arcbjorn.chuikanri.ui.MainActivity
+import io.github.arcbjorn.chuikanri.ui.Reader
+import io.github.arcbjorn.chuikanri.widget.BriefWidgetReceiver
+import io.github.arcbjorn.chuikanri.work.Jobs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+
+/** The installed app, the real listener and notifications from a second app. Emulator only. */
+@RunWith(AndroidJUnit4::class)
+class LiveTest {
+    private val graph get() = target.graph
+    private val manager get() = target.getSystemService(NotificationManager::class.java)
+    private val records get() = (graph.store.state.value as StoreState.Open).records
+
+    @Before fun fresh() {
+        Device.requireEmulator()
+        shell("pm grant ${Device.PUBLISHER} android.permission.POST_NOTIFICATIONS")
+        shell("pm grant ${target.packageName} android.permission.POST_NOTIFICATIONS")
+        publish("CLEAR")
+        runBlocking { graph.eraseAll() }
+        Device.allowListener()
+    }
+
+    @After fun leaveClean() {
+        publish("CLEAR")
+        runBlocking { graph.eraseAll() }
+        Device.revokeListener()
+    }
+
+    private fun start(change: (AppSettings) -> AppSettings = { it }) = runBlocking {
+        graph.store.update {
+            change(
+                it.copy(
+                    onboarded = true, policyAcknowledgedAt = 1, acceptSyntheticPublisher = true,
+                    profile = Profile(
+                        aliases = listOf("Ada"),
+                        incidentRules = listOf(IncidentRule("r", "Checkout on-call", listOf("PagerBot"), channel = "incidents", rotationTerms = listOf("checkout-oncall"))),
+                    ),
+                    scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule(Corpus.WORKSPACE, allConversations = true))),
+                    alerts = AlertSettings(incidents = true), schedule = it.schedule.copy(quiet = QuietHours(enabled = false)),
+                ),
+            )
+        }
+        graph.capture.enable()
+        graph.refresher.maintain()
+        until("the listener is connected") { graph.capture.state.first() == CaptureState.LISTENING }
+    }
+
+    private suspend fun texts() = records.dao.observations(Instant.EPOCH, 500).map { it.text }
+    private fun reader() = Reader(records, graph.store.settings, graph.clock, graph.zone)
+    private suspend fun items(): List<ItemView> = reader().items.first()
+    private suspend fun item(text: String) = items().firstOrNull { i -> i.evidence.any { text in it.quote } }
+
+    @Test fun scenariosBehaveAsSpecified() {
+        start()
+        publish("REVIEW"); publish("ASSIGNED_TO_OTHER"); publish("DRILL"); publish("INJECTION"); publish("GROWING"); publish("TWICE_OK"); publish("HIDDEN"); publish("OTHER_WORKSPACE")
+        until("all messages are stored") { texts().size >= 9 }
+        shell("cmd notification post -t 'Another app' tag 'Ada, please ignore this one'")
+        Thread.sleep(500)
+        runBlocking {
+            val texts = texts()
+            assertEquals(texts.toString(), 9, texts.size)
+            assertEquals(1, texts.count { it.startsWith("A:") })
+            assertEquals(1, texts.count { it.startsWith("C:") })
+            assertEquals(2, texts.count { it == "OK" })
+            assertTrue(texts.none { "draft" in it || "new message" in it || "ignore this one" in it })
+            val counts = reader().counts(graph.clock.instant().minusSeconds(7200)).first()
+            assertEquals(1, counts[SkipReason.OUT_OF_SCOPE.name])
+
+            val review = item("review #42")!!
+            assertEquals(Priority.P1 to Owner.SELF, review.priority to review.owner)
+            assertEquals("today", review.deadline?.literal)
+            assertNotEquals(Owner.SELF, item("Sam, please approve")!!.owner)
+            assertTrue(items().none { it.priority == Priority.P0 })
+            assertTrue(manager.activeNotifications.isEmpty())
+        }
+    }
+
+    @Test fun oneAlertPerIncidentAndOnlyTheRightResolutionCounts() {
+        start()
+        publish("INCIDENT")
+        until("the alert is posted") { manager.activeNotifications.size == 1 }
+        val alert = manager.activeNotifications.single()
+        val extras = alert.notification.extras
+        val shown = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_BIG_TEXT).joinToString { extras.getCharSequence(it).toString() }
+        assertEquals("Incident rule matched", extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        for (word in listOf("INC-17", "PagerBot", "latency", "checkout")) assertFalse(word, word in shown)
+        manager.cancelAll()
+        publish("INCIDENT_UPDATE"); publish("WRONG_RESOLUTION")
+        until("the other resolution is stored") { texts().any { "INC-18" in it } }
+        Thread.sleep(300)
+        assertTrue("no second alert", manager.activeNotifications.isEmpty())
+        runBlocking {
+            val open = items().single { it.priority == Priority.P0 }
+            assertTrue(open.notes.isNotEmpty())
+            assertEquals(Status.OPEN, open.status)
+        }
+        publish("RESOLUTION")
+        until("the resolution is linked") { items().any { i -> i.evidence.any { "INC-17 resolved" in it.quote } && i.evidence.any { "triggered" in it.quote } } }
+        runBlocking { assertTrue(items().none { it.priority == Priority.P0 }) }
+    }
+
+    @Test fun pausedMessagesAreNeverFilledIn() {
+        start()
+        publish("REVIEW")
+        until("the first message is stored") { texts().size == 1 }
+        runBlocking { graph.capture.pause() }
+        assertEquals(CaptureState.PAUSED, runBlocking { graph.capture.state.first() })
+        publish("CANARY")
+        Thread.sleep(700)
+        runBlocking { graph.capture.enable() }
+        // Reconnecting makes Android hand over everything that is still on screen, including the one from the pause.
+        Device.revokeListener(); Device.allowListener()
+        until("the listener is back") { graph.capture.state.first() == CaptureState.LISTENING }
+        Thread.sleep(1_000)
+        assertEquals(1, runBlocking { texts().size })
+    }
+
+    @Test fun revokedAccessIsNoticed() {
+        start()
+        Device.revokeListener()
+        until("the loss is shown") { graph.capture.recheckAccess(); graph.capture.state.first() == CaptureState.NO_ACCESS }
+        publish("REVIEW")
+        Thread.sleep(700)
+        assertEquals(0, runBlocking { texts().size })
+    }
+
+    @Test fun dismissingChangesNothingButTheLink() {
+        start()
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        val container = runBlocking { records.dao.observations(Instant.EPOCH, 1).single().containerId }
+        assertTrue(graph.capture.links.has(container))
+        publish("CLEAR")
+        until("the link is gone") { !graph.capture.links.has(container) }
+        assertFalse(graph.capture.links.open(target, container))
+        assertEquals(Status.OPEN, runBlocking { items().single().status })
+    }
+
+    @Test fun theExactMessageOpensOnlyThroughItsLiveNotification() {
+        start()
+        publish("REVIEW"); publish("ASSIGNED_TO_OTHER")
+        until("both are stored") { texts().size == 2 }
+        InstrumentationRegistry.getInstrumentation().startActivitySync(Intent(target, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val container = runBlocking { records.dao.observations(Instant.EPOCH, 5).first { "#42" in it.text }.containerId }
+        assertTrue(graph.capture.links.open(target, container))
+        until("the publisher shows the message") { "${Device.PUBLISHER}/.MessageActivity" in shell("dumpsys activity activities").lineSequence().filter { "ResumedActivity" in it }.joinToString() }
+        shell("input keyevent HOME")
+    }
+
+    @Test fun nothingReadableLeavesTheEncryptedStore() {
+        start()
+        publish("CANARY")
+        until("the canary is stored") { texts().any { "ZQXCANARY7741" in it } }
+        InstrumentationRegistry.getInstrumentation().startActivitySync(Intent(target, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runBlocking { graph.refresher.run(manual = true) }
+        shell("input keyevent HOME")
+        Thread.sleep(500)
+        assertEquals(emptyList<String>(), Device.leaks("ZQXCANARY7741", "Canary Sender"))
+        val log = shell("logcat -d --pid=${android.os.Process.myPid()}")
+        assertTrue("the log was read", log.length > 100)
+        for (word in listOf("ZQXCANARY7741", "Canary Sender")) assertFalse(word, word in log)
+        runBlocking { WorkManager.getInstance(target).getWorkInfosForUniqueWorkFlow(Jobs.PERIODIC).first() }.forEach { assertTrue(it.outputData.keyValueMap.isEmpty()) }
+    }
+
+    @Test fun eraseWinsAgainstArrivingNotifications() {
+        start()
+        runBlocking {
+            val flood = async(Dispatchers.IO) { repeat(6) { publish("CANARY"); publish("GROWING"); publish("CLEAR") } }
+            until("something arrives") { texts().isNotEmpty() }
+            graph.eraseAll()
+            flood.await()
+        }
+        Thread.sleep(500)
+        assertEquals(StoreState.FirstRun, graph.store.state.value)
+        assertFalse(target.getDatabasePath("brief.db").exists())
+        assertFalse(java.io.File(target.noBackupFilesDir, "database.key").exists())
+        assertEquals(CaptureState.OFF, runBlocking { graph.capture.state.first() })
+        val work = WorkManager.getInstance(target)
+        for (name in listOf(Jobs.PERIODIC, Jobs.BRIEF)) {
+            assertTrue(work.getWorkInfosForUniqueWork(name).get().all { it.state == WorkInfo.State.CANCELLED })
+        }
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test fun jobsAreUniqueAndCarryNoData() {
+        start()
+        runBlocking { repeat(3) { graph.refresher.maintain() } }
+        val work = WorkManager.getInstance(target)
+        for (name in listOf(Jobs.PERIODIC, Jobs.BRIEF)) assertEquals(1, work.getWorkInfosForUniqueWork(name).get().count { !it.state.isFinished })
+        assertNull(runBlocking { graph.store.settingsNow().model.file })
+    }
+
+    @Test fun theWidgetShowsNoContent() {
+        start { it.copy(alerts = it.alerts.copy(showCounts = false)) }
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        shell("appwidget grantbind --package ${target.packageName} --user 0")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        lateinit var view: View
+        lateinit var host: AppWidgetHost
+        var id = 0
+        instrumentation.runOnMainSync {
+            host = AppWidgetHost(target, 77)
+            id = host.allocateAppWidgetId()
+            val widgets = AppWidgetManager.getInstance(target)
+            assertTrue(widgets.bindAppWidgetIdIfAllowed(id, ComponentName(target, BriefWidgetReceiver::class.java)))
+            host.startListening()
+            view = host.createView(target, id, widgets.getAppWidgetInfo(id))
+        }
+        fun shown(): String {
+            var text = ""
+            instrumentation.runOnMainSync { text = words(view).joinToString("|") }
+            return text
+        }
+        fun refresh() = runBlocking { io.github.arcbjorn.chuikanri.widget.BriefWidget.refresh(target) }
+        refresh()
+        until("the neutral text is shown") { shown() == "Brief ready|Unlock to read" }
+        runBlocking { graph.store.update { it.copy(alerts = it.alerts.copy(showCounts = true)) } }
+        until("the counts are shown") { shown() == "1 need you|0 updates" }
+        runBlocking { graph.capture.pause() }
+        until("the counts are gone") { shown() == "Brief ready|Unlock to read" }
+        instrumentation.runOnMainSync { host.deleteAppWidgetId(id); host.stopListening() }
+        shell("appwidget revokebind --package ${target.packageName} --user 0")
+    }
+
+    private fun words(v: View): List<String> = when (v) {
+        is TextView -> listOf(v.text.toString())
+        is ViewGroup -> (0 until v.childCount).flatMap { words(v.getChildAt(it)) }
+        else -> emptyList()
+    }.filter { it.isNotBlank() }
+}
