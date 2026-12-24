@@ -1,0 +1,39 @@
+# Local model
+
+The app works without a model. Rules sort messages, and Ask searches words. A model adds shorter wording, finds
+requests that the rules miss and answers questions with sources.
+
+## Get the file
+
+Download on a computer. The app itself has no network access.
+
+| Model | File | Size | SHA-256 |
+|---|---|---|---|
+| Gemma 4 E2B, recommended | `gemma-4-E2B-it.litertlm` | 2,481,831,936 bytes | `3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415` |
+| Gemma 4 E4B | `gemma-4-E4B-it.litertlm` | 3,486,040,064 bytes | `5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d` |
+
+Both are on Hugging Face under `litert-community`, licensed Apache-2.0. These links name the exact revisions:
+
+```sh
+curl -LO https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm
+curl -LO https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/b36a48015f01c40eb6f973fc4dd3b7e67d1f734e/gemma-4-E4B-it.litertlm
+shasum -a 256 gemma-4-E2B-it.litertlm
+```
+
+## Put it on the phone
+
+1. Copy the file to Downloads, by cable or with `adb push gemma-4-E2B-it.litertlm /sdcard/Download/`.
+2. In the app, open Settings, Local model, Choose a file.
+3. Wait. The app copies the file, compares its hash with the published one, loads it and reads one invented message. Only then does it replace an earlier model.
+4. Delete the copy in Downloads.
+
+Keep about 3.5 GB free for E2B and 4.5 GB for E4B while importing.
+
+A different `.litertlm` file needs the SHA-256 that its publisher lists. A hash you calculate from the file yourself proves nothing about where it came from.
+
+## How it runs
+
+- LiteRT-LM 0.21.0, on the GPU first. If the GPU cannot load the model or fails a short test, the CPU is used. The NPU is not used.
+- One conversation per context, greedy decoding, output limited by a JSON schema and then checked again by the app.
+- The model is loaded when there is something to read and released after a minute without work, or when Android asks for memory.
+- It waits while the battery is at 20 percent or less, in battery saver, when the phone is warm or when less than 1.5 GB of memory is free. A manual refresh ignores the battery limits down to 5 percent, but not heat.
