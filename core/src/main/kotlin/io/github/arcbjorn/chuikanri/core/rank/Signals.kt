@@ -20,7 +20,7 @@ data class Signals(
     val upcoming: String? = null,
     val withdrawal: String? = null,
     val acknowledgment: Boolean = false,
-    /** The message says that no action is needed. */
+    /** The message says that no action is needed, or answers its own question. */
     val declined: Boolean = false,
     val references: Set<String> = emptySet(),
 ) {
@@ -75,11 +75,13 @@ class SignalReader(aliases: List<String>) {
             val withdrawn = Phrases.WITHDRAWAL.containsMatchIn(sentence)
             if (withdrawn) result = result.copy(withdrawal = result.withdrawal ?: sentence)
             val refused = Phrases.NOT_REQUEST.containsMatchIn(sentence)
-            if (refused) result = result.copy(declined = true)
+            // "Is it in UTC? Yes it is." leaves nothing to answer, and the model may not claim otherwise.
+            val answered = isQuestion(sentence) && sentences.drop(index + 1).take(2).any { Phrases.SELF_ANSWERED.containsMatchIn(it) }
+            if (refused || answered) result = result.copy(declined = true)
 
             val form = if (refused || withdrawn || Phrases.SOCIAL.containsMatchIn(sentence)) null else form(sentence, target, direct)
-            val answered = form == Signals.Form.QUESTION && sentences.drop(index + 1).take(2).any { Phrases.SELF_ANSWERED.containsMatchIn(it) }
-            if (form != null && !answered && better(target, request)) request = Signals.Asked(sentence, target.addressing, target.name, target.named, form)
+            val open = form != null && !(answered && form == Signals.Form.QUESTION)
+            if (open && better(target, request)) request = Signals.Asked(sentence, target.addressing, target.name, target.named, form)
 
             val stuck = Phrases.BLOCKED.containsMatchIn(sentence) && !Phrases.NOT_BLOCKED.containsMatchIn(sentence)
             if (stuck) {
