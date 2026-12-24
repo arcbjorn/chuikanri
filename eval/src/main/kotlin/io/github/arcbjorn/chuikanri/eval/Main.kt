@@ -11,7 +11,9 @@ import io.github.arcbjorn.chuikanri.core.inference.Schemas
 import io.github.arcbjorn.chuikanri.core.model.Conversation
 import io.github.arcbjorn.chuikanri.core.model.ConversationKind
 import io.github.arcbjorn.chuikanri.core.model.Identity
+import io.github.arcbjorn.chuikanri.core.model.ItemKind
 import io.github.arcbjorn.chuikanri.core.model.Observation
+import io.github.arcbjorn.chuikanri.core.model.Owner
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.TimeSource
 import io.github.arcbjorn.chuikanri.core.rank.ItemDeriver
@@ -75,6 +77,8 @@ fun main(args: Array<String>) = runBlocking {
         total.falseP0 += both.count { it.priority == Priority.P0 }
         total.rules.add(mine(rules), case.mine)
         total.both.add(mine(both), case.mine)
+        val asked = checked.claims.filter { it.owner == Owner.SELF && (it.kind == ItemKind.REQUEST || it.kind == ItemKind.BLOCKER) }
+        total.alone.add(asked.map { c -> observations.indexOfFirst { it.id == c.evidence.first().observationId } }.toSet(), case.mine)
         val wrong = mine(both) != case.mine
         if ("totals" !in args && (verbose || wrong || !checked.usable || checked.rejections.isNotEmpty())) {
             println("${if (wrong) "MISS" else "ok  "} ${case.id} ${generation.millis}ms expected=${case.mine} rules=${mine(rules)} both=${mine(both)} rejected=${checked.rejections} corrected=${checked.corrections}")
@@ -122,10 +126,13 @@ private class Score {
     val rules = Tally()
     val both = Tally()
 
+    /** What the model says without any help from the rules. The app never works that way. */
+    val alone = Tally()
+
     fun print(ms: List<Long>) {
         fun percentile(p: Double) = if (ms.isEmpty()) null else ms[(ceil(p * ms.size).toInt() - 1).coerceIn(ms.indices)]
         println("RESULT cases=$cases engine_failures=$failures valid_json=$validJson raw_claims=$claims rejected=$rejected corrected=$corrected false_p0=$falseP0")
-        println("RESULT p1_rules_only[$rules] p1_rules_and_model[$both]")
+        println("RESULT p1_rules_only[$rules] p1_rules_and_model[$both] asks_model_only[$alone]")
         println("RESULT latency_ms n=${ms.size} p50=${percentile(0.5)} p95=${percentile(0.95)}")
     }
 }
