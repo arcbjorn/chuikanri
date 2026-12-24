@@ -117,7 +117,7 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
         return try {
             val salt = saltFrom(key)
             key.fill(0)
-            val records = Records(db, salt, ErasableFiles.vouched(context))
+            val records = Records(db, salt, ErasableFiles.vouched(context), context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime)
             records.dao.settingsNow()
             records.distrust()
             mutable.value = StoreState.Open(records, generation.get())

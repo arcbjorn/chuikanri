@@ -1,6 +1,8 @@
 package io.github.arcbjorn.chuikanri
 
+import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.CaptureSettings
+import io.github.arcbjorn.chuikanri.store.StateRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import io.github.arcbjorn.chuikanri.store.CoverageRow
@@ -380,6 +382,23 @@ class RecordsTest {
         r.settle(clock.now, ZoneOffset.UTC)
         assertEquals(listOf("Mika"), r.dao.observations(Instant.EPOCH, 10).map { it.sender })
         assertEquals(listOf("Mika"), shown())
+    }
+
+    /** New rules and another time zone count for what is stored already, without waiting for the next message. */
+    @Test fun anUpdateRanksWhatIsAlreadyThere() = run { r ->
+        r.put("Ada, please review #42", 5)
+        r.settle(clock.now, ZoneOffset.UTC)
+        val row = r.dao.itemsIn(r.dao.allConversations().single().partition).single()
+        r.decide(row.id, Status.DONE, clock.now)
+        // As older rules might have left it.
+        r.dao.putItems(listOf(row.copy(priority = Priority.P3)))
+        assertEquals("the same app ranks nothing twice", 0, r.settle(clock.now, ZoneOffset.UTC).size)
+        r.dao.putState(StateRow(StateNames.RANKED_BY, 1))
+        assertEquals("another version does", 1, r.settle(clock.now, ZoneOffset.UTC).size)
+        val item = reader(r).items.first().single()
+        assertEquals("what the user decided stays", Triple(row.id, Priority.P1, Status.DONE), Triple(item.id, item.rulePriority, item.status))
+        assertEquals(0, r.settle(clock.now, ZoneOffset.UTC).size)
+        assertEquals("another time zone", 1, r.settle(clock.now, ZoneOffset.ofHours(9)).size)
     }
 
     /** Should a message ever end the process while it is ranked, it must not do so at every start. */

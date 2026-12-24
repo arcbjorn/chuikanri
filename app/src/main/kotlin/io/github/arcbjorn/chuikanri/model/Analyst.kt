@@ -51,6 +51,8 @@ object StateNames {
     const val LAST_VIEWED = "last_viewed"
     /** Followed by a workspace: its messages were stored or removed, but not ranked since. */
     const val OWED = "rank:"
+    /** The version of the app and the time zone that everything was ranked with. */
+    const val RANKED_BY = "ranked_by"
     /** A new scope or profile was saved, but not applied to what is stored. */
     const val NOT_APPLIED = "settings_not_applied"
     /** There was a file that vouches for the saved settings. If it is gone now, a change was lost. */

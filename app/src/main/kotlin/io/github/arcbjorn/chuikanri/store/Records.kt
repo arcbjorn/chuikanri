@@ -71,8 +71,9 @@ data class Ingested(val stored: Int, val skipped: SkipReason?, val conversationI
  * databases. Callers decide whether a write is still allowed, see [Store.write].
  *
  * The file [saved] exists while the settings in the database are what the user wants, see [distrust].
+ * [build] differs between versions of the app, whose rules can differ as well.
  */
-class Records(private val db: BriefDatabase, salt: String, private val saved: File? = null) {
+class Records(private val db: BriefDatabase, salt: String, private val saved: File? = null, private val build: Long = 0) {
     val dao: BriefDao = db.dao()
     private val reconciler = Reconciler(salt)
     private var deriver: Pair<Pair<Profile, ZoneId>, ItemDeriver>? = null
@@ -195,12 +196,22 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
     suspend fun rankPagesAgain(since: Instant) =
         owe(dao.partitionsWithIncidents(Priority.P0, since).filter { dao.state(StateNames.OWED + it) == null })
 
+    /** The next message could be days away, and until then the user would see what the old rules or the old time zone made of it. */
+    private suspend fun rankAllAgain(zone: ZoneId) {
+        val now = build * 31 + zone.id.hashCode()
+        if (dao.state(StateNames.RANKED_BY) == now) return
+        // What is owed already keeps the count of its attempts.
+        owe(dao.allConversations().map { it.partition }.distinct().filter { dao.state(StateNames.OWED + it) == null })
+        dao.putState(StateRow(StateNames.RANKED_BY, now))
+    }
+
     /** Ranks everything that has changed since it was last ranked, and returns the items of these workspaces. */
     suspend fun settle(now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> {
         held.value?.let { saveSettings(it) } ?: vouch()
         // As they are at this moment. An older version could bring back what the user has just excluded.
         val settings = settingsNow()
         if (dao.state(StateNames.NOT_APPLIED) != null) fitScope(settings)
+        rankAllAgain(zone)
         return dao.owed().flatMap { row ->
             if (row.value >= MOST_ATTEMPTS && row.name !in attempted) {
                 // Should a message ever end the process while it is ranked, it must not do so at every start.
