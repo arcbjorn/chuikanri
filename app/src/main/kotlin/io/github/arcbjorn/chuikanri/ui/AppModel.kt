@@ -25,6 +25,7 @@ import io.github.arcbjorn.chuikanri.model.BenchmarkReport
 import io.github.arcbjorn.chuikanri.model.ImportException
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefRow
+import io.github.arcbjorn.chuikanri.store.ModelSettings
 import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.widget.BriefWidget
@@ -248,9 +249,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     // Settings
 
-    /** The change also reaches what is already stored. */
+    /** The change also reaches what is already stored. Like everything the user decides, it does not stop halfway when the app is closed. */
     fun update(change: (AppSettings) -> AppSettings) {
-        viewModelScope.launch {
+        graph.scope.launch {
             graph.store.update(change = change) ?: return@launch
             graph.store.write(graph.store.currentGeneration) { r ->
                 val now = graph.clock.instant()
@@ -273,26 +274,27 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startCapture() {
-        viewModelScope.launch {
+        graph.scope.launch {
             graph.capture.enable()
             graph.refresher.maintain()
         }
     }
 
     fun pauseCapture() {
-        viewModelScope.launch {
+        graph.scope.launch {
             graph.capture.pause()
-            graph.stopAnalysis()
+            // First, because stopping a model can take a moment.
             graph.refresher.clearSurfaces()
+            graph.stopAnalysis()
         }
     }
 
     fun turnCaptureOff() {
-        viewModelScope.launch {
+        graph.scope.launch {
             graph.capture.turnOff()
+            graph.refresher.clearSurfaces()
             graph.stopAnalysis()
             graph.refresher.maintain()
-            graph.refresher.clearSurfaces()
         }
     }
 
@@ -437,14 +439,14 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun cancelImport() = importing?.cancel()
 
     fun removeModel() {
-        viewModelScope.launch {
+        benchmarking?.cancel()
+        graph.scope.launch {
+            graph.stopAnalysis()
+            graph.store.update { it.copy(model = ModelSettings()) } ?: return@launch
             graph.host.close()
-            graph.store.update { it.copy(model = io.github.arcbjorn.chuikanri.store.ModelSettings()) }
+            // This also makes room, should the phone be full.
             graph.host.importer.clean(null)
-            graph.store.write(graph.store.currentGeneration) { r ->
-                r.forgetClaims()
-                r.settle(graph.clock.instant(), graph.zone())
-            }
+            graph.store.write(graph.store.currentGeneration) { it.settle(graph.clock.instant(), graph.zone()) }
         }
     }
 

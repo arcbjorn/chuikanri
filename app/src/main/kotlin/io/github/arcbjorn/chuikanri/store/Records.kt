@@ -221,6 +221,7 @@ class Records(private val db: BriefDatabase, salt: String) {
             val old = SettingsCodec.decode(dao.settingsNow())
             dao.putSettings(SettingsRow(json = SettingsCodec.encode(new)))
             // These also have to reach what is already stored, see [settle].
+            if (old.model.file != null && new.model.file == null) forgetClaims()
             if (old.scope != new.scope || old.profile != new.profile || old.retentionHours < new.retentionHours) dao.putState(StateRow(StateNames.NOT_APPLIED, 0))
         }
         held.value = null
@@ -309,7 +310,7 @@ class Records(private val db: BriefDatabase, salt: String) {
     }
 
     /** Takes back everything the model has said. */
-    suspend fun forgetClaims() = transaction {
+    private suspend fun forgetClaims() {
         dao.deleteAllClaims()
         dao.deleteAllCursors()
         owe(dao.allConversations().map { it.partition }.distinct())

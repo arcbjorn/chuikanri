@@ -99,6 +99,18 @@ class AnalystTest {
         assertEquals(asked, engine.requests.size)
     }
 
+    /** The settings and what the model said go together. A process that ends in between leaves nothing half done. */
+    @Test fun nothingTheModelSaidOutlivesIt() = limited {
+        prepare()
+        assertTrue(with { good() }.first.run(true, budget))
+        assertEquals("Restart the nightly ledger job", items().single().reading)
+        store.update { it.copy(model = ModelSettings()) }
+        // The next start of the app does this as well.
+        store.write(store.currentGeneration) { it.settle(clock.now, ZoneOffset.UTC) }
+        assertNull(items().single().reading)
+        assertEquals("the request itself stays", text, items().single().captured)
+    }
+
     @Test fun onDemandModeWaitsForThePerson() = limited {
         prepare { it.copy(schedule = it.schedule.copy(mode = ScheduleMode.ON_DEMAND)) }
         val (analyst, engine) = with { good() }
