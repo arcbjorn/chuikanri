@@ -76,7 +76,7 @@ class LiveTest {
         Device.revokeListener()
     }
 
-    private fun start(change: (AppSettings) -> AppSettings = { it }) = runBlocking {
+    private fun start(reaches: CaptureState = CaptureState.LISTENING, change: (AppSettings) -> AppSettings = { it }) = runBlocking {
         graph.store.update {
             change(
                 it.copy(
@@ -92,7 +92,7 @@ class LiveTest {
         }
         graph.capture.enable()
         graph.refresher.maintain()
-        until("the listener is connected") { graph.capture.state.first() == CaptureState.LISTENING }
+        until("capture reaches $reaches") { graph.capture.state.first() == reaches }
     }
 
     private suspend fun texts() = records.dao.observations(Instant.EPOCH, 500).map { it.text }
@@ -122,6 +122,23 @@ class LiveTest {
             assertNotEquals(Owner.SELF, item("Sam, please approve")!!.owner)
             assertTrue(items().none { it.priority == Priority.P0 })
             assertTrue(manager.activeNotifications.isEmpty())
+        }
+    }
+
+    @Test fun aSourceInstalledAfterSetupIsReadWithoutARestart() {
+        val copy = "/data/local/tmp/publisher.apk"
+        shell("cp ${shell("pm path ${Device.PUBLISHER}").trim().removePrefix("package:")} $copy")
+        try {
+            shell("pm uninstall ${Device.PUBLISHER}")
+            start(reaches = CaptureState.SOURCE_MISSING)
+            shell("pm install $copy")
+            shell("pm grant ${Device.PUBLISHER} android.permission.POST_NOTIFICATIONS")
+            until("the new app is verified") { graph.capture.state.first() == CaptureState.LISTENING }
+            publish("REVIEW")
+            until("its message is stored") { texts().size == 1 }
+        } finally {
+            shell("pm install $copy")
+            shell("rm $copy")
         }
     }
 

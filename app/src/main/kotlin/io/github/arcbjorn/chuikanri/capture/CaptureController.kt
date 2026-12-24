@@ -1,9 +1,13 @@
 package io.github.arcbjorn.chuikanri.capture
 
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.sqlite.SQLiteException
+import android.os.PatternMatcher
 import android.os.Process
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -25,6 +29,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
@@ -51,6 +57,7 @@ class CaptureController(
     }
 
     @Volatile private var gate: Gate? = null
+    private val deciding = Mutex()
     @Volatile private var listener: CaptureListener? = null
     private val events = Channel<Event>(QUEUE)
     private val overflow = AtomicInteger()
@@ -77,9 +84,22 @@ class CaptureController(
 
     val component = ComponentName(context, CaptureListener::class.java)
 
+    /** Slack can be installed, replaced or switched off while this process runs. */
+    private val packages = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            scope.launch { refresh() }
+        }
+    }
+
     fun start() {
         scope.launch { for (first in events) drain(first) }
-        scope.launch { store.settings.collect { refresh(it) } }
+        scope.launch { store.settings.collect { refresh() } }
+        val changes = IntentFilter().apply {
+            for (action in listOf(Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_CHANGED)) addAction(action)
+            addDataScheme("package")
+            for (source in Sources.all) addDataSchemeSpecificPart(source.packageName, PatternMatcher.PATTERN_LITERAL)
+        }
+        context.registerReceiver(packages, changes, Context.RECEIVER_NOT_EXPORTED)
     }
 
     fun hasAccess(): Boolean =
@@ -102,9 +122,7 @@ class CaptureController(
         scope.launch {
             // No store means no opt-in, and then there is nothing to do and nothing to create.
             store.openRecords() ?: return@launch
-            val settings = store.settingsNow()
-            refresh(settings)
-            openCoverage(settings)
+            openCoverage(refresh())
             catchUp()
         }
     }
@@ -139,7 +157,12 @@ class CaptureController(
 
     // Gate
 
-    private fun refresh(settings: AppSettings) {
+    /**
+     * Sets the gate from the settings as they are now. They are read under the lock, because a slow caller
+     * with older ones could otherwise open the gate again right after a pause.
+     */
+    private suspend fun refresh(): AppSettings = deciding.withLock {
+        val settings = store.settingsNow()
         val sources = Sources.all.filter { it.enabled(settings) }
         val results = sources.associate { it.packageName to Sources.verify(context, it) }
         checks.value = results
@@ -147,6 +170,7 @@ class CaptureController(
             Gate(store.currentGeneration, sources.filter { results[it.packageName] == SourceCheck.VERIFIED }.associateBy { it.packageName }, settings)
         }
         if (gate == null) links.clear()
+        settings
     }
 
     /** Closes the gate at once. Used before pausing and erasing, so nothing slips in while settings are saved. */
@@ -180,23 +204,25 @@ class CaptureController(
 
     suspend fun enable() {
         val now = clock.instant()
-        val settings = store.update { it.copy(capture = it.capture.start(now)) } ?: return
-        refresh(settings)
+        store.update { it.copy(capture = it.capture.start(now)) } ?: return
+        val settings = refresh()
         if (listener != null) openCoverage(settings) else recheckAccess()
     }
 
-    suspend fun pause() {
+    suspend fun pause() = deciding.withLock {
         shut()
         val now = clock.instant()
         store.update { it.copy(capture = it.capture.pause(now)) }
         store.write(store.currentGeneration) { it.dao.closeCoverage(now, GapReason.PAUSED.name) }
+        Unit
     }
 
-    suspend fun turnOff() {
+    suspend fun turnOff() = deciding.withLock {
         shut()
         val now = clock.instant()
         store.write(store.currentGeneration) { it.dao.closeCoverage(now, GapReason.NOT_CAPTURING.name) }
         store.update { it.copy(capture = it.capture.off()) }
+        Unit
     }
 
     // Pipeline
