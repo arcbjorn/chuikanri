@@ -90,7 +90,7 @@ fun AskScreen(model: AppModel, session: Session) {
         if (r.matches.isNotEmpty()) {
             item(key = "matches") { Heading("Matching messages") }
             items(r.matches, key = { it.id }) { m ->
-                LinkRow("${Format.safe(m.sender)} in ${Format.safe(m.place)}, ${Format.moment(m.sentAt ?: m.capturedAt, now, zone)}", Format.safe(m.text)) { model.open(Screen.Sources(listOf(m.id))) }
+                LinkRow(listOfNotNull("${Format.safe(m.sender)} in ${Format.safe(m.place)}", m.apart?.let(Format::safe), Format.moment(m.sentAt ?: m.capturedAt, now, zone)).joinToString(", "), Format.safe(m.text)) { model.open(Screen.Sources(listOf(m.id))) }
             }
         }
     }

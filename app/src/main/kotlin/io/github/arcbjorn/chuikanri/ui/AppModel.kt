@@ -342,10 +342,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val group = hits.firstOrNull()?.let { best -> hits.filter { it.conversation.partition == best.conversation.partition } }.orEmpty()
         val grounded = if (s.demo || q.terms.isEmpty()) null else graph.analyst.answer(text, group, settings)
         val claims = grounded.orEmpty().map { AskResult.Line(it.text, it.evidence.map { e -> e.observationId }) }
+        val only = if (claims.isEmpty() || group.size == hits.size) null else {
+            "Answered from ${Reader.workspaceName(group.first().conversation)} only. A question is never put to messages from two workspaces at once."
+        }
         return AskResult(
             question = text, claims = claims, matches = found,
             by = if (claims.isNotEmpty()) "Written by ${settings.model.name}, each line checked against its source" else "Word search, without a model",
-            period = period, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || fromItems } else null,
+            period = period, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || fromItems } else only,
         )
     }
 

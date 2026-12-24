@@ -48,6 +48,8 @@ data class ItemView(
     val conversationId: String,
     val place: String,
     val workspace: String?,
+    /** The workspace, but only when messages from more than one are kept. "#general" alone would be unclear then. */
+    val apart: String?,
     val sender: String?,
     val kind: ItemKind,
     val owner: Owner,
@@ -97,7 +99,7 @@ data class Today(
 }
 
 data class MessageView(
-    val id: String, val containerId: String, val conversationId: String, val sender: String, val place: String, val workspace: String?, val text: String,
+    val id: String, val containerId: String, val conversationId: String, val sender: String, val place: String, val workspace: String?, val apart: String?, val text: String,
     val sentAt: Instant?, val capturedAt: Instant, val truncated: Boolean, val ambiguous: Boolean, val edited: Boolean, val source: String,
 )
 
@@ -116,7 +118,10 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
     private val ticks: Flow<Tick> = combine(clockTicks, settings) { now, s -> Tick(now, s, Retention.cutoff(now, s.retentionHours)) }
 
     val items: Flow<List<ItemView>> = ticks.flatMapLatest { t ->
-        records.watch { items(t.cutoff) }.map { rows -> rows.map { view(it, t.now) }.sortedWith(order()) }
+        records.watch { items(t.cutoff) }.map { rows ->
+            val several = severalWorkspaces(rows.map { it.conversation.model() })
+            rows.map { view(it, t.now, several) }.sortedWith(order())
+        }
     }.flowOn(Dispatchers.Default)
 
     val conversations: Flow<List<Conversation>> = ticks.flatMapLatest { t -> records.watch { conversations(t.cutoff) }.map { rows -> rows.map { it.model() } } }
@@ -168,7 +173,7 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
     suspend fun messages(ids: List<String>, settings: AppSettings): List<MessageView> = records.unlessClosed(emptyList()) {
         val places = records.dao.allConversations().associate { it.id to it.model() }
         records.dao.observationsById(ids, Retention.cutoff(clock.instant(), settings.retentionHours))
-            .sortedBy { it.eventAt }.mapNotNull { row -> places[row.conversationId]?.let { message(row, it) } }
+            .sortedBy { it.eventAt }.mapNotNull { row -> places[row.conversationId]?.let { message(row, it, severalWorkspaces(places.values)) } }
     }
 
     suspend fun conversationMessages(id: String, settings: AppSettings): List<MessageView> = records.unlessClosed(emptyList()) {
@@ -176,14 +181,14 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
         records.dao.conversationObservations(id, Retention.cutoff(clock.instant(), settings.retentionHours)).sortedBy { it.eventAt }.map { message(it, place) }
     }
 
-    private fun view(row: ItemWithEvidence, now: Instant): ItemView {
+    private fun view(row: ItemWithEvidence, now: Instant, several: Boolean): ItemView {
         val item = row.item
         val decision = row.decision?.model()
         val effective = Decisions.effective(item.priority, item.newsAt, decision, now)
         val reasons = item.reasonList()
         val notes = item.noteList()
         return ItemView(
-            id = item.id, conversationId = item.conversationId, place = place(row.conversation.model()), workspace = row.conversation.workspace,
+            id = item.id, conversationId = item.conversationId, place = place(row.conversation.model()), workspace = row.conversation.workspace, apart = if (several) workspaceName(row.conversation.model()) else null,
             sender = item.sender, kind = item.kind, owner = item.owner, priority = effective.priority, rulePriority = item.priority,
             corrected = decision?.priority != null, status = effective.status,
             snoozedUntil = decision?.snoozedUntil?.takeIf { effective.status == Status.SNOOZED },
@@ -202,9 +207,17 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
 
         /** "Sam in #infra" for channels, "Sam, direct message" for everything that is not a channel. */
         fun source(item: ItemView): String {
-            val sender = item.sender ?: return item.place
-            return if (item.place.startsWith("#")) "$sender in ${item.place}" else "$sender, ${item.place.replaceFirstChar { it.lowercase() }}"
+            val sender = item.sender
+            val where = when {
+                sender == null -> item.place
+                item.place.startsWith("#") -> "$sender in ${item.place}"
+                else -> "$sender, ${item.place.replaceFirstChar { it.lowercase() }}"
+            }
+            return listOfNotNull(where, item.apart).joinToString(", ")
         }
+
+        fun severalWorkspaces(all: Collection<Conversation>) = all.distinctBy { it.partition }.size > 1
+        fun workspaceName(c: Conversation) = c.workspace ?: "unknown workspace"
 
         val ItemView.isAction get() = kind == ItemKind.REQUEST || kind == ItemKind.BLOCKER
 
@@ -217,8 +230,8 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             else -> "Unknown conversation"
         }
 
-        fun message(row: ObservationRow, c: Conversation) = MessageView(
-            id = row.id, containerId = row.containerId, conversationId = row.conversationId, sender = if (row.fromSelf) "You" else row.sender ?: "Unknown sender", place = place(c), workspace = c.workspace,
+        fun message(row: ObservationRow, c: Conversation, several: Boolean = false) = MessageView(
+            id = row.id, containerId = row.containerId, conversationId = row.conversationId, sender = if (row.fromSelf) "You" else row.sender ?: "Unknown sender", place = place(c), workspace = c.workspace, apart = if (several) workspaceName(c) else null,
             text = row.text, sentAt = row.reportedAt, capturedAt = row.capturedAt, truncated = row.truncated, ambiguous = row.identity == Identity.AMBIGUOUS,
             edited = row.revisionOf != null, source = c.source,
         )

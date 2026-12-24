@@ -69,12 +69,14 @@ fun BriefingsScreen(model: AppModel, session: Session) {
             LinkRow(briefTitle(b.kind), "From ${Format.moment(b.from, now, zone)} to ${Format.moment(b.to, now, zone)}" + if (b.viewedAt == null) ", not opened yet" else "") { model.open(Screen.Brief(b.id)) }
         }
         if (conversations.isNotEmpty()) item { Heading("By conversation") }
+        val several = Reader.severalWorkspaces(conversations)
         items(conversations.sortedBy { Reader.place(it) }, key = { "c-${it.id}" }) { c ->
             val here = items.filter { it.conversationId == c.id && it.status == Status.OPEN && it.priority != Priority.P3 }
             val detail = here.firstOrNull()?.let { Format.safe(it.title) + if (here.size > 1) ", and ${here.size - 1} more" else "" } ?: "Nothing open"
             val place = Reader.place(c)
             val label = c.label
-            LinkRow(Format.safe(if (label != null && c.channel == null && label !in place) "$place with $label" else place), detail) { model.open(Screen.ConversationView(c.id)) }
+            val name = if (label != null && c.channel == null && label !in place) "$place with $label" else place
+            LinkRow(Format.safe(if (several) "$name, ${Reader.workspaceName(c)}" else name), detail) { model.open(Screen.ConversationView(c.id)) }
         }
         if (conversations.isEmpty()) item { Body("No conversation was captured in this period.", Modifier.padding(horizontal = Edge, vertical = 16.dp)) }
     }
