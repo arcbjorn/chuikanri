@@ -43,6 +43,7 @@ class SlackAdapter(override val sourceId: String = "slack") : SourceAdapter {
             reportedAt = m.at,
             messageTime = m.at != null,
             truncated = m.truncated,
+            claimedAt = m.claimedAt,
         )
     }
 

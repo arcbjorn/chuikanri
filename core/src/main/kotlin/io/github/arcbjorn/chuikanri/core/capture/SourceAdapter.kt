@@ -17,6 +17,7 @@ data class ParsedEntry(
     /** True when the time belongs to the message itself rather than to the notification. */
     val messageTime: Boolean,
     val truncated: Boolean,
+    val claimedAt: Instant? = null,
 )
 
 sealed interface ParseOutcome {

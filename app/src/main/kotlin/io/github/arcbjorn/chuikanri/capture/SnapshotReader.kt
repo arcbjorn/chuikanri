@@ -39,6 +39,7 @@ object SnapshotReader {
                 at = plausible(m.timestamp, now),
                 fromSelf = person == null || (self?.key != null && person.key == self.key),
                 truncated = body.truncated,
+                claimedAt = Instant.ofEpochMilli(m.timestamp).takeIf { it.isAfter(now) },
             )
         }
         val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty()

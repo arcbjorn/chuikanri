@@ -16,6 +16,8 @@ data class SnapshotMessage(
     val at: Instant?,
     val fromSelf: Boolean,
     val truncated: Boolean = false,
+    /** A time in the future is not used, but it can still show that a message is from a pause, see [Reconciler]. */
+    val claimedAt: Instant? = null,
 )
 
 /** A bounded, primitive copy of the notification fields we use. The raw Bundle is never kept. */

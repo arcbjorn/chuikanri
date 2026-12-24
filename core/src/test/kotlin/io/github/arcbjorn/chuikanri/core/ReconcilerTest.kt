@@ -25,6 +25,13 @@ class ReconcilerTest {
         assertEquals(listOf("A", "B", "C"), r.texts)
     }
 
+    @Test fun `a clock that was set back brings no message from a pause`() {
+        val windows = CaptureWindows(listOf(T0 to T0.plusSeconds(7200), T0.plusSeconds(14400) to null))
+        fun posted(claim: Long) = Replay(windows).post(snapshot(message("A").copy(at = null, claimedAt = T0.plusSeconds(claim)))).texts
+        assertEquals("sent in the pause", emptyList<String>(), posted(10_000))
+        assertEquals("sent before and after it", listOf("A") to listOf("A"), posted(3_600) to posted(15_000))
+    }
+
     @Test fun `two identical messages are both kept`() {
         val later = Replay().post(snapshot(message("OK", minute = 0))).post(snapshot(message("OK", minute = 0), message("OK", minute = 3)))
         assertEquals(listOf("OK", "OK"), later.texts)

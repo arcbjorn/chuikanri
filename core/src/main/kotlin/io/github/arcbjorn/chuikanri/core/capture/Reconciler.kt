@@ -88,7 +88,9 @@ class Reconciler(private val salt: String) {
             }
             val anchor = retentionAnchor(e.reportedAt, now)
             window += KnownEntry(id, item.body, item.author, e.reportedAt?.toEpochMilli(), e.messageTime, anchor.toEpochMilli())
-            if (!windows.contains(e.reportedAt ?: postTime) || (undatedBacklog && e.reportedAt == null)) {
+            // After the clock was set back, a message from a pause seems to come from the future.
+            val allowed = windows.contains(e.reportedAt ?: postTime) && e.claimedAt?.let(windows::contains) != false
+            if (!allowed || (undatedBacklog && e.reportedAt == null)) {
                 unauthorized++
                 return@forEachIndexed
             }
