@@ -76,6 +76,8 @@ data class Claim(
 
 data class DerivedItem(
     val conversationId: String,
+    /** Who wrote the primary evidence. */
+    val sender: String?,
     val kind: ItemKind,
     val priority: Priority,
     val owner: Owner,

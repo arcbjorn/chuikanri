@@ -24,10 +24,17 @@ import java.time.ZoneId
  * scope changes and corrections only need a new run and nothing stale can survive in between.
  */
 class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
-    private val signals = SignalReader(profile.aliases)
+    private val reader = SignalReader(profile.aliases)
     private val incidents = IncidentReader(profile.incidentRules)
 
     private class Seen(val o: Observation, val c: Conversation)
+
+    /** Reading a message costs many patterns, and most messages were already read last time. */
+    private val readings = object : LinkedHashMap<String, Signals>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<String, Signals>) = size > 4_000
+    }
+
+    private fun read(o: Observation, c: Conversation): Signals = readings.getOrPut(o.id) { reader.read(o.text, c.kind) }
 
     private class Draft(
         val c: Conversation,
@@ -72,7 +79,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
     }
 
     private fun asksMe(s: Seen): Boolean {
-        val request = signals.read(s.o.text, s.c.kind).request ?: return false
+        val request = read(s.o, s.c).request ?: return false
         return !s.o.fromSelf && request.addressing == Addressing.SELF
     }
 
@@ -119,6 +126,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             val first = pages.first()
             DerivedItem(
                 conversationId = first.first.c.id,
+                sender = first.first.o.sender,
                 kind = ItemKind.INCIDENT,
                 priority = when {
                     drill -> Priority.P3
@@ -150,7 +158,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val drafts = ArrayList<Draft>()
         for (s in messages) {
             val o = s.o
-            val read = signals.read(o.text, s.c.kind)
+            val read = read(o, s.c)
             if (attach(s, read, drafts)) continue
             drafts += draft(s, read)
         }
@@ -328,7 +336,11 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             val vip = profile.vips.any { it.isNotBlank() && it.trim().equals(o.sender?.trim(), ignoreCase = true) }
             val critical = s.c.channel != null && profile.criticalChannels.any { ScopeFilter.normalizeChannel(it) == s.c.channel }
             // Both make a plain message worth reading. Neither creates a request, an owner or a page.
-            if ((vip || critical) && kind == ItemKind.FYI && !read.acknowledgment) priority = Priority.P2
+            if ((vip || critical) && kind == ItemKind.FYI && !read.acknowledgment) {
+                priority = Priority.P2
+                // The list is the reason then, so "General message" would explain nothing.
+                reasons.clear()
+            }
             if (vip) reasons += Reason(ReasonCode.VIP, o.sender)
             if (critical) reasons += Reason(ReasonCode.CRITICAL_CHANNEL, s.c.channel)
         }
@@ -383,13 +395,13 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
     }
 
     private fun supportsMe(s: Seen): Boolean {
-        val request = signals.read(s.o.text, s.c.kind).request
+        val request = read(s.o, s.c).request
         if (request?.addressing == Addressing.OTHER) return false
-        return s.c.kind == ConversationKind.DM || signals.namesSelf(s.o.text)
+        return s.c.kind == ConversationKind.DM || reader.namesSelf(s.o.text)
     }
 
     private fun Draft.finish() = DerivedItem(
-        conversationId = c.id, kind = kind, priority = priority, owner = owner, summary = summary,
+        conversationId = c.id, sender = sender, kind = kind, priority = priority, owner = owner, summary = summary,
         aiSummary = aiSummary, aiModel = aiModel, origin = origin, deadline = deadline,
         reasons = reasons.distinct(), notes = notes.toList(), evidence = evidence.toList(),
         firstAt = firstAt, lastAt = lastAt, askedAt = askedAt,

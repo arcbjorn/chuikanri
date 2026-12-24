@@ -84,6 +84,13 @@ class RankingTest {
         }
     }
 
+    @Test fun `a listed person or channel is the reason when a plain message moves up`() {
+        val fromVip = one("The offsite photos are up", DM, "Dana Fox")
+        assertEquals(Priority.P2 to ItemKind.FYI, fromVip.priority to fromVip.kind)
+        assertEquals(listOf(ReasonCode.VIP), fromVip.reasons.map { it.code })
+        assertEquals(listOf(ReasonCode.GENERAL), one("The offsite photos are up", DM, "Sam Rivera").reasons.map { it.code })
+    }
+
     @Test fun `trusted source still needs an active page for my rotation`() {
         fun page(t: String) = one(t, PAGES, "PagerBot").priority
         assertEquals(Priority.P0, page("Triggered: INC-17 payments-oncall API latency above 2s"))
