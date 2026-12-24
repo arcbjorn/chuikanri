@@ -2,12 +2,14 @@ package io.github.arcbjorn.chuikanri.core
 
 import io.github.arcbjorn.chuikanri.core.model.Conversation
 import io.github.arcbjorn.chuikanri.core.model.ConversationKind
+import io.github.arcbjorn.chuikanri.core.model.Evidence
 import io.github.arcbjorn.chuikanri.core.model.EvidenceRole
 import io.github.arcbjorn.chuikanri.core.model.ItemKind
 import io.github.arcbjorn.chuikanri.core.model.Observation
 import io.github.arcbjorn.chuikanri.core.model.Owner
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
+import io.github.arcbjorn.chuikanri.core.rank.Claim
 import io.github.arcbjorn.chuikanri.core.rank.Decision
 import io.github.arcbjorn.chuikanri.core.rank.Decisions
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
@@ -63,6 +65,20 @@ class ConversationTest {
         val items = items(DM, 0 says "two things", 1 says "1) can you review the coupon change?", 1 says "2) what was the name of the backup script")
         assertEquals(listOf("can you review the coupon change?", "what was the name of the backup script"), items.mine().map { it.summary })
         assertEquals("2) what was the name of the backup script".substringAfter(") "), items.mine().last().evidence.first().quote)
+    }
+
+    @Test fun `the wording of the model has to be better than the captured words`() {
+        val lines = observed(CHANNEL, listOf(0.from("Kim", "the refund export is empty since this morning"), 1.from("Kim", "@ada how many customers are affected?")))
+        fun title(summary: String, vararg cited: Int) = ItemDeriver(PROFILE, PARIS).derive(
+            mapOf(CHANNEL to lines),
+            listOf(Claim("c", CHANNEL.id, ItemKind.REQUEST, summary, Owner.SELF, cited.map { Evidence(lines[it].id, EvidenceRole.PRIMARY, lines[it].text) }, "test")),
+        ).single { it.priority == Priority.P1 }.aiSummary
+        assertEquals("Count the customers with an empty refund export", title("Count the customers with an empty refund export", 1, 0))
+        assertEquals("turned around", null, title("Tell Ada how many customers are affected", 1))
+        assertEquals("turned around", null, title("Ask for the number of affected customers", 1))
+        assertEquals("talks about the user", null, title("Find out if the user knows the number of customers", 1))
+        assertEquals("says nothing", null, title("Have a look at it", 1))
+        assertEquals("not the request", null, title("The refund export is empty", 0))
     }
 
     @Test fun `remarks around a request have no item of their own`() {

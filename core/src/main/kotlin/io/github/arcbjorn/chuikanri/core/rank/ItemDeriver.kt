@@ -678,8 +678,11 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             return
         }
         // Several claims can rest on one item, because a thought is spread over several messages. The one that saw most of it wins.
+        // It also has to cite the request itself and to say more than "Which one?".
+        val clear = claim.evidence.any { it.observationId == target.evidence.first().observationId } && !reader.isBare(claim.summary) &&
+            !reader.speaksToSelf(claim.summary) && (!ASK.matchesAt(claim.summary, 0) || sources.any { ASK.containsMatchIn(it.o.text) })
         val covers = target.evidence.count { e -> claim.evidence.any { it.observationId == e.observationId } }
-        if (covers >= target.aiCovers) {
+        if (clear && covers >= target.aiCovers) {
             target.aiSummary = claim.summary
             target.aiModel = claim.model
             target.aiCovers = covers
@@ -722,6 +725,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         private const val MOST_ASKS = 40
         /** More words than this do not make a remark a better explanation. */
         private const val ENOUGH_WORDS = 5
+        private val ASK = Regex("\\bask", RegexOption.IGNORE_CASE)
         private val ORDER = compareBy<Observation>({ it.eventAt }, { it.capturedAt }, { it.id })
         private const val MOST_READINGS = 20_000
         private val BLANK = Regex("\\s+")

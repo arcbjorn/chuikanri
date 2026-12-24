@@ -89,6 +89,7 @@ class SignalReader(aliases: List<String>) {
     )
     private val waitsForSelf = Regex("(?:blocked (?:on|by)|waiting (?:on|for))\\s+@?(?:$self)(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
     private val doneBySelf = Regex("\\bby @?(?:$self)(?![\\p{L}\\p{N}_])|^@?(?:$self)$reported|^@?(?:$self) \\w+ed\\b", RegexOption.IGNORE_CASE)
+    private val selfToldTo = Regex("^(?:tell|ask|inform|remind|notify|send|give|show|help|let|wait for|check with) (?:$self)\\b|\\bthe user\\b", RegexOption.IGNORE_CASE)
     private val selfStuck = Regex("(?<![\\p{L}\\p{N}_])@?(?:$self)(?:'s| is| was| got)? (?:\\w+ )?(?:blocked|stuck)\\b", RegexOption.IGNORE_CASE)
 
     /**
@@ -223,7 +224,13 @@ class SignalReader(aliases: List<String>) {
         return Signals.Asked(sentence, addressing, (onPerson ?: target.name).takeIf { addressing == Addressing.OTHER }, onSelf, Signals.Form.INDIRECT)
     }
 
+    /** Whether a text says anything when the user's own name is left out. */
+    fun isBare(text: String): Boolean = Phrases.isBare(selfWord.replace(Words.normalize(text), " "))
+
     fun isShort(text: String): Boolean = Phrases.isShort(selfWord.replace(Words.normalize(text), " "))
+
+    /** "Tell Ada how many it are" turns the request around when Ada is the one who was asked. */
+    fun speaksToSelf(text: String): Boolean = selfToldTo.containsMatchIn(Words.normalize(text))
 
     /** True when the message names the user anywhere outside quoted text. */
     fun namesSelf(text: String): Boolean = selfWord.containsMatchIn(Words.withoutQuotes(Words.normalize(text)))
