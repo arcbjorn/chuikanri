@@ -16,6 +16,7 @@ import io.github.arcbjorn.chuikanri.core.rank.ItemOrder
 import io.github.arcbjorn.chuikanri.core.rank.NoteCode
 import io.github.arcbjorn.chuikanri.core.rank.ReasonCode
 import io.github.arcbjorn.chuikanri.core.model.Evidence
+import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -167,6 +168,11 @@ class RankingTest {
         assertEquals(Priority.P0, again.priority)
         assertEquals(ReasonCode.INCIDENT_AGAIN, again.reasons.first().code)
         assertTrue(again.askedAt.isAfter(fix.eventAt))
+        // The new page has to be heard, but only once.
+        val more = derive(PAGES, page, fix, obs("Triggered: INC-17 payments-oncall again", PAGES, "PagerBot", 20), obs("Update: INC-17 payments-oncall still firing", PAGES, "PagerBot", 25)).single()
+        assertNotEquals(AlertPolicy.key("i", done), AlertPolicy.key("i", again))
+        assertEquals(AlertPolicy.key("i", again), AlertPolicy.key("i", more))
+        assertEquals(AlertPolicy.key("i", derive(PAGES, page).single()), AlertPolicy.key("i", derive(PAGES, page, obs("Update: INC-17 payments-oncall still firing", PAGES, "PagerBot", 25)).single()))
         val rumor = derive(PAGES, page, obs("I think INC-17 is resolved", PAGES, "Sam Rivera", 12)).single()
         assertEquals(Priority.P0, rumor.priority)
         assertTrue(rumor.notes.any { it.code == NoteCode.UNVERIFIED_RESOLUTION })

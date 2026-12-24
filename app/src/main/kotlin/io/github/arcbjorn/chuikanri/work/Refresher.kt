@@ -93,11 +93,11 @@ class Refresher(
     /** Runs after every captured batch. Rules only, the model is never started from here. */
     suspend fun afterCapture(items: List<Pair<String, DerivedItem>>, settings: AppSettings, generation: Long) {
         val now = clock.instant()
-        for ((key, item) in items) {
+        for ((id, item) in items) {
             fun verdict(sent: Boolean) = AlertPolicy.incident(item, settings.alerts, settings.schedule.quiet, settings.capture.running, sent, now, zone())
             if (verdict(sent = false) != AlertVerdict.SEND) continue
             // The insert decides who sends, so two batches can never alert for the same incident.
-            val first = store.write(generation) { it.dao.insertAlert(AlertRow(key, now)) != -1L } ?: return
+            val first = store.write(generation) { it.dao.insertAlert(AlertRow(AlertPolicy.key(id, item), now)) != -1L } ?: return
             if (verdict(sent = !first) == AlertVerdict.SEND) alerts.incident(Duration.ofHours(settings.retentionHours.toLong()))
         }
         if (settings.alerts.showCounts && items.isNotEmpty()) BriefWidget.refresh(context)

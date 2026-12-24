@@ -4,6 +4,7 @@ import io.github.arcbjorn.chuikanri.core.model.ItemKind
 import io.github.arcbjorn.chuikanri.core.model.Origin
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
+import io.github.arcbjorn.chuikanri.core.rank.ReasonCode
 import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
@@ -23,6 +24,10 @@ enum class AlertVerdict { SEND, NOT_A_PAGE, OFF, PAUSED, ALREADY_SENT, TOO_OLD, 
 
 object AlertPolicy {
     private val FRESH: Duration = Duration.ofMinutes(30)
+
+    /** Repeated updates share one alert. A page after a resolution is a new one, and so is its alert. */
+    fun key(id: String, item: DerivedItem): String =
+        if (item.reasons.any { it.code == ReasonCode.INCIDENT_AGAIN }) "$id:${item.askedAt.epochSecond}" else id
 
     fun incident(
         item: DerivedItem, settings: AlertSettings, quiet: QuietHours,
