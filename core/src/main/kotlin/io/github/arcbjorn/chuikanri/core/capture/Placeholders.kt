@@ -2,6 +2,9 @@ package io.github.arcbjorn.chuikanri.core.capture
 
 /** Recognizes text that stands in for a message. It is missing content, not a message. */
 object Placeholders {
+    /** What a snapshot says where Android itself replaced the text, whatever the language. */
+    const val HIDDEN = "Sensitive notification content hidden"
+
     private val hidden = listOf(
         Regex("(you have |you've got |you got )?(a )?new (message|notification|activity)( (from|in) .{1,80})?"),
         Regex("(sent|sent you) a (new )?message"),

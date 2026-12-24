@@ -1,10 +1,13 @@
 package io.github.arcbjorn.chuikanri.capture
 
+import android.annotation.SuppressLint
 import android.app.Notification
+import android.content.res.Resources
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import io.github.arcbjorn.chuikanri.core.capture.Limits
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
+import io.github.arcbjorn.chuikanri.core.capture.Placeholders
 import io.github.arcbjorn.chuikanri.core.capture.SnapshotMessage
 import io.github.arcbjorn.chuikanri.core.capture.bounded
 import java.time.Duration
@@ -12,6 +15,7 @@ import java.time.Instant
 
 /** Copies a few bounded text fields out of a notification. Images, links, actions and the Bundle stay behind. */
 object SnapshotReader {
+    private const val REDACTED = "redacted_notification_message"
     private val EARLIEST = Instant.parse("2015-01-01T00:00:00Z")
 
     /** Returns null when the extras cannot be read. They come from another process and may be malformed. */
@@ -19,7 +23,7 @@ object SnapshotReader {
         val n = sbn.notification
         val extras = n.extras ?: Bundle.EMPTY
         var truncated = false
-        fun text(key: String, max: Int): String? = extras.getCharSequence(key)?.bounded(max)?.let {
+        fun text(key: String, max: Int): String? = visible(extras.getCharSequence(key))?.bounded(max)?.let {
             truncated = truncated || it.truncated
             it.value
         }
@@ -27,7 +31,7 @@ object SnapshotReader {
         val all = messages(extras)
         val self = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON, android.app.Person::class.java)
         val kept = all.takeLast(Limits.MESSAGES).mapNotNull { m ->
-            val body = m.text?.bounded(Limits.TEXT) ?: return@mapNotNull null
+            val body = visible(m.text)?.bounded(Limits.TEXT) ?: return@mapNotNull null
             val person = m.senderPerson
             SnapshotMessage(
                 sender = person?.name?.bounded(Limits.TITLE)?.value,
@@ -52,7 +56,7 @@ object SnapshotReader {
             title = text(Notification.EXTRA_TITLE, Limits.TITLE),
             text = text(Notification.EXTRA_TEXT, Limits.TEXT),
             bigText = text(Notification.EXTRA_BIG_TEXT, Limits.TEXT),
-            lines = lines.takeLast(Limits.LINES).mapNotNull { it?.bounded(Limits.TEXT)?.value },
+            lines = lines.takeLast(Limits.LINES).mapNotNull { visible(it)?.bounded(Limits.TEXT)?.value },
             subText = text(Notification.EXTRA_SUB_TEXT, Limits.TITLE),
             messages = kept,
             droppedMessages = (all.size - kept.size) + (lines.size - Limits.LINES).coerceAtLeast(0),
@@ -60,6 +64,18 @@ object SnapshotReader {
         )
     } catch (_: RuntimeException) {
         null
+    }
+
+    /**
+     * From Android 15 on, the system replaces text that looks like a login code before a listener gets it. It
+     * does so in the language of the phone, so its own wording is looked up and not guessed.
+     */
+    private fun visible(text: CharSequence?): CharSequence? =
+        if (text != null && text.isNotEmpty() && text.toString() == systemText(REDACTED)) Placeholders.HIDDEN else text
+
+    @SuppressLint("DiscouragedApi")
+    private fun systemText(name: String): String? = Resources.getSystem().run {
+        getIdentifier(name, "string", "android").takeIf { it != 0 }?.let(::getString)
     }
 
     private fun messages(extras: Bundle): List<Notification.MessagingStyle.Message> {
