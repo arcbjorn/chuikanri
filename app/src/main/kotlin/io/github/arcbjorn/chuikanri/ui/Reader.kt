@@ -74,6 +74,8 @@ data class ItemView(
     val conflicting: Boolean,
     /** Slack removed every notification behind it. */
     val withdrawn: Boolean,
+    /** A later message says that it is settled or not wanted any more. */
+    val over: Boolean,
 ) {
     data class Cited(val observationId: String, val role: EvidenceRole, val quote: String)
 
@@ -202,10 +204,11 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             evidence = row.evidence.sortedBy { it.position }.map { ItemView.Cited(it.observationId, it.role, it.quote) },
             lastAt = item.lastAt, arrivedAt = item.arrivedAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
             conflicting = notes.any { it.code.conflicting }, withdrawn = notes.any { it.code == NoteCode.WITHDRAWN_BY_SLACK },
+            over = reasons.any { it.code == ReasonCode.SETTLED || it.code == ReasonCode.WITHDRAWN },
         )
     }
 
-    private fun order() = ItemOrder.comparator<ItemView>({ it.priority }, { it.deadline }, { it.blocked }, { it.withdrawn }, { it.lastAt }, zone())
+    private fun order() = ItemOrder.comparator<ItemView>({ it.priority }, { it.deadline }, { it.blocked }, { it.withdrawn }, { it.over }, { it.lastAt }, zone())
 
     companion object {
         const val TOP = 3

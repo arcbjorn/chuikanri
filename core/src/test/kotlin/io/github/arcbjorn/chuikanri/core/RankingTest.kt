@@ -273,9 +273,9 @@ class RankingTest {
         assertEquals(derive(DM, ask).single(), item.copy(notes = emptyList()))
         // One message that is still on the screen is enough to say nothing.
         assertTrue(derive(DM, back, obs("Can you look at #42 again?", minute = 9)).single().notes.none { it.code == NoteCode.WITHDRAWN_BY_SLACK })
-        data class Row(val name: String, val withdrawn: Boolean, val at: Long)
-        val order = ItemOrder.comparator<Row>({ Priority.P1 }, { null }, { false }, { it.withdrawn }, { T0.plusSeconds(it.at) }, PARIS)
-        assertEquals(listOf("unseen", "seen"), listOf(Row("seen", true, 60), Row("unseen", false, 0)).sortedWith(order).map { it.name })
+        data class Row(val name: String, val withdrawn: Boolean, val at: Long, val over: Boolean = false)
+        val order = ItemOrder.comparator<Row>({ Priority.P1 }, { null }, { false }, { it.withdrawn }, { it.over }, { T0.plusSeconds(it.at) }, PARIS)
+        assertEquals(listOf("unseen", "seen", "settled"), listOf(Row("settled", false, 90, true), Row("seen", true, 60), Row("unseen", false, 0)).sortedWith(order).map { it.name })
     }
 
     @Test fun `a request that names an incident stays a request`() {

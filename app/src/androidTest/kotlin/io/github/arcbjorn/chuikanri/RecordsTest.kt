@@ -141,6 +141,18 @@ class RecordsTest {
         assertEquals("can you have a look?", left.title)
     }
 
+    @Test fun whatSeemsSettledComesLast() = run { r ->
+        r.put("can you unlock the invoice folder today?", 50)
+        r.put("found it, thanks!", 30)
+        r.put("does anyone know why the build is slow?", 20, sender = "Kim")
+        r.put("Ada, please review #42", 10, sender = "Sam")
+        r.settle(clock.now, ZoneOffset.UTC)
+        val today = reader(r).today.first()
+        assertEquals(emptyList<String>(), today.top.filter { it.over }.map { it.title })
+        assertEquals("can you unlock the invoice folder today?", today.reply.last().title)
+        assertEquals("A later message suggests that this is settled", today.reply.last().reasons.first())
+    }
+
     /** Slack holds notifications back while somebody is active at a computer, so a message can arrive long after it was sent. */
     @Test fun aMessageThatArrivesLateIsStillNews() = run { r ->
         r.put("Ada, please review #42", 30)

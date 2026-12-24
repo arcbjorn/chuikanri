@@ -748,16 +748,18 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
     }
 }
 
-/** Order inside a list: ownership class first, then stated deadlines, then unseen before seen, then recency. */
+/** Order inside a list: ownership class first, then what seems settled last, then stated deadlines, then unseen before seen, then recency. */
 object ItemOrder {
     fun <T> comparator(
         priority: (T) -> Priority,
         deadline: (T) -> Deadline?,
         blocked: (T) -> Boolean,
         withdrawn: (T) -> Boolean,
+        over: (T) -> Boolean,
         lastAt: (T) -> Instant,
         zone: ZoneId,
     ): Comparator<T> = compareBy<T> { priority(it) }
+        .thenBy { if (over(it)) 1 else 0 }
         .thenBy { due(deadline(it), zone) ?: Instant.MAX }
         .thenBy { if (deadline(it)?.nearTerm == true) 0 else 1 }
         .thenBy { if (blocked(it)) 0 else 1 }
