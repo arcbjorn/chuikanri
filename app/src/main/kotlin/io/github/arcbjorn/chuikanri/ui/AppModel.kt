@@ -376,7 +376,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
         val lines = all.take(MAX_LINES).map { item ->
             // "Never mind, sorted" has to be visible here as well, or the answer would be misleading.
-            val detail = listOfNotNull(item.apart?.let { "$it." }, item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, item.notes.firstOrNull()).joinToString(" ")
+            val detail = listOfNotNull(item.apart?.let { "$it." }, item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, if (item.over) "${item.reasons.first()}." else item.notes.firstOrNull()).joinToString(" ")
             AskResult.Line((item.sender?.let { "$it: " } ?: "") + item.title, item.evidence.map { it.observationId }, detail.ifEmpty { null })
         }
 

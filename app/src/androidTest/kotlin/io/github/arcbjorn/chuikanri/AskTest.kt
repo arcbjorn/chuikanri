@@ -49,7 +49,10 @@ class AskTest {
 
         ask("what does Leo need from me?")
         see("Leo Brandt: Can you check the ledger export job?")
-        see("A later message may supersede this")
+        see("The sender may have withdrawn this")
+
+        ask("what does Nora need from me?")
+        see("Nora Lind: the refund export only has 3 lines since this morning … can you have a look?")
 
         ask("What is due?")
         see("Every open request that names a deadline")
