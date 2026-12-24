@@ -11,7 +11,7 @@ Slack notification text, sender and channel names, your own names and rules, and
 | `databases/brief.db` and its journal | Messages, items, settings, model wording | SQLCipher with a random 256-bit key. The journal is encrypted too. |
 | `no_backup/database.key` | That key, wrapped | AES-GCM with a key inside Android Keystore, in StrongBox where the phone has it |
 | `no_backup/models`, `no_backup/model-cache` | The imported model and compiled GPU programs | App-private. No messages. |
-| Memory | Open screens, the current prompt, tap actions of notifications that are on screen now | Gone when the process ends |
+| Memory | The lists behind the screens until a few seconds after you leave the app, the current prompt, tap actions of notifications that are on screen now | Gone when the process ends |
 | Glance and WorkManager files | Widget layout, job times | No message content. Counts only if you turn them on. |
 | Alerts | Fixed sentences | Counts only if you turn them on |
 
@@ -63,6 +63,10 @@ counts are stored encrypted and expire with everything else.
 
 **The workspace can be unknown.** Slack may name the workspace only when several are signed in. With a restricted
 scope, a notification without a workspace name is dropped and counted, unless you state that you use only one.
+
+**It remembers when Slack took a notification away.** Slack removes a notification once its message was read on some
+device. The app stores that time next to the message and shows it as a hint. It never marks anything as done because of
+it, and the time expires with the message. A notification that you swipe away yourself is not recorded.
 
 ## Attacks considered
 

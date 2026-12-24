@@ -60,5 +60,7 @@ Then:
 
 - [ ] Choose the narrowest scope that helps, start capture
 - [ ] Ask a colleague for one direct message, one mention and one thread reply. Compare with the health check.
+- [ ] Read one of these messages on a computer. When Slack removes the notification, the item says "Slack removed its notification" and stays open.
+- [ ] Stay active in Slack on a computer, so that Slack holds a request back. When it reaches the phone, it is listed under "Since you last looked".
 - [ ] Look at "What Slack puts in its notifications" under Capture and coverage and note the five shares. The parser was built from Android's documented fields, not from recorded Slack notifications, so this is the first real check of it.
 - [ ] Try one channel, one private channel, one thread and one direct message. A low share for "Channel or chat recognized" says which of them Slack labels differently.

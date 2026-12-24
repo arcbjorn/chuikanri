@@ -25,8 +25,13 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - The default branch is `master`, locally and on GitHub.
 - Name: Chūi kanri. Application ID `io.github.arcbjorn.chuikanri`, debug builds add `.debug`.
 - `core` is pure Kotlin so that every judgement is testable without a device.
+- Questions are read by fixed rules in `QuestionReader`. A new wording goes into the table in `AskTest` first.
 - No persistent search index. BM25 runs over rows that already passed scope and retention.
 - Retention counts from the message time, so reposts never extend it.
+- Two times count: when a message was sent decides retention and deadlines, when it reached the phone decides what is new.
+  Slack holds mobile notifications back while a computer is in use, so the two can be far apart.
+- A notification that Slack removed is a hint that the message was read somewhere. It lowers the order, never the status.
+- Repeated groups in the rules are possessive (`*+`). Java follows other groups by recursion, and long texts ran out of stack.
 - Unknown workspace means "never merge", not "assume the usual one".
 - P0 needs a user rule with trusted sender, rotation, active word and incident ID.
 - Real messages belong in a signed release build. A debug build opens its files to any computer that may debug the phone.
@@ -44,6 +49,8 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 
 ## Traps
 
+- Raise the version in `BriefDatabase` together with a migration, and commit the new file in `app/schemas`.
+- The app blocks screenshots outside the demo. A black picture is not a crash.
 - Compose needs compileSdk 37.1 or newer.
 - SQLCipher's `execute` refuses PRAGMAs that return a row. Use `executeForString`.
 - During a live Glance session `update` does not run `provideGlance` again. The widget collects flows inside `provideContent`.
