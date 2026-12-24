@@ -142,6 +142,7 @@ private fun Finish(model: AppModel, s: AppSettings, canUnlock: () -> Boolean, ba
     val capture by model.graph.capture.state.collectAsStateWithLifecycle(CaptureState.OFF)
     Page("Start", back) {
         item { Step(5) }
+        item { DebugBuildNotice() }
         item {
             Column(Modifier.padding(horizontal = Edge, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Body("Scope: ${scopeText(s.scope)}", color = MaterialTheme.colorScheme.onBackground)

@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.arcbjorn.chuikanri.BuildConfig
 import io.github.arcbjorn.chuikanri.R
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
@@ -92,6 +93,12 @@ fun Page(title: String, back: (() -> Unit)? = null, trailing: @Composable () -> 
         }
         content()
     }
+}
+
+/** Android lets a computer with USB debugging read the files of a debug build and use its key. */
+@Composable
+fun DebugBuildNotice() {
+    if (BuildConfig.DEBUG) Notice("This is a debug build. A computer that is allowed to debug this phone can read everything it stores. Use it for invented messages, and a release build for real ones.", urgent = true)
 }
 
 @Composable
