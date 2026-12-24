@@ -600,6 +600,17 @@ class LiveTest {
         shell("input keyevent HOME")
     }
 
+    /** Whoever mistypes the time of a brief and corrects it still gets the one of today. */
+    @Test fun aChangeInTheSettingsMakesNoBrief() {
+        startWithADueBrief()
+        runBlocking {
+            graph.refresher.settingsChanged()
+            assertEquals(0, records.dao.briefsNow().size)
+            graph.refresher.maintain()
+            assertTrue(records.dao.briefsNow().isNotEmpty())
+        }
+    }
+
     /** Reading everything can take minutes. The brief is on time all the same, and the job that makes it runs to its end. */
     @Test fun theBriefDoesNotWaitForTheModel() {
         startWithADueBrief()

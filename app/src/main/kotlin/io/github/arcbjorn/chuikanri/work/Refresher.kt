@@ -111,6 +111,12 @@ class Refresher(
         reschedule(startOver = true)
     }
 
+    /** After a change in the settings. No brief yet, because a time that was mistyped would use up the one of today. */
+    suspend fun settingsChanged() {
+        prepare(briefs = false)
+        reschedule()
+    }
+
     /** Everything that is quick: expiry, a brief that is due, and the plan for the next jobs. */
     suspend fun maintain(): AppSettings? = prepare().also { reschedule() }
 
@@ -118,7 +124,7 @@ class Refresher(
      * Expiry first: nothing past retention may reach the model, a brief or the widget. The brief comes before
      * any analysis, which can take minutes. It only lists items, so what the model adds later still shows up.
      */
-    private suspend fun prepare(): AppSettings? {
+    private suspend fun prepare(briefs: Boolean = true): AppSettings? {
         store.openRecords() ?: return null
         val settings = store.settingsNow()
         capture.recheckAccess()
@@ -140,7 +146,7 @@ class Refresher(
             alert(late, settings, generation)
             purged == true || late.isNotEmpty()
         }
-        if (settings.capture.running) brief()
+        if (briefs && settings.capture.running) brief()
         if (changed) BriefWidget.refresh(context)
         return settings
     }

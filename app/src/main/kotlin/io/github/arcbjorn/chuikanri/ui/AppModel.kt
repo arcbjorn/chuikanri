@@ -258,7 +258,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun update(change: (AppSettings) -> AppSettings) {
         graph.scope.launch {
             graph.store.update(change = change) ?: return@launch
-            graph.refresher.maintain()
+            graph.refresher.settingsChanged()
             BriefWidget.refresh(getApplication())
         }
     }
