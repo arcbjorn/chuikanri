@@ -1,0 +1,144 @@
+package io.github.arcbjorn.chuikanri.core.rank
+
+import io.github.arcbjorn.chuikanri.core.model.Deadline
+import io.github.arcbjorn.chuikanri.core.model.Evidence
+import io.github.arcbjorn.chuikanri.core.model.Ids
+import io.github.arcbjorn.chuikanri.core.model.ItemKind
+import io.github.arcbjorn.chuikanri.core.model.Origin
+import io.github.arcbjorn.chuikanri.core.model.Owner
+import io.github.arcbjorn.chuikanri.core.model.Priority
+import io.github.arcbjorn.chuikanri.core.model.Status
+import kotlinx.serialization.Serializable
+import java.time.Instant
+
+/** Why an item has its place. The wording lives here so that rules and explanations are tested together. */
+enum class ReasonCode(private val template: String) {
+    INCIDENT_RULE("Active page that matches your rule \"%s\""),
+    INCIDENT_RESOLVED("A resolution for %s was reported"),
+    INCIDENT_AGAIN("%s was reported active again after a resolution"),
+    INCIDENT_DRILL("%s is described as a drill"),
+    INCIDENT_UNVERIFIED("Mentions an incident, but none of your rules confirm a page"),
+    ASKS_YOU("Asks you directly"),
+    NAMES_YOU("Names you in a request"),
+    BLOCKED_ON_YOU("Says work is blocked on you"),
+    BLOCKED("Says work is blocked"),
+    DEADLINE("Gives a deadline: %s"),
+    UNCLEAR_OWNER("A request that does not say who should act"),
+    FOR_SOMEONE_ELSE("Addressed to %s, not to you"),
+    DECISION("Reports a decision"),
+    PROPOSAL("A proposal, not a decision"),
+    CHANGE("Reports a change"),
+    VIP("From %s, who is on your VIP list"),
+    CRITICAL_CHANNEL("In #%s, one of your critical channels"),
+    WITHDRAWN("The sender may have withdrawn this"),
+    MODEL_FOUND("Found by the local model, not by a rule"),
+    SENT_BY_YOU("You sent this"),
+    ACKNOWLEDGMENT("Acknowledgment or small talk"),
+    GENERAL("General message");
+
+    fun text(detail: String?): String = if ("%s" in template) template.replace("%s", detail ?: "unknown") else template
+}
+
+@Serializable
+data class Reason(val code: ReasonCode, val detail: String? = null) {
+    val text: String get() = code.text(detail)
+}
+
+/** Caveats shown with the evidence. They never change what the user decided. */
+enum class NoteCode(private val template: String) {
+    UNCONFIRMED("No matching resolution was captured. That does not confirm the incident is still active."),
+    UNVERIFIED_RESOLUTION("Someone other than your trusted source says it is resolved."),
+    OTHER_RESOLUTION("A resolution was captured for %s, which is a different incident."),
+    MAY_BE_SUPERSEDED("A later message may supersede this."),
+    EDITED("This message may have been edited. Both versions are kept."),
+    OWN_MESSAGE("You wrote in this conversation later. That is not treated as a reply."),
+    REPEATED("Asked again later."),
+    MAYBE_REPOST("One message could be a repeated post.");
+
+    fun text(detail: String?): String = if ("%s" in template) template.replace("%s", detail ?: "another incident") else template
+}
+
+@Serializable
+data class Note(val code: NoteCode, val detail: String? = null) {
+    val text: String get() = code.text(detail)
+}
+
+/** A model statement that already passed validation. */
+data class Claim(
+    val id: String,
+    val conversationId: String,
+    val kind: ItemKind,
+    val summary: String,
+    val owner: Owner,
+    val evidence: List<Evidence>,
+    val model: String,
+)
+
+data class DerivedItem(
+    val conversationId: String,
+    val kind: ItemKind,
+    val priority: Priority,
+    val owner: Owner,
+    /** Always the captured wording. */
+    val summary: String,
+    val aiSummary: String? = null,
+    val aiModel: String? = null,
+    val origin: Origin = Origin.RULES,
+    val deadline: Deadline? = null,
+    val reasons: List<Reason>,
+    val notes: List<Note> = emptyList(),
+    val evidence: List<Evidence>,
+    val incidentKey: String? = null,
+    val incidentId: String? = null,
+    val firstAt: Instant,
+    val lastAt: Instant,
+    /** When the latest genuinely new request or page behind this item was made. */
+    val askedAt: Instant,
+)
+
+/** Item identity depends on evidence, never on wording, so user decisions survive a new summary. */
+object ItemIdentity {
+    data class Existing(val id: String, val evidence: Set<String>)
+
+    fun assign(derived: List<DerivedItem>, existing: List<Existing>): List<Pair<String, DerivedItem>> {
+        val free = existing.toMutableList()
+        return derived.sortedBy { it.firstAt }.map { item ->
+            if (item.incidentKey != null) return@map item.incidentKey to item
+            val ids = item.evidence.map { it.observationId }.toSet()
+            val best = free.maxByOrNull { e -> e.evidence.count { it in ids } }?.takeIf { e -> e.evidence.any { it in ids } }
+            if (best != null) free.remove(best)
+            (best?.id ?: Ids.hash("item", item.evidence.first().observationId)) to item
+        }
+    }
+}
+
+data class Decision(
+    val status: Status,
+    val at: Instant,
+    val snoozedUntil: Instant? = null,
+    val priority: Priority? = null,
+)
+
+data class Effective(val status: Status, val priority: Priority, val explanation: String?)
+
+/** Combines what we derived with what the user decided. The user wins unless something new was asked. */
+object Decisions {
+    fun effective(priority: Priority, askedAt: Instant, decision: Decision?, now: Instant): Effective {
+        if (decision == null) return Effective(Status.OPEN, priority, null)
+        val shown = decision.priority ?: priority
+        return when (decision.status) {
+            Status.OPEN -> Effective(Status.OPEN, shown, null)
+            Status.DONE, Status.DISMISSED -> if (askedAt.isAfter(decision.at)) {
+                val verb = if (decision.status == Status.DONE) "marked this done" else "dismissed this"
+                Effective(Status.OPEN, shown, "Reopened: a new request arrived after you $verb.")
+            } else {
+                Effective(decision.status, shown, null)
+            }
+            Status.SNOOZED -> when {
+                askedAt.isAfter(decision.at) -> Effective(Status.OPEN, shown, "Back early: a new request arrived while this was snoozed.")
+                decision.snoozedUntil == null || !now.isBefore(decision.snoozedUntil) -> Effective(Status.OPEN, shown, "Back from snooze.")
+                else -> Effective(Status.SNOOZED, shown, null)
+            }
+        }
+    }
+}

@@ -1,0 +1,115 @@
+package io.github.arcbjorn.chuikanri.core
+
+import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
+import io.github.arcbjorn.chuikanri.core.capture.ParseOutcome
+import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
+import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.capture.SlackAdapter
+import io.github.arcbjorn.chuikanri.core.capture.bounded
+import io.github.arcbjorn.chuikanri.core.model.ConversationKind
+import io.github.arcbjorn.chuikanri.core.model.Scope
+import io.github.arcbjorn.chuikanri.core.model.ScopeMode
+import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ParserTest {
+    private val adapter = SlackAdapter()
+    private fun parsed(s: NotificationSnapshot, only: String? = null) = adapter.parse(s, only) as ParseOutcome.Parsed
+    private fun skipped(s: NotificationSnapshot) = (adapter.parse(s, null) as ParseOutcome.Skipped).reason
+    private fun plain(title: String?, text: String?, sub: String? = null, lines: List<String> = emptyList(), big: String? = null) =
+        NotificationSnapshot("slack", "k", null, null, T0, T0, title = title, text = text, bigText = big, lines = lines, subText = sub)
+
+    @Test fun `direct message with structured fields`() {
+        val p = parsed(snapshot(message("Hi")))
+        assertEquals(ConversationKind.DM, p.conversation.kind)
+        assertEquals("Acme", p.conversation.workspace)
+        assertEquals("Sam Rivera", p.entries.single().sender)
+        assertTrue(p.entries.single().messageTime)
+    }
+
+    @Test fun `channel thread and group conversations`() {
+        assertEquals("payments", parsed(snapshot(message("x"), title = "#payments", group = true)).conversation.channel)
+        assertEquals(ConversationKind.THREAD, parsed(snapshot(message("x"), title = "Thread in #payments", group = true)).conversation.kind)
+        assertEquals(ConversationKind.GROUP_DM, parsed(snapshot(message("x"), title = "Sam, Dana", group = true)).conversation.kind)
+        // A group without "#" may be a private channel, so the kind stays unknown.
+        assertEquals(ConversationKind.UNKNOWN, parsed(snapshot(message("x"), title = "launch", group = true)).conversation.kind)
+    }
+
+    @Test fun `plain fields fall back cautiously`() {
+        val p = parsed(plain("Sam Rivera", "Can you look?"))
+        assertEquals(ConversationKind.UNKNOWN, p.conversation.kind)
+        assertEquals("Sam Rivera", p.entries.single().sender)
+        assertFalse(p.entries.single().messageTime)
+        val c = parsed(plain("#payments", "Sam Rivera: deploy is done"))
+        assertEquals("Sam Rivera", c.entries.single().sender)
+        assertEquals("deploy is done", c.entries.single().text)
+        assertEquals("the long version", parsed(plain("#a", "the long…", big = "the long version")).entries.single().text)
+    }
+
+    @Test fun `summaries counts and placeholders are not messages`() {
+        assertEquals(SkipReason.GROUP_SUMMARY, skipped(plain("Slack", "x").copy(isGroupSummary = true)))
+        assertEquals(SkipReason.COUNT_ONLY, skipped(plain("Slack", "5 new messages")))
+        assertEquals(SkipReason.COUNT_ONLY, skipped(plain("Slack", "12 messages from 3 conversations")))
+        for (t in listOf("New message", "You have a new message from Sam", "Sam sent you a message", "Sensitive notification content hidden", "Content hidden", "New notification.")) {
+            assertEquals(t, SkipReason.HIDDEN_PREVIEW, skipped(plain("Slack", t)))
+        }
+        assertEquals(SkipReason.EMPTY, skipped(plain(null, null)))
+        assertEquals(SkipReason.EMPTY, skipped(plain("Slack", "   ")))
+        assertTrue(adapter.parse(plain("#a", "Sam: the new message format is live"), null) is ParseOutcome.Parsed)
+    }
+
+    @Test fun `hidden entries inside a readable notification are counted`() {
+        val p = parsed(snapshot(message("New message"), message("Real text", minute = 1)))
+        assertEquals(1, p.hidden)
+        assertEquals(listOf("Real text"), p.entries.map { it.text })
+    }
+
+    @Test fun `workspace never comes from message text`() {
+        val p = parsed(snapshot(message("In workspace Globex: please review"), sub = null))
+        assertNull(p.conversation.workspace)
+        val stated = parsed(snapshot(message("x"), sub = null), only = "Acme").conversation
+        assertEquals("Acme", stated.workspace)
+        assertTrue(stated.workspaceStatedByUser)
+        assertNull(parsed(snapshot(message("x"), sub = "3 new messages")).conversation.workspace)
+    }
+
+    @Test fun `unknown workspaces are never merged`() {
+        val a = parsed(snapshot(message("x"), title = "#general", group = true, sub = null, key = "a")).conversation
+        val b = parsed(snapshot(message("x"), title = "#general", group = true, sub = null, key = "b")).conversation
+        assertNotEquals(a.id, b.id)
+        assertNotEquals(a.partition, b.partition)
+        val c = parsed(snapshot(message("x"), title = "#general", group = true, sub = "Acme", key = "a")).conversation
+        val d = parsed(snapshot(message("x"), title = "#general", group = true, sub = "Globex", key = "b")).conversation
+        assertNotEquals(c.id, d.id)
+    }
+
+    @Test fun `restricted scope drops what it cannot place`() {
+        val scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("acme", channels = listOf("#Payments"))))
+        fun check(s: NotificationSnapshot) = ScopeFilter.reject(scope, parsed(s).conversation)
+        assertNull(check(snapshot(message("x"))))
+        assertNull(check(snapshot(message("x"), title = "#payments", group = true)))
+        assertEquals(SkipReason.OUT_OF_SCOPE, check(snapshot(message("x"), title = "#random", group = true)))
+        assertEquals(SkipReason.OUT_OF_SCOPE, check(snapshot(message("x"), sub = "Globex")))
+        assertEquals(SkipReason.WORKSPACE_UNKNOWN, check(snapshot(message("x"), sub = null)))
+        assertEquals(SkipReason.OUT_OF_SCOPE, check(snapshot(message("x"), title = "launch", group = true)))
+        assertEquals(SkipReason.NOTHING_IN_SCOPE, ScopeFilter.reject(Scope(), parsed(snapshot(message("x"))).conversation))
+        assertNull(ScopeFilter.reject(Scope(ScopeMode.ALL_ON_PROFILE), parsed(snapshot(message("x"), sub = null)).conversation))
+    }
+
+    @Test fun `bounded text keeps surrogate pairs whole`() {
+        val b = "ab\uD83D\uDE00cd".bounded(3)
+        assertEquals("ab", b.value)
+        assertTrue(b.truncated)
+        assertFalse("abc".bounded(3).truncated)
+        assertEquals("ab", "a\u0000b".bounded(5).value)
+    }
+
+    @Test fun `snapshots never print content`() {
+        assertFalse(snapshot(message("secret canary")).toString().contains("canary"))
+    }
+}
