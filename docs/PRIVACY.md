@@ -1,0 +1,73 @@
+# Privacy and threat model
+
+## What is protected
+
+Slack notification text, sender and channel names, your own names and rules, and everything derived from them.
+
+## Where data is, and who can read it
+
+| Place | Content | Protection |
+|---|---|---|
+| `databases/brief.db` and its journal | Messages, items, settings, model wording | SQLCipher with a random 256-bit key. The journal is encrypted too. |
+| `no_backup/database.key` | That key, wrapped | AES-GCM with a key inside Android Keystore, in StrongBox where the phone has it |
+| `no_backup/models`, `no_backup/model-cache` | The imported model and compiled GPU programs | App-private. No messages. |
+| Memory | Open screens, the current prompt, tap actions of notifications that are on screen now | Gone when the process ends |
+| Glance and WorkManager files | Widget layout, job times | No message content. Counts only if you turn them on. |
+| Alerts | Fixed sentences | Counts only if you turn them on |
+
+Nothing is in Android backups or device transfers. There is no export, no share button and no log output with content.
+Captured text cannot be selected or copied.
+
+## No network
+
+The app does not request `INTERNET` or any other network permission. Android enforces this for Kotlin code and for
+native libraries: `OfflineTest` runs inside the app's process and gets `EPERM` for every IPv4 and IPv6 socket.
+`scripts/check_apk.py` checks the packaged APK, including what dependencies add.
+
+LiteRT-LM contains an optional updater (`ModelSync`) that can fetch model files over HTTP. The app never calls it, the
+check fails if any class starts to, and without the permission it could not connect. AndroidX also contains unused network helper classes.
+
+An app without a network permission can still hand data to another app that has one. This app does that nowhere: it
+starts only Slack and Android settings, and passes no text to them.
+
+## Decisions with a cost
+
+**Notification access covers every app.** Android has no Slack-only option. The first line of the callback compares
+the package name and drops everything else before any field is read. That is a promise of this code, not of Android.
+
+**The key works while the phone is locked.** Otherwise nothing could be stored until you unlock. After a restart the
+files stay unreadable until the first unlock, because they are in credential-encrypted storage. The fingerprint prompt
+therefore protects the screen, not the key. Somebody who can run code as this app on an unlocked-once phone can read the database.
+
+**The sender is verified by certificate.** Slack publishes four signing certificates at
+`slack.com/.well-known/assetlinks.json`. They are compiled in. If Slack moves to a new key, capture stops with a visible message until the list is updated.
+
+**The workspace can be unknown.** Slack may name the workspace only when several are signed in. With a restricted
+scope, a notification without a workspace name is dropped and counted, unless you state that you use only one.
+
+## Attacks considered
+
+| Attack | What stops it | What is left |
+|---|---|---|
+| A message gives orders to the model | Text is passed as JSON data. Output must match a schema and cite exact text from the same batch. Priority, navigation, settings and alerts are never taken from the model. | A misleading summary next to the original message |
+| A message fakes a page | Needs your rule: trusted sender name, rotation, active word and incident ID | Anybody who can post under your paging tool's name in that channel |
+| Another app fakes Slack | Package name and certificate | None known without breaking Android's signature check |
+| Someone picks up the unlocked phone | App lock on every start, hidden recents, blocked screenshots | Lock turned off, or the person knows your PIN |
+| Stolen phone, powered off | File-based encryption and SQLCipher | Strength of your PIN |
+| Late results after erase, pause or a scope change | A generation number and a permission check inside the same transaction that writes | None known, see `StoreTest`, `AnalystTest` and `LiveTest` |
+| A manipulated model file | Published SHA-256, or one you enter from the publisher | Bugs in the native runtime when it reads a file whose hash you accepted yourself |
+
+## Not covered
+
+- Android can keep a notification history of its own (Settings, Notifications, Notification history).
+- Keyboards may ignore the request not to learn. Accessibility services and other notification listeners can read what they were granted.
+- A rooted or compromised phone.
+- Flash storage can keep encrypted remains of deleted pages for a while. "Erase everything" destroys the key first, so those remains cannot be decrypted.
+- "Erase everything" cannot take back notification access. Android only lets you do that in its settings.
+- Slack and your employer keep their own copies and logs.
+
+## Retention
+
+The default is 24 hours from the time a message was sent. Every query applies the limit itself, so a late cleanup job
+shows nothing old. A reposted notification does not extend it. When a message expires, its items, briefs, citations and
+model wording go with it. For up to 72 more hours the app keeps salted hashes that let it recognize a repost.
