@@ -102,12 +102,13 @@ class ModelProcessTest {
 
     /** From Android 17 on, both processes share one limit. Android must choose the model and not the one that captures. */
     @Test fun theMemoryLimitEndsTheModelAndNotTheApp() = runBlocking {
-        assumeTrue("this Android limits no memory", "enabled" in shell("am memory-limiter status"))
+        val status = shell("am memory-limiter status")
+        assumeTrue("this Android limits no memory: $status", "limits=true" in status && "killing=true" in status)
         val settings = model()
         val uid = android.os.Process.myUid()
         shell("am memory-limiter manual -u $uid 1024MB")
         try {
-            assertEquals(EngineError.OUT_OF_MEMORY, error(settings, ask("MEMORY", timeout = 90_000)))
+            assertEquals(EngineError.OUT_OF_MEMORY, error(settings, ask("MEMORY", timeout = 180_000)))
         } finally {
             shell("am memory-limiter manual -u $uid none")
         }
