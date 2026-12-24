@@ -3,7 +3,7 @@ package io.github.arcbjorn.chuikanri.store
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import androidx.room.withTransaction
-import io.github.arcbjorn.chuikanri.core.ask.Hit
+import io.github.arcbjorn.chuikanri.core.ask.Found
 import io.github.arcbjorn.chuikanri.core.ask.LexicalSearch
 import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
 import io.github.arcbjorn.chuikanri.core.capture.KnownEntry
@@ -299,12 +299,19 @@ class Records(private val db: BriefDatabase, salt: String) {
 
     // Search
 
-    suspend fun search(filter: SearchFilter, terms: List<String>, cutoff: Instant, limit: Int = 20): List<Hit> {
+    /** Looks through everything that is kept. Only what passes the filter stays in memory. */
+    suspend fun search(filter: SearchFilter, terms: List<String>, cutoff: Instant, limit: Int = 20): Found {
         val conversations = dao.allConversations().associate { it.id to it.model() }
-        val rows = dao.observations(cutoff, MAX_SEARCH).mapNotNull { row ->
-            val c = conversations[row.conversationId] ?: return@mapNotNull null
-            (row.model() to c).takeIf { filter.accepts(it.first, c) }
-        }
+        val rows = ArrayList<Pair<Observation, Conversation>>()
+        var before = Long.MAX_VALUE
+        do {
+            val page = dao.observationsBefore(before, cutoff, PAGE)
+            for (row in page) {
+                val c = conversations[row.conversationId] ?: continue
+                row.model().takeIf { filter.accepts(it, c) }?.let { rows += it to c }
+            }
+            before = page.lastOrNull()?.seq ?: 0
+        } while (page.size == PAGE)
         return LexicalSearch.search(rows, terms, limit)
     }
 
@@ -325,7 +332,7 @@ class Records(private val db: BriefDatabase, salt: String) {
 
     companion object {
         private const val CHUNK = 500
-        private const val MAX_SEARCH = 5_000
+        private const val PAGE = 1_000
         private val json = Json { encodeDefaults = false }
 
         fun containerId(sourceId: String, notificationKey: String) = Ids.hash("container", sourceId, notificationKey)

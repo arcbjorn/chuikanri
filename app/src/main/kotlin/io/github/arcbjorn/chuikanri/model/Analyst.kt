@@ -88,6 +88,9 @@ class Analyst(
         var tolerant = false
     }
 
+    /** An answer, and how many messages the model was shown for it. */
+    class Grounded(val claims: List<GroundedClaim>, val read: Int)
+
     private class Extracted(val claims: List<Claim>, val unread: Int)
 
     /** Does nothing when another run is active. Returns false when work is left. */
@@ -274,7 +277,7 @@ class Analyst(
      * Answers from the given hits only. They were filtered by scope, time and workspace before this call.
      * Returns null when no model is available or its output was unusable, so the caller shows plain results.
      */
-    suspend fun answer(question: String, hits: List<Hit>, settings: AppSettings): List<GroundedClaim>? {
+    suspend fun answer(question: String, hits: List<Hit>, settings: AppSettings): Grounded? {
         if (settings.model.file == null || hits.isEmpty() || limits.check(manual = true) != Hold.NONE) return null
         require(hits.map { it.conversation.partition }.distinct().size == 1) { "One workspace per model context" }
         val records = LinkedHashMap<String, Observation>()
@@ -289,11 +292,11 @@ class Analyst(
         return try {
             host.use(settings.model) { engine ->
                 val validator = ClaimValidator(settings.profile.aliases)
-                suspend fun ask(sources: Map<String, Observation>): List<GroundedClaim>? {
+                suspend fun ask(sources: Map<String, Observation>): Grounded? {
                     val raw = engine.generate(
                         GenerationRequest(Prompts.ANSWER_SYSTEM, Prompts.answer(question, sources, settings.profile.aliases), Schemas.ANSWER, 600, TIMEOUT_MILLIS),
                     )
-                    return validator.answer(raw.text, sources)?.claims
+                    return validator.answer(raw.text, sources)?.claims?.let { Grounded(it, sources.size) }
                 }
                 // The better half of the hits, since the same question would only get the same answer.
                 ask(records) ?: records.entries.take(records.size / 2).takeIf { it.isNotEmpty() }?.let { half -> ask(half.associate { it.key to it.value }) }

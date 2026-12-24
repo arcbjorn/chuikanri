@@ -95,7 +95,10 @@ fun AskScreen(model: AppModel, session: Session) {
         }
         item(key = "by") { Small(r.by, Modifier.padding(horizontal = Edge)) }
         if (r.matches.isNotEmpty()) {
-            item(key = "matches") { Heading("Matching messages") }
+            item(key = "matches") {
+                Heading("Matching messages")
+                if (r.matching > r.matches.size) Small("The ${r.matches.size} best of ${r.matching}. More words or a filter narrow it down.", Modifier.padding(horizontal = Edge))
+            }
             items(r.matches, key = { it.id }) { m ->
                 LinkRow(listOfNotNull("${Format.safe(m.sender)} in ${Format.safe(m.place)}", m.apart?.let(Format::safe), Format.moment(m.sentAt ?: m.capturedAt, now, zone)).joinToString(", "), Format.safe(m.text)) { model.open(Screen.Sources(listOf(m.id))) }
             }

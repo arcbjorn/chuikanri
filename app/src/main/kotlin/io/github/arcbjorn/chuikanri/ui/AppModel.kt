@@ -94,6 +94,8 @@ data class AskResult(
     val question: String,
     val claims: List<Line>,
     val matches: List<MessageView>,
+    /** How many messages matched. Only the best of them are listed. */
+    val matching: Int,
     /** Who wrote the answer lines. */
     val by: String,
     val from: Instant,
@@ -345,7 +347,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val fromItems = Answers.fromItems(q.intent)
         val filter = SearchFilter(f.partition, f.person, f.channel, from, q.until)
         val conversations = s.records.dao.allConversations().associateBy { it.id }
-        val hits = s.records.search(filter, q.terms, cutoff)
+        val search = s.records.search(filter, q.terms, cutoff)
+        val hits = search.hits
         // Without words to look for, every message would "match".
         val found = if (q.terms.isEmpty() && fromItems) emptyList() else matches(s, hits, settings)
         val to = minOf(q.until ?: now, now)
@@ -370,18 +373,18 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             "Every open request that names a deadline. Look at the source for the exact words.".takeIf { q.intent == Intent.DUE },
             "Showing the first $MAX_LINES of ${all.size}. Use a filter to narrow it down.".takeIf { all.size > MAX_LINES },
         ).joinToString(" ").ifEmpty { null }
-        if (lines.isNotEmpty()) return AskResult(text, lines, found, "From captured requests and changes, without a model", from, to, note)
+        if (lines.isNotEmpty()) return AskResult(text, lines, found, search.total, "From captured requests and changes, without a model", from, to, note)
 
         // A model context never spans workspaces, so the best match decides which one is used.
         val group = hits.firstOrNull()?.let { best -> hits.filter { it.conversation.partition == best.conversation.partition } }.orEmpty()
         val grounded = if (s.demo || q.terms.isEmpty()) null else graph.analyst.answer(text, group, settings)
-        val claims = grounded.orEmpty().map { AskResult.Line(it.text, it.evidence.map { e -> e.observationId }) }
+        val claims = grounded?.claims.orEmpty().map { AskResult.Line(it.text, it.evidence.map { e -> e.observationId }) }
         val only = if (claims.isEmpty() || group.size == hits.size) null else {
             "Answered from ${Reader.workspaceName(group.first().conversation)} only. A question is never put to messages from two workspaces at once."
         }
         return AskResult(
-            question = text, claims = claims, matches = found,
-            by = if (claims.isNotEmpty()) "Written by ${settings.model.name}, each line checked against its source" else "Word search, without a model",
+            question = text, claims = claims, matches = found, matching = search.total,
+            by = if (claims.isNotEmpty()) "Written by ${settings.model.name} from ${grounded?.read} of ${search.total} matching messages, each line checked against its source" else "Word search, without a model",
             from = from, to = to, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || fromItems } else only,
         )
     }
@@ -401,7 +404,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun matches(s: Session, hits: List<Hit>, settings: AppSettings): List<MessageView> {
         val order = hits.map { it.observation.id }
-        return s.reader.messages(order, settings).sortedBy { order.indexOf(it.id) }.take(12)
+        return s.reader.messages(order, settings).sortedBy { order.indexOf(it.id) }
     }
 
     // Model

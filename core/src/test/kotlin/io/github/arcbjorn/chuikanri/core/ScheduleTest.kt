@@ -179,9 +179,9 @@ class ScheduleTest {
             obs("Lunch?", CHANNEL, minute = 2) to CHANNEL, obs("Checkout latency is fine", other, minute = 3) to other,
         )
         val scoped = rows.filter { SearchFilter(partition = CHANNEL.partition).accepts(it.first, it.second) }
-        val hits = LexicalSearch.search(scoped, listOf("checkout", "latency"))
+        val hits = LexicalSearch.search(scoped, listOf("checkout", "latency")).hits
         assertEquals(listOf("Checkout latency doubled after the rollout", "latency latency latency"), hits.map { it.observation.text })
-        assertTrue(LexicalSearch.search(rows, listOf("kubernetes")).isEmpty())
+        assertTrue(LexicalSearch.search(rows, listOf("kubernetes")).hits.isEmpty())
         assertNotEquals(CHANNEL.partition, other.partition)
         assertFalse(SearchFilter(from = T0.plusSeconds(1)).accepts(rows[0].first, CHANNEL))
         assertFalse(SearchFilter(person = "dana").accepts(rows[0].first, CHANNEL))

@@ -62,6 +62,10 @@ interface BriefDao {
     @Query("SELECT * FROM observation WHERE anchorAt >= :cutoff ORDER BY eventAt DESC LIMIT :limit")
     suspend fun observations(cutoff: Instant, limit: Int): List<ObservationRow>
 
+    /** One page of everything, newest rows first. */
+    @Query("SELECT * FROM observation WHERE anchorAt >= :cutoff AND seq < :before ORDER BY seq DESC LIMIT :limit")
+    suspend fun observationsBefore(before: Long, cutoff: Instant, limit: Int): List<ObservationRow>
+
     @Query("SELECT * FROM observation WHERE id IN (:ids) AND anchorAt >= :cutoff")
     suspend fun observationsById(ids: List<String>, cutoff: Instant): List<ObservationRow>
 

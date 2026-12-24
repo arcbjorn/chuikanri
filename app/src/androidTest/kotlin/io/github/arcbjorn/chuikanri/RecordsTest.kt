@@ -186,7 +186,7 @@ class RecordsTest {
         // Nothing has been purged yet. Reading has to apply the limit on its own.
         assertEquals(listOf("Jun"), reader(r).items.first().map { it.sender })
         val cutoff = Retention.cutoff(clock.now, 24)
-        assertEquals(1, r.search(io.github.arcbjorn.chuikanri.core.ask.SearchFilter(), emptyList(), cutoff).size)
+        assertEquals(1, r.search(io.github.arcbjorn.chuikanri.core.ask.SearchFilter(), emptyList(), cutoff).total)
         assertTrue(r.purge(settings, clock.now, ZoneOffset.UTC))
         assertEquals(1, r.dao.observations(Instant.EPOCH, 10).size)
         assertEquals(1, r.dao.allConversations().size)

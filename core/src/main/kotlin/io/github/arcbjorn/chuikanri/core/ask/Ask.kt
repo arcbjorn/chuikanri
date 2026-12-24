@@ -168,19 +168,22 @@ data class Hit(val observation: Observation, val conversation: Conversation, val
  * BM25 over the rows that already passed scope, retention and filters. The index lives only for the
  * duration of a call, so there is no search index to expire, wipe or leak.
  */
+/** The best [hits], and how many messages matched in all. */
+data class Found(val hits: List<Hit>, val total: Int)
+
 object LexicalSearch {
     private const val K1 = 1.2
     private const val B = 0.6
 
-    fun search(rows: List<Pair<Observation, Conversation>>, terms: List<String>, limit: Int = 20): List<Hit> {
+    fun search(rows: List<Pair<Observation, Conversation>>, terms: List<String>, limit: Int = 20): Found {
         if (terms.isEmpty()) {
-            return rows.sortedByDescending { it.first.eventAt }.take(limit).map { Hit(it.first, it.second, 0.0) }
+            return Found(rows.sortedByDescending { it.first.eventAt }.take(limit).map { Hit(it.first, it.second, 0.0) }, rows.size)
         }
         val query = terms.map { Words.stem(it.lowercase()) }.distinct()
         val docs = rows.map { (o, c) -> words(o.text, o.sender, c.channel) }
         val average = docs.sumOf { it.size }.toDouble() / docs.size.coerceAtLeast(1)
         val frequency = query.associateWith { q -> docs.count { q in it } }
-        return rows.indices.mapNotNull { i ->
+        val matching = rows.indices.mapNotNull { i ->
             val doc = docs[i]
             var matched = 0
             val score = query.sumOf { q ->
@@ -193,7 +196,8 @@ object LexicalSearch {
             }
             // Matching more of the question counts for more than repeating one word.
             if (matched == 0) null else Hit(rows[i].first, rows[i].second, score * matched / query.size)
-        }.sortedWith(compareByDescending<Hit> { it.score }.thenByDescending { it.observation.eventAt }).take(limit)
+        }
+        return Found(matching.sortedWith(compareByDescending<Hit> { it.score }.thenByDescending { it.observation.eventAt }).take(limit), matching.size)
     }
 
     /** What a text can be found by. "payments-api" is also found as "payments". */
