@@ -39,7 +39,9 @@ object Words {
         return word
     }
 
-    private val tokens = Regex("[\\p{L}\\p{N}]+(?:['._-][\\p{L}\\p{N}]+)*")
+    // Repeated groups are possessive ("*+") wherever nothing has to be given back. Java follows them without nested calls then,
+    // so a long hostile message cannot use up the stack.
+    private val tokens = Regex("[\\p{L}\\p{N}]+(?:['._-][\\p{L}\\p{N}]+)*+")
 
     fun tokens(text: String): List<String> = tokens.findAll(normalize(text).lowercase()).map { it.value }.toList()
 }

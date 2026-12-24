@@ -33,4 +33,6 @@ dependencies {
 tasks.test {
     useJUnit()
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    // Java's regular expressions call themselves once per repeated group. A small stack finds patterns that go too deep.
+    jvmArgs("-Xss320k")
 }

@@ -90,10 +90,10 @@ class IncidentReader(rules: List<IncidentRule>) {
         /** Words like "closed" also describe symptoms ("connections closed"), so they need an incident as their subject. */
         val RESOLVED = rx(
             "\\b(?:resolved|mitigated|all clear)\\b" +
-                "|(?:\\b[A-Z]{2,10}-\\d+|\\b(?:incident|issue|alert|page|outage|status|this|it))\\]?:?\\s+(?:is |has |been |was |now |marked |as )*(?:recovered|closed|restored|back to normal)\\b" +
+                "|(?:\\b[A-Z]{2,10}-\\d+|\\b(?:incident|issue|alert|page|outage|status|this|it))\\]?:?\\s+(?:is |has |been |was |now |marked |as )*+(?:recovered|closed|restored|back to normal)\\b" +
                 "|^\\W*(?:recovered|closed|restored)\\b",
         )
-        val NOT_RESOLVED = rx("\\b(?:not|isn't|hasn't|never|yet to be|until|once|when|if|before|after|to be|being|cannot|can't|couldn't|will|nothing|could)\\s+(?:not |it's |it is |yet |been |be |fully |completely |is )*(?:resolved|mitigated|recovered|closed|restored|back to normal)\\b|\\bunresolved\\b")
+        val NOT_RESOLVED = rx("\\b(?:not|isn't|hasn't|never|yet to be|until|once|when|if|before|after|to be|being|cannot|can't|couldn't|will|nothing|could)\\s+(?:not |it's |it is |yet |been |be |fully |completely |is )*+(?:resolved|mitigated|recovered|closed|restored|back to normal)\\b|\\bunresolved\\b")
         val HISTORIC = rx("\\b(?:post-?mortem|retro(?:spective)?|rca|upcoming|scheduled for|tomorrow|next week)\\b|\\b(?:last (?:week|month|night|year)|yesterday)'s\\b")
         val TALK = rx("\\b(?:sev ?-?[0-4]|incident|outage|degraded|major disruption|service is down)\\b")
     }

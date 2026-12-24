@@ -59,7 +59,7 @@ class MessageSetTest {
 
     /** Anybody can send such a text, and the rules run on every message. */
     @Test fun `hostile text is read quickly`() {
-        val parts = listOf("you ", "your a ", "ada ", "@ada ", "a", "? ", "is ", "what ", "i still really just ", "error ", "blocked on ", "we'll ", "looking for ", "moved a ", "in 10 ", "Sam, ", "\"", "`", "> a\n", "> ", "(", "1", "if you have a a ", "told a a ", ": ")
+        val parts = listOf("you ", "your a ", "ada ", "@ada ", "a", "? ", "is ", "what ", "i still really just ", "error ", "blocked on ", "we'll ", "looking for ", "moved a ", "in 10 ", "Sam, ", "\"", "`", "> a\n", "> ", "(", "1", "if you have a a ", "told a a ", ": ", "hey ", "hey, ", "also so ", "a.", "1-", "Sam and ", "INC-17 is ", "not been ", "haven't got ", "ci is ")
         val direct = conversation(ConversationKind.DM, "Sam")
         for (part in parts + parts.zipWithNext { a, b -> a + b }) {
             val text = part.repeat(4_000 / part.length)

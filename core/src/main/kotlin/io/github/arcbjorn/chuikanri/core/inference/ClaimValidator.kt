@@ -126,8 +126,8 @@ class ClaimValidator(aliases: List<String>) {
         val known = Words.tokens(text + "\n" + people.joinToString(" ")).toSet()
         val normalized = Words.normalize(summary)
 
-        val exact = Regex("[\\p{L}\\p{N}]*\\d[\\p{L}\\p{N}]*(?:[.:/-][\\p{L}\\p{N}]+)*").findAll(normalized).map { it.value.lowercase() }
-        val sourceNumbers = Regex("[\\p{L}\\p{N}]*\\d[\\p{L}\\p{N}]*(?:[.:/-][\\p{L}\\p{N}]+)*").findAll(text).map { it.value.lowercase() }.toSet()
+        val exact = Regex("[\\p{L}\\p{N}]*\\d[\\p{L}\\p{N}]*(?:[.:/-][\\p{L}\\p{N}]+)*+").findAll(normalized).map { it.value.lowercase() }
+        val sourceNumbers = Regex("[\\p{L}\\p{N}]*\\d[\\p{L}\\p{N}]*(?:[.:/-][\\p{L}\\p{N}]+)*+").findAll(text).map { it.value.lowercase() }.toSet()
         if (exact.any { it !in sourceNumbers }) return false
 
         val names = Regex("(?<=[^.!?\\s]\\s)\\p{Lu}[\\p{L}]+").findAll(normalized).map { it.value.lowercase().removeSuffix("'s") }

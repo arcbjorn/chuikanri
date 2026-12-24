@@ -238,14 +238,14 @@ class SignalReader(aliases: List<String>) {
             return found
         }
 
-        private val GREETING = rx("^(?:(?:hey|hi|hello|yo|good (?:morning|afternoon|evening)|morning|ok|okay|so|also|and|btw|thanks|thank you|quick one|ping|fyi|sorry)\\b(?:\\s*[,!.:–-]+\\s*|\\s+))+")
+        private val GREETING = rx("^(?:(?:hey|hi|hello|yo|good (?:morning|afternoon|evening)|morning|ok|okay|so|also|and|btw|thanks|thank you|quick one|ping|fyi|sorry)\\b(?:\\s*[,!.:–-]+\\s*|\\s+))++")
         private const val PERSON = "@?[\\p{L}][\\p{L}\\p{N}._'-]{1,30}"
         private val NAME = Regex(PERSON)
 
         /** "Sam," or "Sam and Ada," or "@sam:" at the start. Bare names must be capitalized and use a comma. */
         private val VOCATIVE = Regex(
             "^((?:@[\\p{L}\\p{N}._'-]{2,30}|\\p{Lu}[\\p{L}\\p{N}._'-]{1,30}(?: \\p{Lu}[\\p{L}'-]{1,30})?)" +
-                "(?:\\s*(?:,|and|&|/|\\+)\\s*(?:@[\\p{L}\\p{N}._'-]{2,30}|\\p{Lu}[\\p{L}\\p{N}._'-]{1,30}))*)\\s*(?:,|(?<=@[\\p{L}\\p{N}._'-]{2,30})\\s*[:–-]?)\\s+",
+                "(?:\\s*(?:,|and|&|/|\\+)\\s*(?:@[\\p{L}\\p{N}._'-]{2,30}|\\p{Lu}[\\p{L}\\p{N}._'-]{1,30})){0,9})\\s*(?:,|(?<=@[\\p{L}\\p{N}._'-]{2,30})\\s*[:–-]?)\\s+",
         )
         private val AT_NAME = Regex("(?<![\\p{L}\\p{N}_.])@([\\p{L}\\p{N}][\\p{L}\\p{N}._-]{0,29}[\\p{L}\\p{N}]|[\\p{L}\\p{N}])")
         private val ASSIGNED_NAME = Regex(
@@ -268,6 +268,6 @@ class SignalReader(aliases: List<String>) {
         private val BLOCKED_ON = rx("\\b(?:blocked|stuck|waiting) (?:on|by|for|until)\\b")
         private val COLON = Regex(":\\s+")
         private val CLAUSE = Regex("[,(]\\s*|\\s[–—-]+\\s+")
-        private val LEAD_IN = rx("^(?:(?:hey|hi|hello|morning|so|also|and|but|or|btw|ok|okay|wait|hmm+|um|oh|sorry|quick one|(?:quick|random|dumb|one|another|small)? ?question|just wondering)\\b[\\s,.–-]+)+")
+        private val LEAD_IN = rx("^(?:(?:hey|hi|hello|morning|so|also|and|but|or|btw|ok|okay|wait|hmm+|um|oh|sorry|quick one|(?:quick|random|dumb|one|another|small)? ?question|just wondering)\\b[\\s,.–-]+)++")
     }
 }
