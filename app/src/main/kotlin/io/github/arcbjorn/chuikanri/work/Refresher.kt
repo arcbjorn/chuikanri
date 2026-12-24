@@ -41,7 +41,7 @@ class Refresher(
         val settings = maintain() ?: return
         if (!settings.capture.running) return
         brief()
-        val last = store.openRecords()?.dao?.state(StateNames.LAST_ANALYSIS) ?: 0
+        val last = store.openRecords()?.let { r -> r.unlessClosed(null) { r.dao.state(StateNames.LAST_ANALYSIS) } } ?: 0
         val due = clock.millis() - last >= Duration.ofMinutes(settings.schedule.analysisMinutes.toLong()).toMillis()
         if (due) analyst.run(manual = false, SCHEDULED_BUDGET)
     }

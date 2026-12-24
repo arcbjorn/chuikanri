@@ -33,8 +33,8 @@ import java.time.ZoneId
  * snapshot to screen, and it is gone when the demo closes.
  */
 class Demo(private val context: Context, private val clock: Clock, private val zone: () -> ZoneId) {
-    class Running(val records: Records, val settings: AppSettings, private val database: BriefDatabase) {
-        fun close() = database.close()
+    class Running(val records: Records, val settings: AppSettings) {
+        fun close() = records.close()
     }
 
     suspend fun open(): Running {
@@ -62,7 +62,7 @@ class Demo(private val context: Context, private val clock: Clock, private val z
         records.dao.insertCoverage(CoverageRow(start = now.minus(Duration.ofMinutes(170)), aliveAt = now, end = null, endReason = null))
         simulateModel(records, settings, now)
         records.deriveAll(settings, now, zone())
-        return Running(records, settings, database)
+        return Running(records, settings)
     }
 
     /** Canned output that still has to pass the real validator. The screen names it as simulated. */

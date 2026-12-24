@@ -68,7 +68,7 @@ class BriefWidget : GlanceAppWidget() {
             (state as? StoreState.Open)?.records?.takeIf { settings.alerts.showCounts && settings.capture.running && granted }?.let { it to settings.retentionHours }
         }.distinctUntilChanged().flatMapLatest { allowed ->
             val (records, hours) = allowed ?: return@flatMapLatest flowOf(null)
-            records.dao.items(Retention.cutoff(graph.clock.instant(), hours)).map { rows ->
+            records.watch { items(Retention.cutoff(graph.clock.instant(), hours)) }.map { rows ->
                 val now = graph.clock.instant()
                 val open = rows.map { Decisions.effective(it.item.priority, it.item.askedAt, it.decision?.model(), now) }.filter { it.status == Status.OPEN }
                 Counts(open.count { it.priority <= Priority.P1 }, open.count { it.priority == Priority.P2 })

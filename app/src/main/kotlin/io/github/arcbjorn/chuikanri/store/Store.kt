@@ -41,7 +41,6 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
     private val mutex = Mutex()
     private val generation = AtomicLong(1)
     private val mutable = MutableStateFlow<StoreState>(StoreState.Closed)
-    private var database: BriefDatabase? = null
     private val eraseMarker = File(context.noBackupFilesDir, "erase.pending")
 
     val state: StateFlow<StoreState> = mutable
@@ -49,10 +48,10 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
 
     /** Settings as seen by everyone. Without a database these are the first-run defaults, with capture off. */
     val settings: Flow<AppSettings> = state.flatMapLatest { s ->
-        if (s is StoreState.Open) s.records.dao.settings().map(SettingsCodec::decode) else flowOf(AppSettings())
+        if (s is StoreState.Open) s.records.watch { settings() }.map(SettingsCodec::decode) else flowOf(AppSettings())
     }.distinctUntilChanged()
 
-    suspend fun settingsNow(): AppSettings = openRecords()?.let { SettingsCodec.decode(it.dao.settingsNow()) } ?: AppSettings()
+    suspend fun settingsNow(): AppSettings = openRecords()?.let { r -> r.unlessClosed(AppSettings()) { SettingsCodec.decode(r.dao.settingsNow()) } } ?: AppSettings()
 
     /** Opens an existing store. Never creates one, so the listener alone leaves no trace before opt-in. */
     suspend fun openRecords(): Records? {
@@ -93,7 +92,6 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
             key.fill(0)
             val records = Records(db, salt)
             records.dao.settingsNow()
-            database = db
             mutable.value = StoreState.Open(records, generation.get())
             records
         } catch (_: SQLiteException) {
@@ -141,9 +139,9 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
         eraseMarker.createNewFile()
         before()
         mutex.withLock {
+            val open = mutable.value as? StoreState.Open
             mutable.value = StoreState.Erasing
-            runCatching { database?.close() }
-            database = null
+            runCatching { open?.records?.close() }
             deleteEverything()
             mutable.value = StoreState.FirstRun
         }

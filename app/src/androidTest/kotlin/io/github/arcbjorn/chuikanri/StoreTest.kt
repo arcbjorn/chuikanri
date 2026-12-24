@@ -7,10 +7,17 @@ import io.github.arcbjorn.chuikanri.store.BriefDatabase
 import io.github.arcbjorn.chuikanri.store.Encrypted
 import io.github.arcbjorn.chuikanri.store.StoreProblem
 import io.github.arcbjorn.chuikanri.store.StoreState
+import io.github.arcbjorn.chuikanri.ui.Reader
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -121,6 +128,31 @@ class StoreTest {
         assertEquals(StoreState.FirstRun, store.state.value)
         assertEquals(emptyList<File>(), box.files())
         assertNull(store.openRecords())
+    }
+
+    /** Once crashed the app: a screen opened a query in the moment the database closed. */
+    @Test fun screensThatAreStillReadingSurviveAnErase() = runBlocking {
+        val clock = TestClock()
+        val store = box.store()
+        repeat(12) { round ->
+            val settings = capturing(clock.now)
+            checkNotNull(store.update { settings })
+            val reader = Reader(checkNotNull(store.openRecords()), flowOf(settings), clock) { ZoneOffset.UTC }
+            val screens = List(4) {
+                launch(Dispatchers.Default) {
+                    while (isActive) {
+                        withTimeoutOrNull(3) { reader.today.collect { } }
+                        withTimeoutOrNull(3) { store.settings.collect { } }
+                        reader.messages(listOf("any"), settings)
+                        store.settingsNow()
+                    }
+                }
+            }
+            delay(20L + round)
+            store.erase { }
+            delay(20)
+            screens.forEach { it.cancelAndJoin() }
+        }
     }
 
     @Test fun anInterruptedEraseIsFinishedOnTheNextStart() = runBlocking {

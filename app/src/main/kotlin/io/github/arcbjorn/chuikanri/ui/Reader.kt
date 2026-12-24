@@ -108,23 +108,23 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
     private val ticks: Flow<Tick> = combine(clockTicks, settings) { now, s -> Tick(now, s, Retention.cutoff(now, s.retentionHours)) }
 
     val items: Flow<List<ItemView>> = ticks.flatMapLatest { t ->
-        records.dao.items(t.cutoff).map { rows -> rows.map { view(it, t.now) }.sortedWith(order()) }
+        records.watch { items(t.cutoff) }.map { rows -> rows.map { view(it, t.now) }.sortedWith(order()) }
     }
 
-    val conversations: Flow<List<Conversation>> = ticks.flatMapLatest { t -> records.dao.conversations(t.cutoff).map { rows -> rows.map { it.model() } } }
+    val conversations: Flow<List<Conversation>> = ticks.flatMapLatest { t -> records.watch { conversations(t.cutoff) }.map { rows -> rows.map { it.model() } } }
 
-    val briefs: Flow<List<BriefRow>> = ticks.flatMapLatest { records.dao.briefs(it.cutoff) }
+    val briefs: Flow<List<BriefRow>> = ticks.flatMapLatest { t -> records.watch { briefs(t.cutoff) } }
 
-    fun briefItems(id: Long): Flow<List<String>> = records.dao.briefItems(id)
+    fun briefItems(id: Long): Flow<List<String>> = records.watch { briefItems(id) }
 
     private data class Facts(val observations: Int, val last: Instant?, val counts: List<NamedCount>, val gaps: List<Gap>, val analysis: Instant?)
 
     val today: Flow<Today> = ticks.flatMapLatest { t ->
         // The period starts when capture started, or at the retention limit when that is later.
         val from = maxOf(t.cutoff, t.settings.capture.since ?: t.cutoff)
-        val dao = records.dao
         val facts = combine(
-            dao.observationCount(t.cutoff, t.cutoff), dao.lastEvent(t.cutoff), dao.counts(t.cutoff), dao.coverage(), dao.states(),
+            records.watch { observationCount(t.cutoff, t.cutoff) }, records.watch { lastEvent(t.cutoff) }, records.watch { counts(t.cutoff) },
+            records.watch { coverage() }, records.watch { states() },
         ) { count, last, counts, coverage, states ->
             Facts(
                 count, last, counts,
@@ -155,17 +155,17 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
         )
     }
 
-    fun counts(since: Instant): Flow<Map<String, Int>> = records.dao.counts(since).map { list -> list.associate { it.name to it.total } }
+    fun counts(since: Instant): Flow<Map<String, Int>> = records.watch { counts(since) }.map { list -> list.associate { it.name to it.total } }
 
-    suspend fun messages(ids: List<String>, settings: AppSettings): List<MessageView> {
+    suspend fun messages(ids: List<String>, settings: AppSettings): List<MessageView> = records.unlessClosed(emptyList()) {
         val places = records.dao.allConversations().associate { it.id to it.model() }
-        return records.dao.observationsById(ids, Retention.cutoff(clock.instant(), settings.retentionHours))
+        records.dao.observationsById(ids, Retention.cutoff(clock.instant(), settings.retentionHours))
             .sortedBy { it.eventAt }.mapNotNull { row -> places[row.conversationId]?.let { message(row, it) } }
     }
 
-    suspend fun conversationMessages(id: String, settings: AppSettings): List<MessageView> {
-        val place = records.dao.allConversations().firstOrNull { it.id == id }?.model() ?: return emptyList()
-        return records.dao.conversationObservations(id, Retention.cutoff(clock.instant(), settings.retentionHours)).sortedBy { it.eventAt }.map { message(it, place) }
+    suspend fun conversationMessages(id: String, settings: AppSettings): List<MessageView> = records.unlessClosed(emptyList()) {
+        val place = records.dao.allConversations().firstOrNull { it.id == id }?.model() ?: return@unlessClosed emptyList()
+        records.dao.conversationObservations(id, Retention.cutoff(clock.instant(), settings.retentionHours)).sortedBy { it.eventAt }.map { message(it, place) }
     }
 
     private fun view(row: ItemWithEvidence, now: Instant): ItemView {

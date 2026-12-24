@@ -155,7 +155,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val s = session.value ?: return
         viewModelScope.launch {
             val now = graph.clock.instant()
-            if (s.demo) block(s.records, now) else graph.store.write(s.generation) { block(it, now) }
+            if (s.demo) s.records.unlessClosed(Unit) { block(s.records, now) } else graph.store.write(s.generation) { block(it, now) }
         }
     }
 
@@ -170,7 +170,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         r.dao.putState(StateRow(StateNames.LAST_VIEWED, now.toEpochMilli()))
     }
 
-    suspend fun lastViewed(): Instant? = session.value?.records?.dao?.state(StateNames.LAST_VIEWED)?.let(Instant::ofEpochMilli)
+    suspend fun lastViewed(): Instant? = session.value?.records?.let { r -> r.unlessClosed(null) { r.dao.state(StateNames.LAST_VIEWED) } }?.let(Instant::ofEpochMilli)
 
     fun openInSlack(message: MessageView): Boolean {
         val context = getApplication<Application>()
@@ -253,7 +253,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         askJob = viewModelScope.launch {
             asking.value = true
             try {
-                ask.value = answer(s, text.trim())
+                ask.value = s.records.unlessClosed(null) { answer(s, text.trim()) }
             } finally {
                 asking.value = false
             }

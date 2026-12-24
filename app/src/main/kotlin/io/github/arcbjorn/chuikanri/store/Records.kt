@@ -23,8 +23,8 @@ import io.github.arcbjorn.chuikanri.core.model.Profile
 import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.rank.Claim
 import io.github.arcbjorn.chuikanri.core.rank.Decision
-import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.rank.Decisions
+import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.rank.ItemDeriver
 import io.github.arcbjorn.chuikanri.core.rank.ItemIdentity
 import io.github.arcbjorn.chuikanri.core.rank.Note
@@ -33,6 +33,12 @@ import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
 import io.github.arcbjorn.chuikanri.core.schedule.BriefState
 import io.github.arcbjorn.chuikanri.core.schedule.DueBrief
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
 import java.time.Duration
 import java.time.Instant
@@ -59,6 +65,27 @@ class Records(private val db: BriefDatabase, salt: String) {
     val dao: BriefDao = db.dao()
     private val reconciler = Reconciler(salt)
     private var deriver: Pair<Pair<Profile, ZoneId>, ItemDeriver>? = null
+
+    @Volatile private var closed = false
+
+    /** Screens may still be reading at this moment. They see nothing more, instead of an error. */
+    fun close() {
+        closed = true
+        db.close()
+    }
+
+    /** Watches a query until the database closes. */
+    fun <T> watch(query: BriefDao.() -> Flow<T>): Flow<T> = flow { emitAll(dao.query()) }.catch { if (!closed) throw it }
+
+    /** Runs [block], or returns [otherwise] when the database was closed before or meanwhile. */
+    suspend fun <T> unlessClosed(otherwise: T, block: suspend () -> T): T =
+        if (closed) otherwise else try {
+            block()
+        } catch (e: Exception) {
+            // Closing also cancels running queries. That is not the same as the caller being cancelled.
+            currentCoroutineContext().ensureActive()
+            if (closed) otherwise else throw e
+        }
 
     // Capture
 
