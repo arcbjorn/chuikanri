@@ -121,7 +121,7 @@ class SignalReader(aliases: List<String>) {
         var asksMore = false
         var result = Signals(references = references(own))
 
-        val sentences = Words.sentences(own).map { Phrases.MARKER.replace(it, "") }.filter { it.isNotEmpty() }
+        val sentences = Words.sentences(own).map { Phrases.MARKER.replace(it, "") }.filter { it.isNotEmpty() }.flatMap(::newRequestApart)
         sentences.forEachIndexed { index, sentence ->
             val target = target(sentence, inherited, direct)
             inherited = target
@@ -171,7 +171,7 @@ class SignalReader(aliases: List<String>) {
             // "Thanks @ada, that fixed it" speaks about her. The "you" of the next message can be anybody.
             spokenTo = inherited.takeIf { it.lasts }?.takeIf { it.addressing == Addressing.SELF || it.addressing == Addressing.OTHER }?.let { Signals.SpokenTo(it.addressing, it.name) },
             bare = Phrases.isBare(selfWord.replace(normalized, " ").let { text -> request?.name?.let { text.replace(it, " ", ignoreCase = true) } ?: text }),
-            nudge = if (own.none { it.isLetterOrDigit() }) '?' in own else sentences.size <= 3 && sentences.any(::isNudge) && !asksMore && deadline == null &&
+            nudge = if (own.none { it.isLetterOrDigit() }) '?' in own else sentences.size <= 3 && sentences.any(::isNudge) && !asksMore && deadline == null && !pointsOn(sentences) &&
                 listOf(result.change, result.problem, result.decision, result.proposal, result.upcoming).all { it == null },
             reopens = request == null && result.end == null && sentences.any { Phrases.REOPENS.containsMatchIn(it) },
         )
@@ -180,12 +180,28 @@ class SignalReader(aliases: List<String>) {
     private fun clause(sentence: String, how: Signals.End.How): String =
         sentence.split(PART).map { it.trim() }.firstOrNull { it.isNotEmpty() && end(it, false) == how } ?: sentence
 
+    /** "Ignore that, can you send me the March numbers instead?" takes one thing back and asks for another. */
+    private fun newRequestApart(sentence: String): List<String> {
+        val comma = AFTER_COMMA.find(sentence) ?: return listOf(sentence)
+        val head = sentence.substring(0, comma.range.first)
+        val rest = sentence.substring(comma.range.last + 1)
+        val over = Phrases.WITHDRAWAL.containsMatchIn(head) || Phrases.CALLED_OFF.containsMatchIn(head)
+        return if (over && (Phrases.REQUEST.containsMatchIn(rest) || isQuestion(rest))) listOf(head, rest) else listOf(sentence)
+    }
+
+    /** "Did you see that? The server room is flooded": what follows is the matter, not something that was asked before. */
+    private fun pointsOn(sentences: List<String>): Boolean {
+        val (nudges, others) = sentences.partition(::isNudge)
+        return nudges.all { Phrases.POINTS_ON.containsMatchIn(it) } && others.any { "://" in it || Phrases.named(subjects(it)).isNotEmpty() }
+    }
+
     private fun isNudge(sentence: String) = Phrases.NUDGE.containsMatchIn(GREETING.replace(sentence, "").let { selfLeading.replace(it, "") })
 
     private fun end(sentence: String, withdrawn: Boolean): Signals.End.How? = when {
+        // "Or should we cancel it?"
+        Phrases.QUESTION_MARK.containsMatchIn(sentence) -> null
         withdrawn || Phrases.CALLED_OFF.containsMatchIn(sentence) -> Signals.End.How.WITHDRAWN
         Phrases.UNWANTED.containsMatchIn(sentence) -> Signals.End.How.UNWANTED
-        Phrases.QUESTION_MARK.containsMatchIn(sentence) -> null
         Phrases.ON_MY_SIDE.containsMatchIn(sentence) -> null
         Phrases.PROBLEM_BACK.containsMatchIn(sentence) -> null
         Phrases.HELPED.containsMatchIn(sentence) -> Signals.End.How.HELPED
@@ -264,6 +280,12 @@ class SignalReader(aliases: List<String>) {
     /** "Tell Ada how many it are" turns the request around when Ada is the one who was asked. */
     fun speaksToSelf(text: String): Boolean = selfToldTo.containsMatchIn(Words.normalize(text))
 
+    /** Whether a request is meant for others as well: "@ada and @omar please approve it". */
+    fun asksSeveral(text: String): Boolean {
+        val own = Words.withoutQuotes(Words.normalize(text))
+        return Phrases.EACH.containsMatchIn(own) || AT_NAME.findAll(own).any { !selfWord.matches(it.groupValues[1]) }
+    }
+
     /** True when the message names the user anywhere outside quoted text. */
     fun namesSelf(text: String): Boolean = selfWord.containsMatchIn(Words.withoutQuotes(Words.normalize(text)))
 
@@ -277,7 +299,8 @@ class SignalReader(aliases: List<String>) {
         if (direct || target.addressing != Addressing.SELF || !target.named) return target
         val body = GREETING.replace(sentence, "")
         val absent = selfThirdPerson.containsMatchIn(body) && !Phrases.QUESTION_MARK.containsMatchIn(sentence)
-        val about = absent || selfCredited.containsMatchIn(sentence) || Phrases.THANKS.containsMatchIn(sentence)
+        val thanked = selfCredited.containsMatchIn(sentence) || (Phrases.THANKS.containsMatchIn(sentence) && !selfLeading.containsMatchIn(sentence))
+        val about = absent || thanked
         val to = selfLeading.containsMatchIn(body) || selfAssigned.containsMatchIn(body) || selfTrailing.containsMatchIn(body) || selfLast.containsMatchIn(body) || VOCATIVE.containsMatchIn(body)
         return target.copy(lasts = to && !about)
     }
@@ -310,9 +333,6 @@ class SignalReader(aliases: List<String>) {
         }
         // "Has anyone looked at this?" in a direct message is still a question to its only reader.
         if (!direct && EVERYONE.containsMatchIn(body)) return Target(Addressing.EVERYONE, null, false, "")
-        // "omar can you restart it?"
-        val first = SOMEBODY_CAN_YOU.find(body)?.groupValues?.get(1)?.lowercase()
-        if (inherited.addressing == Addressing.SELF && !direct && first != null && first !in NOT_NAMES && first !in FILLERS) return Target(Addressing.OTHER, first, true, "")
         return inherited.copy(named = false, rest = "")
     }
 
@@ -386,7 +406,11 @@ class SignalReader(aliases: List<String>) {
         )
 
         private val SOMEBODY_CAN_YOU = rx("^(\\p{L}{2,20}),? (?:can|could|would|will|do|did|are|have) you\\b")
-        private val FILLERS = "and but or then else maybe perhaps now how what where when why who which whom whose plus finally lastly later afterwards meanwhile alright guys um uh erm hm otherwise therefore instead besides still even just only until unless because though although as whether how".split(' ').toSet()
+
+        /** "omar can you restart it?" Without the "@" it takes a name that is known from the conversation. "pls can you" looks the same. */
+        fun spokenTo(text: String, people: Set<String>): Signals.SpokenTo? =
+            SOMEBODY_CAN_YOU.find(Words.normalize(text).trimStart())?.groupValues?.get(1)?.lowercase()?.takeIf(people::contains)?.let { Signals.SpokenTo(Addressing.OTHER, it) }
+        private val AFTER_COMMA = Regex("\\s*[,:–—]\\s*|\\s+-+\\s+")
         private val BLOCKED_ON = rx("\\b(?:blocked|stuck|waiting) (?:on|by|for|until)\\b")
         private val COLON = Regex(":\\s+")
         private val PART = Regex("[,;:(]\\s|\\s[–—-]+\\s|\\.{2,}")

@@ -54,11 +54,26 @@ class FollowUpTest {
             can you send me the invoice template?|I have the call at 3, thanks!
             can we get the sales numbers by noon?|thanks!
             when can I have the new contract?|thanks!
+            can you test the login page?|it's merged
+            can you review the slides when they are ready?|the slides are ready
+            can you tell the customer when the refund is done?|the refund is done
+            can you check the export job?|that worked last time
+            can you check the report page?|now it loads forever
+            can you check the export job?|now it runs into a timeout
+            can you sign the contract?|I'll drop it off at your desk
+            can you review the offer?|you can skip that section with the prices
+            can you review #42?|you can ignore that warning, it is old
+            can you review #42?|ignore that warning, it is old
+            can you call the hotel about our booking?|I can't cancel it online
+            can you check the order with the printer?|or should we cancel it?
         """.trimIndent().lines().map { it.split('|') }
         val wrong = cases.flatMap { (ask, next) ->
             listOf(1, 30).filter { items(DM, 0 says ask, it says next).of(0)?.priority != Priority.P1 }.map { "$ask | $next | $it" }
         }
-        check("must stay at the top", wrong)
+        // Half an hour later these would mean that nothing is left to do.
+        val soon = listOf("can you test the login page?" to "I fixed it this morning", "can you sign the contract?" to "I already signed it", "can you review #42?" to "Omar already approved it")
+            .filter { (ask, next) -> items(DM, 0 says ask, 1 says next).of(0)?.priority != Priority.P1 }.map { "$it" }
+        check("must stay at the top", wrong + soon)
         assertEquals(Priority.P1, items(DM, 0 says "can you review the coupon change?", 0 says "thanks for checking!").of(0)?.priority)
     }
 
@@ -72,6 +87,21 @@ class FollowUpTest {
             listOf(ask, 9.from("Omar", "I'll send it to you by mail in a minute")),
             listOf(0.from("Kim", "@ada can you review #42?"), 9.from("Buildbot", "Merged #88")),
             listOf(0.from("Kim", "@ada can you review #42?"), 9.from("Omar", "I fixed #88")),
+            // What was said last was no request, but it is what the answer is for.
+            listOf(ask, 30.from("Lena", "my badge does not open the door"), 32.from("Omar", "I'll take care of it")),
+            listOf(ask, 30.from("Lena", "where is the projector?"), 31.from("Omar", "found it")),
+            listOf(ask, 40.from("Buildbot", "build failed on main"), 45.from("Omar", "fixed")),
+            listOf(ask, 60.from("Kim", "the staging login is broken"), 70.from("Kim", "thanks for the quick fix @omar")),
+            // One of several has done their part.
+            listOf(0.from("Kim", "we need two approvals, @ada and @omar please approve the budget"), 5.from("Omar", "done")),
+            listOf(0.from("Kim", "@omar @ada please send me your hours for November"), 5.from("Omar", "done")),
+            listOf(0.from("Kim", "@ada @omar can you both sign the form?"), 5.from("Omar", "signed")),
+            // Half of it, or something else
+            listOf(0.from("Kim", "@ada can you review the coupon change?"), 3.from("Omar", "the first part is already merged")),
+            listOf(0.from("Kim", "@ada can you review the coupon change?"), 3.from("Omar", "I already reviewed the first half")),
+            listOf(0.from("Kim", "@ada can you send me the invoice template?"), 10.from("Omar", "I sent you the wrong one earlier")),
+            listOf(0.from("Kim", "@ada can you sign the contract?"), 10.from("Omar", "I can check that with legal")),
+            listOf(ask, 10.from("Omar", "I'll take this call, brb")),
         )
         check("must stay at the top", cases.filter { items(CHANNEL, *it.toTypedArray()).of(0)?.priority != Priority.P1 }.map { c -> c.joinToString(" | ") { it.text } })
     }
@@ -92,6 +122,54 @@ class FollowUpTest {
         val channel = items(CHANNEL, 0.from("Kim", "@ada can you restart the export worker?"), 5.from("Omar", "I'm on it. By the way production is down since noon"))
         assertTrue(channel.of(0).over())
         assertTrue("${channel.of(1)?.priority}", channel.of(1)!!.priority <= Priority.P2)
+    }
+
+    @Test fun `news next to an end can be seen when the matter is closed`() {
+        fun visible(c: Conversation, vararg lines: Line) = items(c, *lines).any { item ->
+            item.priority <= Priority.P2 && item.evidence.any { it.observationId == "m${lines.lastIndex}" } &&
+                Decisions.effective(item.priority, item.newsAt, Decision(Status.DONE, T0.plusSeconds(9 * 60)).takeIf { item.evidence.first().observationId == "m0" }, T0.plusSeconds(90_000)).status == Status.OPEN
+        }
+        val cases = """
+            can you review the coupon change?|merged, the release goes out tonight at 8
+            can you check the export job?|works again, turns out the certificate expires on Friday
+            can you check the export job?|now it runs into a timeout
+            can you unlock the invoice folder?|never mind, production is down
+            can you review the coupon change?|all good, can you merge it now?
+            can you send me the February numbers?|ignore that, can you send me the March numbers instead?
+            can you review the coupon change?|did you see that? the server room is flooded
+            can you review the coupon change?|did you see this? https://example.com/incident/77
+        """.trimIndent().lines().map { it.split('|') }
+        check("must be visible", cases.filter { (ask, next) -> !visible(DM, 0 says ask, 60 says next) }.map { it.joinToString(" | ") })
+        assertTrue(visible(DM, 0 says "can you approve the deploy?", 12 says "we're still blocked on the deploy"))
+        assertTrue(visible(CHANNEL, 0.from("Kim", "we decided to hire two people for support"), 900.from("Omar", "we changed our minds, no trip to Berlin in March")))
+        assertTrue(visible(CHANNEL, 0.from("Kim", "@ada can you review the coupon change?"), 60.from("Dana Fox", "merged. I need the budget for next year from everybody by Friday")))
+        assertTrue(items(CHANNEL, 0.from("Kim", "@ada can you restart the export worker?"), 10.from("Omar", "I'm on it. The refunds for the whole of May look wrong to me")).of(1) != null)
+        val march = items(DM, 0 says "can you send me the February numbers?", 20 says "ignore that, can you send me the March numbers instead?")
+        assertTrue(march.of(0).over())
+        assertEquals(Priority.P1 to "can you send me the March numbers instead?", march.of(1)?.let { it.priority to it.summary })
+        val lobby = items(DM, 0 says "can you review the coupon change?", 180 says "friendly reminder\nteam photo at 11 in the lobby")
+        assertTrue(lobby.of(1) != null)
+        assertEquals(listOf("m0"), lobby.of(0)?.evidence?.map { it.observationId })
+    }
+
+    @Test fun `a request next to an end is open`() {
+        for (text in listOf("scrap that\ncan you look at it again?", "scrap that. are you free tomorrow?", "it works again\nare you free tomorrow?"))
+            assertEquals(text, Priority.P1, items(DM, 0 says "can you approve the deploy?", 1 says text).filter { d -> d.evidence.any { it.observationId == "m1" } }.minOf { it.priority })
+    }
+
+    @Test fun `another problem opens nothing again`() {
+        for (text in listOf("production is down again", "the payout job is failing again")) {
+            val items = items(DM, 0 says "can you unlock the invoice folder?", 20 says "works now, thanks", 140 says text)
+            assertTrue(text, items.of(0).over())
+            assertEquals(text, Priority.P2, items.of(2)?.priority)
+        }
+    }
+
+    @Test fun `only a name in front of can you is a name`() {
+        for (word in listOf("pls", "plz", "wait,", "quickly", "kindly")) for (first in listOf("@ada the export is empty", "@ada good morning!"))
+            assertEquals("$word | $first", Owner.SELF, items(CHANNEL, 0.from("Kim", first), 1.from("Kim", "$word can you restart the export worker?")).first { d -> d.evidence.any { it.observationId == "m1" } }.owner)
+        assertEquals(Priority.P1, items(CHANNEL, 0.from("Kim", "@ada good morning! pls can you restart the export worker?")).single().priority)
+        assertEquals(Owner.SELF, items(CHANNEL, 0.from("Kim", "@ada thanks, that helps"), 1.from("Kim", "could you put it into the wiki as well?")).of(1)?.owner)
     }
 
     @Test fun `remarks about something else keep their place`() {
@@ -169,9 +247,9 @@ class FollowUpTest {
             listOf(0.from("Kim", "thanks @ada for the fix"), 1.from("Kim", "we're stuck with the deploy though")),
             listOf(0.from("Kim", "the build is red, cc @ada"), 1.from("Kim", "can you revert your commit?")),
             listOf(0.from("Kim", "talked to @ada, she is fine with the new layout"), 1.from("Kim", "can you merge it then?")),
-            listOf(0.from("Kim", "@ada the export is empty"), 1.from("Kim", "omar can you restart the worker?")),
+            listOf(0.from("Omar", "morning"), 0.from("Kim", "@ada the export is empty"), 1.from("Kim", "omar can you restart the worker?")),
         )
-        check("not meant for Ada", cases.filter { c -> items(CHANNEL, *c.toTypedArray()).any { it.owner == Owner.SELF && it.evidence.first().observationId == "m1" } }.map { c -> c.joinToString(" | ") { it.text } })
+        check("not meant for Ada", cases.filter { c -> items(CHANNEL, *c.toTypedArray()).any { it.owner == Owner.SELF && it.evidence.first().observationId == "m${c.lastIndex}" } }.map { c -> c.joinToString(" | ") { it.text } })
     }
 
     @Test fun `a request and hundreds of reports stay quick and visible`() {
