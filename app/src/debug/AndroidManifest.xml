@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds can also read the synthetic publisher from this repository. -->
+    <queries>
+        <package android:name="io.github.arcbjorn.chuikanri.publisher" />
+    </queries>
+</manifest>

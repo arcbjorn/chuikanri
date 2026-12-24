@@ -1,0 +1,252 @@
+package io.github.arcbjorn.chuikanri.capture
+
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import android.os.Process
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
+import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
+import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
+import io.github.arcbjorn.chuikanri.core.schedule.GapReason
+import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.CoverageRow
+import io.github.arcbjorn.chuikanri.store.Records
+import io.github.arcbjorn.chuikanri.store.Store
+import io.github.arcbjorn.chuikanri.store.StoreState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Decides what may be captured and moves it into the store in order. The gate is a plain in-memory
+ * snapshot, so a callback on the main thread never waits for the database.
+ */
+class CaptureController(
+    private val context: Context,
+    private val store: Store,
+    private val scope: CoroutineScope,
+    private val clock: Clock,
+    private val zone: () -> ZoneId,
+    /** Called with fresh items after each batch, outside the store lock. */
+    private val onDerived: suspend (List<Pair<String, DerivedItem>>, AppSettings, Long) -> Unit,
+) {
+    private class Gate(val generation: Long, val sources: Map<String, Source>, val settings: AppSettings)
+
+    private sealed interface Event {
+        val generation: Long
+        class Post(override val generation: Long, val source: Source, val snapshot: NotificationSnapshot) : Event
+        class Malformed(override val generation: Long) : Event
+    }
+
+    @Volatile private var gate: Gate? = null
+    @Volatile private var listener: CaptureListener? = null
+    private val events = Channel<Event>(QUEUE)
+    private val overflow = AtomicInteger()
+    private val connected = MutableStateFlow(false)
+    private val access = MutableStateFlow(hasAccess())
+    private val checks = MutableStateFlow<Map<String, SourceCheck>>(emptyMap())
+    val links = LiveLinks()
+
+    val sourceChecks: Flow<Map<String, SourceCheck>> = checks
+    val accessGranted: StateFlow<Boolean> = access
+
+    val state: Flow<CaptureState> = combine(store.state, store.settings, connected, access, checks) { s, settings, on, granted, verified ->
+        when {
+            s is StoreState.Unavailable -> CaptureState.STORAGE_UNAVAILABLE
+            !settings.capture.enabled -> CaptureState.OFF
+            settings.capture.paused -> CaptureState.PAUSED
+            !granted -> CaptureState.NO_ACCESS
+            verified[Sources.SLACK_PACKAGE] == SourceCheck.WRONG_SIGNER -> CaptureState.SOURCE_UNVERIFIED
+            !on -> CaptureState.DISCONNECTED
+            else -> CaptureState.LISTENING
+        }
+    }.distinctUntilChanged()
+
+    val component = ComponentName(context, CaptureListener::class.java)
+
+    fun start() {
+        scope.launch { for (first in events) drain(first) }
+        scope.launch { store.settings.collect { refresh(it) } }
+    }
+
+    fun hasAccess(): Boolean =
+        context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(context, CaptureListener::class.java))
+
+    /** Reads the system grant again, for example after returning from system settings. */
+    fun recheckAccess() {
+        access.value = hasAccess()
+        if (access.value && gate != null && listener == null) {
+            runCatching { NotificationListenerService.requestRebind(component) }
+        }
+    }
+
+    // Called by the listener on the main thread
+
+    fun onConnected(service: CaptureListener) {
+        listener = service
+        connected.value = true
+        access.value = true
+        scope.launch {
+            // No store means no opt-in, and then there is nothing to do and nothing to create.
+            store.openRecords() ?: return@launch
+            val settings = store.settingsNow()
+            refresh(settings)
+            openCoverage(settings)
+            catchUp()
+        }
+    }
+
+    fun onDisconnected(service: CaptureListener) {
+        if (listener !== service) return
+        listener = null
+        connected.value = false
+        access.value = hasAccess()
+        links.clear()
+        closeCoverage(GapReason.DISCONNECTED)
+    }
+
+    fun onPosted(sbn: StatusBarNotification) {
+        val open = gate ?: return
+        val source = open.sources[sbn.packageName] ?: return
+        if (sbn.user != Process.myUserHandle()) return
+        submit(open, source, sbn)
+    }
+
+    fun onRemoved(packageName: String, key: String) {
+        // Dismissing a notification says nothing about the message, so nothing stored changes.
+        if (gate?.sources?.containsKey(packageName) == true) links.forget(key)
+    }
+
+    private fun submit(open: Gate, source: Source, sbn: StatusBarNotification) {
+        val snapshot = SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())
+        val event = if (snapshot == null) Event.Malformed(open.generation) else Event.Post(open.generation, source, snapshot)
+        if (events.trySend(event).isFailure) overflow.incrementAndGet()
+        links.remember(sbn, Records.containerId(source.adapter.sourceId, sbn.key))
+    }
+
+    // Gate
+
+    private fun refresh(settings: AppSettings) {
+        val sources = Sources.all.filter { it.enabled(settings) }
+        val results = sources.associate { it.packageName to Sources.verify(context, it) }
+        checks.value = results
+        gate = if (!settings.capture.running) null else {
+            Gate(store.currentGeneration, sources.filter { results[it.packageName] == SourceCheck.VERIFIED }.associateBy { it.packageName }, settings)
+        }
+        if (gate == null) links.clear()
+    }
+
+    /** Closes the gate at once. Used before pausing and erasing, so nothing slips in while settings are saved. */
+    fun shut() {
+        gate = null
+        links.clear()
+    }
+
+    private suspend fun openCoverage(settings: AppSettings) {
+        val now = clock.instant()
+        store.write(store.currentGeneration) { r ->
+            r.dao.closeAbandonedCoverage()
+            if (settings.capture.running) r.dao.insertCoverage(CoverageRow(start = now, aliveAt = now, end = null, endReason = null))
+        }
+    }
+
+    private fun closeCoverage(reason: GapReason) {
+        val now = clock.instant()
+        scope.launch { store.write(store.currentGeneration) { it.dao.closeCoverage(now, reason.name) } }
+    }
+
+    /** Looks at what is still on screen. The reconciler drops anything outside the consent periods. */
+    private fun catchUp() {
+        val open = gate ?: return
+        listener?.active(open.sources.keys)?.sortedBy { it.postTime }?.forEach { sbn ->
+            if (sbn.user == Process.myUserHandle()) submit(open, open.sources.getValue(sbn.packageName), sbn)
+        }
+    }
+
+    // User actions
+
+    suspend fun enable() {
+        val now = clock.instant()
+        val settings = store.update { it.copy(capture = it.capture.start(now)) } ?: return
+        refresh(settings)
+        if (listener != null) openCoverage(settings) else recheckAccess()
+    }
+
+    suspend fun pause() {
+        shut()
+        val now = clock.instant()
+        store.update { it.copy(capture = it.capture.pause(now)) }
+        store.write(store.currentGeneration) { it.dao.closeCoverage(now, GapReason.PAUSED.name) }
+    }
+
+    suspend fun turnOff() {
+        shut()
+        val now = clock.instant()
+        store.write(store.currentGeneration) { it.dao.closeCoverage(now, GapReason.NOT_CAPTURING.name) }
+        store.update { it.copy(capture = it.capture.off()) }
+    }
+
+    // Pipeline
+
+    private suspend fun drain(first: Event) {
+        val batch = ArrayList<Event>(BATCH)
+        batch += first
+        while (batch.size < BATCH) batch += events.tryReceive().getOrNull() ?: break
+        process(batch)
+    }
+
+    private suspend fun process(batch: List<Event>) {
+        val generation = batch.last().generation
+        val settings = gate?.settings ?: return
+        val lost = overflow.getAndSet(0)
+        val derived = store.write(generation) { records ->
+            val now = clock.instant()
+            records.count(SkipReason.QUEUE_FULL.name, lost, now)
+            val touched = LinkedHashSet<String>()
+            for (event in batch) {
+                if (event.generation != generation) continue
+                ingestTwice(records, event, settings)?.let { touched += it }
+            }
+            touched.flatMap { records.derive(it, settings, now, zone()) }
+        } ?: return
+        onDerived(derived, settings, generation)
+    }
+
+    /** A failed write leaves its transaction untouched and message IDs are stable, so trying once more is safe. */
+    private suspend fun ingestTwice(records: Records, event: Event, settings: AppSettings): String? {
+        repeat(2) {
+            try {
+                return ingest(records, event, settings)
+            } catch (_: SQLiteException) {
+                // Counted below when the second attempt fails as well.
+            }
+        }
+        records.count(SkipReason.MALFORMED.name, 1, clock.instant())
+        return null
+    }
+
+    private suspend fun ingest(records: Records, event: Event, settings: AppSettings): String? = when (event) {
+        is Event.Malformed -> {
+            records.count(SkipReason.MALFORMED.name, 1, clock.instant())
+            null
+        }
+        is Event.Post -> records.ingest(event.snapshot, event.source.adapter, settings, clock.instant()).partition
+    }
+
+    private companion object {
+        const val QUEUE = 256
+        const val BATCH = 32
+    }
+}
