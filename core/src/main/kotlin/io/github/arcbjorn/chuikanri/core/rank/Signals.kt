@@ -233,10 +233,13 @@ class SignalReader(aliases: List<String>) {
         /** PR 42, PR#42 and #42 are the same thing to a reader. INC-17 style keys stay as they are. */
         fun references(text: String): Set<String> {
             val found = LinkedHashSet<String>()
-            Regex("(?i)(?:\\b(?:PR|MR|pull request|issue)\\s?[#!]?|(?<![\\p{L}\\p{N}_&])#)(\\d{1,7})\\b").findAll(text).forEach { found += "#" + it.groupValues[1] }
-            Regex("\\b([A-Z][A-Z0-9]{1,9}-\\d{1,8})\\b").findAll(text).forEach { found += it.groupValues[1] }
+            NUMBER.findAll(text).forEach { found += "#" + it.groupValues[1] }
+            KEY.findAll(text).forEach { found += it.groupValues[1] }
             return found
         }
+
+        private val NUMBER = Regex("(?i)(?:\\b(?:PR|MR|pull request|issue)\\s?[#!]?|(?<![\\p{L}\\p{N}_&])#)(\\d{1,7})\\b")
+        private val KEY = Regex("\\b([A-Z][A-Z0-9]{1,9}-\\d{1,8})\\b")
 
         private val GREETING = rx("^(?:(?:hey|hi|hello|yo|good (?:morning|afternoon|evening)|morning|ok|okay|so|also|and|btw|thanks|thank you|quick one|ping|fyi|sorry)\\b(?:\\s*[,!.:–-]+\\s*|\\s+))++")
         private const val PERSON = "@?[\\p{L}][\\p{L}\\p{N}._'-]{1,30}"

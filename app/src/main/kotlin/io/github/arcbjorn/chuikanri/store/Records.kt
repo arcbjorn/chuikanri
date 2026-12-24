@@ -195,9 +195,13 @@ class Records(private val db: BriefDatabase, salt: String) {
         )
         val keep = named.mapTo(HashSet()) { it.first }
         oldItems.map { it.id }.filter { it !in keep }.chunked(CHUNK).forEach { dao.deleteItems(it) }
-        dao.putItems(named.map { (id, item) -> item.row(id) })
-        keep.toList().chunked(CHUNK).forEach { dao.clearEvidence(it) }
-        dao.insertEvidence(named.flatMap { (id, item) -> item.evidence.mapIndexed { i, e -> EvidenceRow(id, e.observationId, e.role, e.quote, i) } })
+        // One message changes one or two items out of thousands. Writing the others again would cost seconds.
+        val before = oldItems.associateBy { it.id }
+        val changed = named.map { (id, item) -> item.row(id) to item.evidence.mapIndexed { i, e -> EvidenceRow(id, e.observationId, e.role, e.quote, i) } }
+            .filter { (row, evidence) -> before[row.id] != row || oldEvidence[row.id].orEmpty().sortedBy { it.position } != evidence }
+        dao.putItems(changed.map { it.first })
+        changed.map { it.first.id }.chunked(CHUNK).forEach { dao.clearEvidence(it) }
+        dao.insertEvidence(changed.flatMap { it.second })
         named
     }
 

@@ -118,15 +118,19 @@ object ItemIdentity {
     data class Existing(val id: String, val evidence: Set<String>)
 
     fun assign(derived: List<DerivedItem>, existing: List<Existing>): List<Pair<String, DerivedItem>> {
-        val free = existing.toMutableList()
+        val citing = HashMap<String, MutableList<Int>>()
+        existing.forEachIndexed { i, e -> e.evidence.forEach { citing.getOrPut(it) { ArrayList() } += i } }
+        val taken = BooleanArray(existing.size)
         return derived.sortedBy { it.firstAt }.map { item ->
             if (item.incidentKey != null) return@map item.incidentKey to item
-            val ids = item.evidence.map { it.observationId }.toSet()
-            val own = Ids.hash("item", item.evidence.first().observationId)
+            // A hash for every item on every message adds up, and most of them have one obvious predecessor.
+            val own by lazy(LazyThreadSafetyMode.NONE) { Ids.hash("item", item.evidence.first().observationId) }
+            val shared = HashMap<Int, Int>()
+            for (id in item.evidence.mapTo(HashSet()) { it.observationId }) citing[id]?.forEach { if (!taken[it]) shared.merge(it, 1, Int::plus) }
             // One message can support two items. The one it started keeps its name, and with it the user's decision.
-            val best = free.maxWithOrNull(compareBy({ e -> e.evidence.count { it in ids } }, { it.id == own }))?.takeIf { e -> e.evidence.any { it in ids } }
-            if (best != null) free.remove(best)
-            (best?.id ?: own) to item
+            val best = shared.keys.singleOrNull() ?: shared.keys.minWithOrNull(compareByDescending<Int> { shared[it] }.thenByDescending { existing[it].id == own }.thenBy { it })
+            if (best != null) taken[best] = true
+            (best?.let { existing[it].id } ?: own) to item
         }
     }
 }

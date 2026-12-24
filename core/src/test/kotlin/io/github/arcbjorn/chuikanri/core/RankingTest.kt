@@ -1,5 +1,8 @@
 package io.github.arcbjorn.chuikanri.core
 
+import kotlin.random.Random
+import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
+import io.github.arcbjorn.chuikanri.core.model.Ids
 import io.github.arcbjorn.chuikanri.core.model.ConversationKind
 import io.github.arcbjorn.chuikanri.core.model.EvidenceRole
 import io.github.arcbjorn.chuikanri.core.model.ItemKind
@@ -377,6 +380,28 @@ class RankingTest {
     @Test(expected = IllegalArgumentException::class) fun `workspaces never share a derivation`() {
         val other = conversation(ConversationKind.DM, "Sam Rivera", "Globex")
         ItemDeriver(PROFILE, PARIS).derive(mapOf(DM to listOf(obs("a")), other to listOf(obs("b", other))))
+    }
+
+    /** The fast version has to choose exactly like this one, or a decision of the user moves to another item. */
+    @Test fun `items keep their names like in the plain version`() {
+        fun plain(derived: List<DerivedItem>, existing: List<ItemIdentity.Existing>): List<String> {
+            val free = existing.toMutableList()
+            return derived.sortedBy { it.firstAt }.map { item ->
+                val ids = item.evidence.map { it.observationId }.toSet()
+                val own = Ids.hash("item", item.evidence.first().observationId)
+                val best = free.maxWithOrNull(compareBy({ e -> e.evidence.count { it in ids } }, { it.id == own }))?.takeIf { e -> e.evidence.any { it in ids } }
+                if (best != null) free.remove(best)
+                best?.id ?: own
+            }
+        }
+        val some = derive(DM, obs("Can you review #42?")).single()
+        repeat(2_000) { seed ->
+            val r = Random(seed)
+            fun evidence() = List(1 + r.nextInt(4)) { "m${r.nextInt(12)}" }.distinct()
+            val derived = List(6) { some.copy(firstAt = T0.plusSeconds(r.nextLong(5)), evidence = evidence().map { Evidence(it, EvidenceRole.PRIMARY, "x") }) }
+            val existing = List(8) { i -> ItemIdentity.Existing(if (r.nextBoolean()) Ids.hash("item", "m$i") else "e$i", evidence().toSet()) }
+            assertEquals("$seed", plain(derived, existing), ItemIdentity.assign(derived, existing).map { it.first })
+        }
     }
 
     @Test fun `what was read is forgotten with its message`() {
