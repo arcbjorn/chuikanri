@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Process
 import android.system.Os
 import android.system.OsConstants
+import androidx.core.graphics.createBitmap
 import io.github.arcbjorn.chuikanri.core.inference.ComputeBackend
 import io.github.arcbjorn.chuikanri.core.inference.Generation
 import io.github.arcbjorn.chuikanri.core.inference.GenerationRequest
@@ -36,7 +37,7 @@ class FakeModelService : ModelService() {
         fun fillMemory() {
             val kept = ArrayList<Bitmap>()
             while (true) {
-                kept += Bitmap.createBitmap(2_048, 2_048, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+                kept += createBitmap(2_048, 2_048).apply { eraseColor(Color.RED) }
                 Thread.sleep(10)
             }
         }
