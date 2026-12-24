@@ -22,6 +22,8 @@ data class Signals(
     val end: End? = null,
     /** Only asks about something that was asked before: "Any news?", "bump". */
     val nudge: Boolean = false,
+    /** Says that something is not over: "Hm no, still locked". */
+    val reopens: Boolean = false,
     val acknowledgment: Boolean = false,
     /** The message says that no action is needed, or answers its own question. */
     val declined: Boolean = false,
@@ -33,18 +35,23 @@ data class Signals(
     /** The person that the last sentence is meant for, when a name says so. */
     val spokenTo: SpokenTo? = null,
 ) {
-    data class End(val sentence: String, val how: How) {
+    /** [clause] is the part of the sentence that says it: "Fixed" in "Fixed, there was a comma too much". */
+    data class End(val sentence: String, val how: How, val clause: String = sentence) {
         enum class How {
             /** Not wanted any more. */
             WITHDRAWN,
             /** Sounds as if it were not wanted any more. */
             UNWANTED,
+            /** The writer does it. It counts when somebody else has asked. */
+            ON_IT,
+            /** The writer hands it over. It counts when somebody else has asked for a thing. */
+            SENDS,
             /** Somebody else does it or did it. */
             TAKEN,
-            /** The same, but only when it does not come from the person who asked. */
-            TAKEN_BY_ANOTHER,
             DONE,
-            /** The answer or the work arrived. */
+            /** The thing that was asked for has arrived. */
+            RECEIVED,
+            /** The work was done, and it was good. */
             HELPED,
             /** Says that something is there. It has to name the same thing as the request. */
             REPORT,
@@ -78,6 +85,9 @@ class SignalReader(aliases: List<String>) {
     /** "..., Ada?" and "both of you, Sam and Ada" */
     private val selfTrailing = Regex(",\\s*(?:@?[\\p{L}][\\p{L}'-]{1,30}(?:,\\s*|\\s+(?:and|or|&)\\s+)){0,4}@?(?:$self)\\s*[?.!]*$", RegexOption.IGNORE_CASE)
     private val reported = "(?:'s\\b|\\s+(?:is|was|has(?! to\\b)|had|said|says|already|did|does|approved|reviewed|mentioned|wants|wanted|asked|merged|fixed|suggested|thinks|will|would|and i|joined|left|found|wrote|told|confirmed|gave|helped)\\b(?!\\s+you))"
+    private val selfLeading = Regex("^@?(?:$self)[\\s,:–-]++", RegexOption.IGNORE_CASE)
+    /** "The export is empty @ada", but not "thanks to @ada" or "cc @ada" */
+    private val selfLast = Regex("(?<!\\b(?:to|with|from|by|for|cc|ask|like|and|per|via|fyi|than|as|of)\\s{1,3})(?<![\\p{L}\\p{N}_.])@(?:$self)\\W*$", RegexOption.IGNORE_CASE)
     private val selfThirdPerson = Regex("^@?(?:$self)$reported", RegexOption.IGNORE_CASE)
 
     /** "@ada" anywhere in a sentence. Slack notifies her because somebody wanted her to see it. */
@@ -108,6 +118,7 @@ class SignalReader(aliases: List<String>) {
         var request: Signals.Asked? = null
         var blocker: Signals.Asked? = null
         var deadline: String? = null
+        var asksMore = false
         var result = Signals(references = references(own))
 
         val sentences = Words.sentences(own).map { Phrases.MARKER.replace(it, "") }.filter { it.isNotEmpty() }
@@ -123,8 +134,9 @@ class SignalReader(aliases: List<String>) {
 
             val form = if (refused || withdrawn || Phrases.SOCIAL.containsMatchIn(sentence)) null else form(sentence, target, direct)
             // "Can you check? No need to hurry" ends nothing. "Scrap that. Can you check the other one?" does.
+            if (form != null && !isNudge(sentence) && !Phrases.isBare(selfWord.replace(sentence, " "))) asksMore = true
             if (form == null && request == null) end(sentence, withdrawn)?.let {
-                if (result.end == null || it == Signals.End.How.WITHDRAWN) result = result.copy(end = Signals.End(sentence, it))
+                if (result.end == null || it == Signals.End.How.WITHDRAWN) result = result.copy(end = Signals.End(sentence, it, clause(sentence, it)))
             }
             val open = form != null && !(answered && form == Signals.Form.QUESTION)
             if (open && better(target, request)) request = Signals.Asked(sentence, target.addressing, target.name, target.named, form, Phrases.isBare(selfWord.replace(sentence, " ")))
@@ -142,35 +154,47 @@ class SignalReader(aliases: List<String>) {
             result = topics(result, sentence, refused)
         }
         if (request == null && blocker == null && result.end == null && Phrases.THANKS.containsMatchIn(own)) {
+            val got = sentences.firstOrNull { Phrases.GOT.containsMatchIn(it) }
             val how = when {
-                sentences.any { Phrases.GOT.containsMatchIn(it) } -> Signals.End.How.DONE
+                got != null -> Signals.End.How.RECEIVED
                 // "Thanks Marco" is meant for somebody else.
                 Phrases.subjects(selfWord.replace(own, " ")).isEmpty() -> Signals.End.How.THANKS
                 else -> null
             }
-            if (how != null) result = result.copy(end = Signals.End(own.trim(), how))
+            if (how != null) result = result.copy(end = Signals.End(got ?: own.trim(), how, got?.split(PART)?.firstOrNull { Phrases.GOT.containsMatchIn(it.trim()) }?.trim() ?: own.trim()))
         }
         return result.copy(
             request = request,
             blocker = blocker,
             deadline = deadline,
             acknowledgment = request == null && blocker == null && isAcknowledgment(own),
-            spokenTo = inherited.takeIf { it.addressing == Addressing.SELF || it.addressing == Addressing.OTHER }?.let { Signals.SpokenTo(it.addressing, it.name) },
-            bare = Phrases.isBare(selfWord.replace(normalized, " ")),
-            nudge = sentences.size <= 2 && sentences.any { Phrases.NUDGE.containsMatchIn(GREETING.replace(it, "")) },
+            // "Thanks @ada, that fixed it" speaks about her. The "you" of the next message can be anybody.
+            spokenTo = inherited.takeIf { it.lasts }?.takeIf { it.addressing == Addressing.SELF || it.addressing == Addressing.OTHER }?.let { Signals.SpokenTo(it.addressing, it.name) },
+            bare = Phrases.isBare(selfWord.replace(normalized, " ").let { text -> request?.name?.let { text.replace(it, " ", ignoreCase = true) } ?: text }),
+            nudge = if (own.none { it.isLetterOrDigit() }) '?' in own else sentences.size <= 3 && sentences.any(::isNudge) && !asksMore && deadline == null &&
+                listOf(result.change, result.problem, result.decision, result.proposal, result.upcoming).all { it == null },
+            reopens = request == null && result.end == null && sentences.any { Phrases.REOPENS.containsMatchIn(it) },
         )
     }
+
+    private fun clause(sentence: String, how: Signals.End.How): String =
+        sentence.split(PART).map { it.trim() }.firstOrNull { it.isNotEmpty() && end(it, false) == how } ?: sentence
+
+    private fun isNudge(sentence: String) = Phrases.NUDGE.containsMatchIn(GREETING.replace(sentence, "").let { selfLeading.replace(it, "") })
 
     private fun end(sentence: String, withdrawn: Boolean): Signals.End.How? = when {
         withdrawn || Phrases.CALLED_OFF.containsMatchIn(sentence) -> Signals.End.How.WITHDRAWN
         Phrases.UNWANTED.containsMatchIn(sentence) -> Signals.End.How.UNWANTED
         Phrases.QUESTION_MARK.containsMatchIn(sentence) -> null
         Phrases.ON_MY_SIDE.containsMatchIn(sentence) -> null
+        Phrases.PROBLEM_BACK.containsMatchIn(sentence) -> null
         Phrases.HELPED.containsMatchIn(sentence) -> Signals.End.How.HELPED
-        Phrases.TAKEN.containsMatchIn(sentence) && !Phrases.REFUSES.containsMatchIn(sentence) -> Signals.End.How.TAKEN
-        Phrases.TAKEN_BY_ANOTHER.containsMatchIn(sentence) && !Phrases.REFUSES.containsMatchIn(sentence) -> Signals.End.How.TAKEN_BY_ANOTHER
+        Phrases.ON_IT.containsMatchIn(sentence) && !Phrases.REFUSES.containsMatchIn(sentence) -> Signals.End.How.ON_IT
+        Phrases.TAKEN.containsMatchIn(sentence) && !Phrases.STILL_OPEN.containsMatchIn(sentence) -> Signals.End.How.TAKEN
+        Phrases.GOT_FROM.containsMatchIn(sentence) && !Phrases.STILL_OPEN.containsMatchIn(sentence) -> Signals.End.How.RECEIVED
         Phrases.DONE.containsMatchIn(sentence) && !Phrases.STILL_OPEN.containsMatchIn(sentence) -> Signals.End.How.DONE
-        Phrases.SOMEBODY_DID.containsMatchIn(sentence) && !Phrases.STILL_OPEN.containsMatchIn(sentence) -> Signals.End.How.DONE
+        Phrases.SOMEBODY_DID.containsMatchIn(sentence) && !Phrases.STILL_OPEN.containsMatchIn(sentence) -> Signals.End.How.TAKEN
+        Phrases.SENDS.containsMatchIn(sentence) && !Phrases.REFUSES.containsMatchIn(sentence) -> Signals.End.How.SENDS
         Phrases.REPORTS.containsMatchIn(sentence) && !Phrases.STILL_OPEN.containsMatchIn(sentence) -> Signals.End.How.REPORT
         else -> null
     }
@@ -243,12 +267,22 @@ class SignalReader(aliases: List<String>) {
     /** True when the message names the user anywhere outside quoted text. */
     fun namesSelf(text: String): Boolean = selfWord.containsMatchIn(Words.withoutQuotes(Words.normalize(text)))
 
-    private data class Target(val addressing: Addressing, val name: String?, val named: Boolean = false, val rest: String = "")
+    private data class Target(val addressing: Addressing, val name: String?, val named: Boolean = false, val rest: String = "", /** Whether the next sentence is still meant for the same person. */ val lasts: Boolean = true)
 
     private fun better(target: Target, current: Signals.Asked?): Boolean =
         current == null || (current.addressing != Addressing.SELF && target.addressing == Addressing.SELF)
 
     private fun target(sentence: String, inherited: Target, direct: Boolean): Target {
+        val target = find(sentence, inherited, direct)
+        if (direct || target.addressing != Addressing.SELF || !target.named) return target
+        val body = GREETING.replace(sentence, "")
+        val absent = selfThirdPerson.containsMatchIn(body) && !Phrases.QUESTION_MARK.containsMatchIn(sentence)
+        val about = absent || selfCredited.containsMatchIn(sentence) || Phrases.THANKS.containsMatchIn(sentence)
+        val to = selfLeading.containsMatchIn(body) || selfAssigned.containsMatchIn(body) || selfTrailing.containsMatchIn(body) || selfLast.containsMatchIn(body) || VOCATIVE.containsMatchIn(body)
+        return target.copy(lasts = to && !about)
+    }
+
+    private fun find(sentence: String, inherited: Target, direct: Boolean): Target {
         val body = GREETING.replace(sentence, "")
         val vocative = VOCATIVE.find(body)
         if (vocative != null) {
@@ -276,6 +310,9 @@ class SignalReader(aliases: List<String>) {
         }
         // "Has anyone looked at this?" in a direct message is still a question to its only reader.
         if (!direct && EVERYONE.containsMatchIn(body)) return Target(Addressing.EVERYONE, null, false, "")
+        // "omar can you restart it?"
+        val first = SOMEBODY_CAN_YOU.find(body)?.groupValues?.get(1)?.lowercase()
+        if (inherited.addressing == Addressing.SELF && !direct && first != null && first !in NOT_NAMES && first !in FILLERS) return Target(Addressing.OTHER, first, true, "")
         return inherited.copy(named = false, rest = "")
     }
 
@@ -348,8 +385,11 @@ class SignalReader(aliases: List<String>) {
             "the", "these", "those", "there", "everything", "nothing", "ptal", "meanwhile", "otherwise", "honestly", "basically", "right", "cool", "perfect",
         )
 
+        private val SOMEBODY_CAN_YOU = rx("^(\\p{L}{2,20}),? (?:can|could|would|will|do|did|are|have) you\\b")
+        private val FILLERS = "and but or then else maybe perhaps now how what where when why who which whom whose plus finally lastly later afterwards meanwhile alright guys um uh erm hm otherwise therefore instead besides still even just only until unless because though although as whether how".split(' ').toSet()
         private val BLOCKED_ON = rx("\\b(?:blocked|stuck|waiting) (?:on|by|for|until)\\b")
         private val COLON = Regex(":\\s+")
+        private val PART = Regex("[,;:(]\\s|\\s[–—-]+\\s|\\.{2,}")
         private val CLAUSE = Regex("[,(]\\s*|\\s[–—-]+\\s+")
         private val LEAD_IN = rx("^(?:(?:hey|hi|hello|morning|so|also|and|but|or|btw|ok|okay|wait|hmm+|um|oh|sorry|quick one|(?:quick|random|dumb|one|another|small)? ?question|just wondering)\\b[\\s,.–-]+)++")
     }
