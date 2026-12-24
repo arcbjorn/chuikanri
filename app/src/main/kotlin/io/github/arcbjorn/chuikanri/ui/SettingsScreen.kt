@@ -162,6 +162,12 @@ private fun HealthPage(model: AppModel, session: Session, s: AppSettings) {
                 OutlinedButton(onClick = { openListenerSettings(context, model.graph.capture.component) }, Modifier.padding(vertical = 8.dp)) { Text("Change or revoke access") }
             }
         }
+        if (Sources.hasTestSource) item {
+            Heading("Debug build")
+            Toggle("Also read the synthetic publisher", "Only this repository's test app, signed with the same key. Release builds do not have this.", s.acceptSyntheticPublisher) { v ->
+                model.update { it.copy(acceptSyntheticPublisher = v) }
+            }
+        }
     }
 }
 

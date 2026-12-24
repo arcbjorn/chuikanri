@@ -22,6 +22,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,8 +57,14 @@ fun PrivateInput(content: @Composable () -> Unit) = InterceptPlatformTextInput(
     content = content,
 )
 
+/** The surface gives every screen readable text colors, also those without a scaffold. */
 @Composable
 fun Root(model: AppModel, unlock: () -> Unit, canUnlock: () -> Boolean) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Screens(model, unlock, canUnlock) }
+}
+
+@Composable
+private fun Screens(model: AppModel, unlock: () -> Unit, canUnlock: () -> Boolean) {
     val state by model.storeState.collectAsStateWithLifecycle()
     val session by model.session.collectAsStateWithLifecycle()
     val settings by model.settings.collectAsStateWithLifecycle()

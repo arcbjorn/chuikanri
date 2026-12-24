@@ -89,6 +89,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     val screens: StateFlow<List<Screen>> = stack
     private val running = MutableStateFlow<Demo.Running?>(null)
     val unlocked = MutableStateFlow(false)
+
+    /** Kept here because the first saved answer creates the store, which rebuilds the screen around it. */
+    val setupStep = MutableStateFlow(0)
     val settings: StateFlow<AppSettings?> = graph.store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val storeState: StateFlow<StoreState> = graph.store.state
 
@@ -228,6 +231,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             stack.value = listOf(Screen.Today)
             ask.value = null
             filters.value = AskFilters()
+            setupStep.value = 0
             import.value = ImportState.Idle
             report.value = null
         }

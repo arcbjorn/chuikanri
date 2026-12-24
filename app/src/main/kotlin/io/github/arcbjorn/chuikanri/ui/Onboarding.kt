@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,20 +40,21 @@ private const val STEPS = 5
 fun Onboarding(model: AppModel, canUnlock: () -> Boolean) {
     val loaded by model.settings.collectAsStateWithLifecycle()
     val s = loaded ?: AppSettings()
-    var step by remember { mutableIntStateOf(0) }
-    BackHandler(step > 0) { step-- }
+    val step by model.setupStep.collectAsStateWithLifecycle()
+    fun go(to: Int) { model.setupStep.value = to }
+    BackHandler(step > 0) { go(step - 1) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         when (step) {
-            0 -> Welcome(model) { step = 1 }
-            1 -> Names(model, s, { step = 0 }) { step = 2 }
-            2 -> Page("What may be captured?", { step = 1 }) {
+            0 -> Welcome(model) { go(1) }
+            1 -> Names(model, s, { go(0) }) { go(2) }
+            2 -> Page("What may be captured?", { go(1) }) {
                 item { Step(2) }
                 item { Body("Everything else is dropped before it is stored. Only a count remains.", Modifier.padding(horizontal = Edge, vertical = 4.dp)) }
-                item { ScopeForm(s.scope, "Continue") { scope -> model.update(narrowing = true) { it.copy(scope = scope) }; step = 3 } }
+                item { ScopeForm(s.scope, "Continue") { scope -> model.update(narrowing = true) { it.copy(scope = scope) }; go(3) } }
             }
-            3 -> Policy(model, s, { step = 2 }) { step = 4 }
-            4 -> Access(model, { step = 3 }) { step = 5 }
-            else -> Finish(model, s, canUnlock) { step = 4 }
+            3 -> Policy(model, s, { go(2) }) { go(4) }
+            4 -> Access(model, { go(3) }) { go(5) }
+            else -> Finish(model, s, canUnlock) { go(4) }
         }
     }
 }
