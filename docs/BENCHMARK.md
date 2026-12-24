@@ -29,13 +29,19 @@ Gemma 4 E2B on 2026-12-24, desktop GPU:
 | | Development, 20 cases | Held out, 12 cases |
 |---|---|---|
 | Valid JSON, raw, with schema | 20 | 12 |
-| Valid JSON, raw, without schema | 13 | not run |
 | Claims | 20 | 12 |
-| Claims rejected for a bad citation | 0 | 0 |
-| Claims corrected by checks | 5 | 4 |
+| Claims rejected for a bad citation | 1 | 0 |
+| Claims corrected by checks | 5 | 3 |
 | False pages | 0 | 0 |
 | Requests to you, rules only | 7 found, 1 missed, 0 wrong | 3 found, 1 missed, 0 wrong |
-| Requests to you, rules and model | 8 found, 0 missed, 0 wrong | 4 found, 0 missed, 0 wrong |
+| Requests to you, rules and model | 7 found, 1 missed, 0 wrong | 4 found, 0 missed, 0 wrong |
+
+The missed request is "Ada has to sign off on it first", which the model gave to somebody else. The rejected claim quoted
+a message with a different name in it. The check compares every quote with the original and threw it away.
+
+An earlier version of these cases used other names and topics. There the model found all 8 development requests and had
+no claim rejected. So a changed name alone can move a figure by one, which shows how little 32 cases can prove.
+Without the schema, that version gave valid JSON in 13 of 20 cases.
 
 Read the held-out column with care. In the first run the model found 3 of 4. The miss exposed a mistake in a check that
 removed the owner of a request, the mistake was fixed, and the table shows the run after that. The cases are therefore no
