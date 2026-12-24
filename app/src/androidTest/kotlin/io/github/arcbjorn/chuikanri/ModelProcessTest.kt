@@ -31,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -97,6 +98,20 @@ class ModelProcessTest {
         }
         assertEquals(ComputeBackend.GPU, host.use(settings) { engine -> engine.generate(ask("hello")); engine.backend })
         assertFalse(host.status.value.gpuFailed)
+    }
+
+    /** From Android 17 on, both processes share one limit. Android must choose the model and not the one that captures. */
+    @Test fun theMemoryLimitEndsTheModelAndNotTheApp() = runBlocking {
+        assumeTrue("this Android limits no memory", "enabled" in shell("am memory-limiter status"))
+        val settings = model()
+        val uid = android.os.Process.myUid()
+        shell("am memory-limiter manual -u $uid 1024MB")
+        try {
+            assertEquals(EngineError.OUT_OF_MEMORY, error(settings, ask("MEMORY", timeout = 90_000)))
+        } finally {
+            shell("am memory-limiter manual -u $uid none")
+        }
+        assertEquals("the next one starts as usual", """{"items":[]}""", host.use(settings) { it.generate(ask("hello")).text })
     }
 
     @Test fun aGpuThatCrashesOrGarblesIsNotUsed() = runBlocking {
