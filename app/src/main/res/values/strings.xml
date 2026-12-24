@@ -3,6 +3,7 @@
     <string name="app_name">Chūi kanri</string>
     <string name="brief_ready">Brief ready</string>
     <string name="unlock_to_read">Unlock to read</string>
+    <string name="open_app">Open</string>
     <plurals name="brief_items">
         <item quantity="one">%d item to look at</item>
         <item quantity="other">%d items to look at</item>
@@ -12,7 +13,7 @@
     <string name="channel_incidents">Incident alerts</string>
     <string name="channel_briefs">Briefs</string>
     <string name="widget_name">Chūi kanri brief</string>
-    <string name="widget_description">Shows that a brief is ready. Counts only if you turn them on.</string>
+    <string name="widget_description">Says when a brief is ready. Shows counts only if you turn them on.</string>
     <plurals name="widget_needs_you">
         <item quantity="one">%d needs you</item>
         <item quantity="other">%d need you</item>

@@ -500,7 +500,7 @@ class LiveTest {
     }
 
     @Test fun theWidgetShowsNoContent() {
-        start { it.copy(alerts = it.alerts.copy(showCounts = false)) }
+        start { it.copy(alerts = it.alerts.copy(showCounts = false), lock = it.lock.copy(enabled = false)) }
         publish("REVIEW")
         until("the message is stored") { texts().size == 1 }
         shell("appwidget grantbind --package ${target.packageName} --user 0")
@@ -523,11 +523,31 @@ class LiveTest {
         }
         fun refresh() = runBlocking { io.github.arcbjorn.chuikanri.widget.BriefWidget.refresh(target) }
         refresh()
-        until("the neutral text is shown") { shown() == "Brief ready|Unlock to read" }
+        until("nothing is announced yet") { shown() == "Chūi kanri|Open" }
+        runBlocking { graph.store.update { it.copy(capture = capturing(graph.clock.instant()).capture) }; graph.refresher.maintain() }
+        until("the brief is announced") { shown() == "Brief ready|Unlock to read" }
         runBlocking { graph.store.update { it.copy(alerts = it.alerts.copy(showCounts = true)) } }
         until("the counts are shown") { shown() == "1 needs you|0 updates" }
         runBlocking { graph.capture.pause() }
-        until("the counts are gone") { shown() == "Brief ready|Unlock to read" }
+        until("the counts are gone") { shown() == "Chūi kanri|Open" }
+        runBlocking { graph.capture.enable() }
+        until("the counts are back") { shown() == "1 needs you|0 updates" }
+        Screen.launch()
+        Screen.tap("Done")
+        until("a decision shows at once") { shown() == "0 need you|0 updates" }
+        Screen.tap("Done, snoozed and dismissed (1)")
+        Screen.tap("Reopen")
+        until("and back") { shown() == "1 needs you|0 updates" }
+        shell("input keyevent HOME")
+        Device.revokeListener()
+        until("lost access clears it") { graph.capture.recheckAccess(); shown() == "Chūi kanri|Open" }
+        Device.allowListener()
+        until("the counts are back") { graph.capture.recheckAccess(); shown() == "1 needs you|0 updates" }
+        val tomorrow = TestClock(Instant.now().plusSeconds(25 * 3600))
+        runBlocking { Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, tomorrow, graph.zone).maintain() }
+        until("expired messages do not count") { shown() == "0 need you|0 updates" }
+        runBlocking { graph.eraseAll() }
+        until("erasing clears it") { shown() == "Chūi kanri|Open" }
         instrumentation.runOnMainSync { host.deleteAppWidgetId(id); host.stopListening() }
         shell("appwidget revokebind --package ${target.packageName} --user 0")
     }

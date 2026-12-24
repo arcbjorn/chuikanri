@@ -26,6 +26,7 @@ import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefRow
 import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.StoreState
+import io.github.arcbjorn.chuikanri.widget.BriefWidget
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -218,7 +219,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val s = session.value ?: return
         viewModelScope.launch {
             val now = graph.clock.instant()
-            if (s.demo) s.records.unlessClosed(Unit) { block(s.records, now) } else graph.store.write(s.generation) { block(it, now) }
+            if (s.demo) s.records.unlessClosed(Unit) { block(s.records, now) } else {
+                graph.store.write(s.generation) { block(it, now) }
+                BriefWidget.refresh(getApplication())
+            }
         }
     }
 
@@ -252,7 +256,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 if (rederive) r.deriveAll(updated, now, graph.zone())
             }
             graph.refresher.reschedule()
-            io.github.arcbjorn.chuikanri.widget.BriefWidget.refresh(getApplication())
+            BriefWidget.refresh(getApplication())
         }
     }
 

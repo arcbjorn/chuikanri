@@ -104,6 +104,7 @@ class Refresher(
         val settings = store.settingsNow()
         val now = clock.instant()
         val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return@withContext
+        BriefWidget.refresh(context)
         if (inFront) return@withContext
         // The fixed briefs remind of everything open. A digest in between only interrupts for something new.
         val material = if (created.due.kind == BriefKind.DIGEST) created.fresh else created.relevant
