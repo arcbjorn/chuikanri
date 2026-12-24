@@ -39,7 +39,7 @@ fun AskScreen(model: AppModel, session: Session) {
     val busy by model.asking.collectAsStateWithLifecycle()
     val filters by model.filters.collectAsStateWithLifecycle()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
-    val conversations by session.reader.conversations.collectAsStateWithLifecycle(emptyList())
+    val conversations by session.conversations.collectAsStateWithLifecycle()
     // Kept in memory only. Leaving the screen forgets what was typed.
     var text by remember { mutableStateOf(result?.question.orEmpty()) }
     var showFilters by remember { mutableStateOf(filters != AskFilters()) }
@@ -56,7 +56,7 @@ fun AskScreen(model: AppModel, session: Session) {
                     TextButton(onClick = { showFilters = !showFilters }) { Text(if (showFilters) "Hide filters" else "Filters") }
                     if (result != null) TextButton(onClick = { text = ""; model.ask.value = null }) { Text("Clear") }
                 }
-                if (showFilters) Filters(filters, settings.retentionHours, conversations.map { it.partition to (it.workspace ?: it.label ?: "Unknown workspace") }.distinctBy { it.first }) { model.filters.value = it }
+                if (showFilters) Filters(filters, settings.retentionHours, conversations.orEmpty().map { it.partition to (it.workspace ?: it.label ?: "Unknown workspace") }.distinctBy { it.first }) { model.filters.value = it }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }

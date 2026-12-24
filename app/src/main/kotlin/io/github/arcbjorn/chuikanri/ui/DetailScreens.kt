@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +33,7 @@ fun ItemScreen(model: AppModel, session: Session, id: String) {
     val now by rememberNow(model.graph.clock)
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
-    val items by session.reader.items.collectAsStateWithLifecycle(null)
+    val items by session.items.collectAsStateWithLifecycle()
     val item = items?.firstOrNull { it.id == id }
     val messages by produceState<List<MessageView>?>(null, item?.evidence, settings.retentionHours) {
         value = item?.let { session.reader.messages(it.evidence.map { e -> e.observationId }, settings) }
@@ -120,13 +121,13 @@ fun ConversationScreen(model: AppModel, session: Session, id: String) {
     val now by rememberNow(model.graph.clock)
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
-    val items by session.reader.items.collectAsStateWithLifecycle(emptyList())
+    val items by session.items.collectAsStateWithLifecycle()
     val messages by produceState<List<MessageView>?>(null, id, items, settings.retentionHours) { value = session.reader.conversationMessages(id, settings) }
     val list = messages
     Page(list?.firstOrNull()?.place?.let(Format::safe) ?: "Conversation", model::back) {
         if (list == null) return@Page
         list.firstOrNull()?.workspace?.let { w -> item { Small(Format.safe(w), Modifier.padding(horizontal = Edge)) } }
-        val here = items.filter { it.conversationId == id }
+        val here = items.orEmpty().filter { it.conversationId == id }
         section("Open", here.filter { it.status == Status.OPEN && it.priority != Priority.P3 }, now, zone, model, settings)
         item { Heading("Captured messages") }
         if (list.isEmpty()) item { Body("Everything from this conversation has expired.", Modifier.padding(horizontal = Edge)) }
@@ -139,17 +140,20 @@ fun BriefScreen(model: AppModel, session: Session, id: Long) {
     val now by rememberNow(model.graph.clock)
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
-    val ids by session.reader.briefItems(id).collectAsStateWithLifecycle(emptyList())
-    val briefs by session.reader.briefs.collectAsStateWithLifecycle(emptyList())
-    val items by session.reader.items.collectAsStateWithLifecycle(emptyList())
-    val brief = briefs.firstOrNull { it.id == id }
+    val ids by remember(id) { session.reader.briefItems(id) }.collectAsStateWithLifecycle(null)
+    val briefs by session.briefs.collectAsStateWithLifecycle()
+    val items by session.items.collectAsStateWithLifecycle()
+    val brief = briefs?.firstOrNull { it.id == id }
     LaunchedEffect(id) { model.briefOpened(id) }
     Page(brief?.let { briefTitle(it.kind) } ?: "Brief", model::back) {
+        val inside = ids ?: return@Page
+        val all = items ?: return@Page
+        if (briefs == null) return@Page
         if (brief == null) {
             item { Body("This brief has expired.", Modifier.padding(Edge)) }
             return@Page
         }
-        grouped(items.filter { it.id in ids }, brief.from, brief.to, now, model, settings, zone)
+        grouped(all.filter { it.id in inside }, brief.from, brief.to, now, model, settings, zone)
     }
 }
 
@@ -158,10 +162,10 @@ fun RangeScreen(model: AppModel, session: Session, range: Screen.Range) {
     val now by rememberNow(model.graph.clock)
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
-    val items by session.reader.items.collectAsStateWithLifecycle(emptyList())
+    val items by session.items.collectAsStateWithLifecycle()
     LaunchedEffect(range) { if (range.by != Screen.Range.By.OPEN) model.markViewed() }
     Page(range.title, model::back) {
-        val list = items.filter {
+        val list = (items ?: return@Page).filter {
             when (range.by) {
                 Screen.Range.By.OPEN -> it.status == Status.OPEN
                 Screen.Range.By.ARRIVAL -> !it.arrivedAt.isBefore(range.from)

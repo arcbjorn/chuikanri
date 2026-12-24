@@ -37,7 +37,7 @@ fun TodayScreen(model: AppModel, session: Session) {
     val graph = model.graph
     val now by rememberNow(graph.clock)
     val zone = graph.zone()
-    val today by session.reader.today.collectAsStateWithLifecycle(null)
+    val today by session.today.collectAsStateWithLifecycle()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
     val capture by graph.capture.state.collectAsStateWithLifecycle(CaptureState.OFF)
     val analysis by graph.analyst.status.collectAsStateWithLifecycle()

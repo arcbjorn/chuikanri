@@ -43,8 +43,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.arcbjorn.chuikanri.R
 import io.github.arcbjorn.chuikanri.store.StoreProblem
 import io.github.arcbjorn.chuikanri.store.StoreState
@@ -157,6 +160,8 @@ private fun Main(model: AppModel, session: Session) {
         model.graph.alerts.cancelAll()
         onStopOrDispose { }
     }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(session, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { session.keepReady() } }
     BackHandler(stack.size > 1, model::back)
     Scaffold(
         topBar = { if (session.demo) DemoBar(model) },

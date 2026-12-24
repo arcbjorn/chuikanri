@@ -30,16 +30,18 @@ import io.github.arcbjorn.chuikanri.store.Records.Companion.deadline
 import io.github.arcbjorn.chuikanri.store.Records.Companion.model
 import io.github.arcbjorn.chuikanri.store.Records.Companion.noteList
 import io.github.arcbjorn.chuikanri.store.Records.Companion.reasonList
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneId
 
 data class ItemView(
     val id: String,
@@ -115,7 +117,7 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
 
     val items: Flow<List<ItemView>> = ticks.flatMapLatest { t ->
         records.watch { items(t.cutoff) }.map { rows -> rows.map { view(it, t.now) }.sortedWith(order()) }
-    }
+    }.flowOn(Dispatchers.Default)
 
     val conversations: Flow<List<Conversation>> = ticks.flatMapLatest { t -> records.watch { conversations(t.cutoff) }.map { rows -> rows.map { it.model() } } }
 
@@ -139,7 +141,7 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             )
         }
         combine(items, facts) { items, f -> today(items, f, from) }
-    }
+    }.flowOn(Dispatchers.Default)
 
     private fun today(items: List<ItemView>, f: Facts, from: Instant): Today {
         val open = items.filter { it.status == Status.OPEN }

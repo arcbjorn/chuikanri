@@ -13,6 +13,7 @@ import io.github.arcbjorn.chuikanri.core.ask.LexicalSearch
 import io.github.arcbjorn.chuikanri.core.ask.QuestionReader
 import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
+import io.github.arcbjorn.chuikanri.core.model.Conversation
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
@@ -23,10 +24,16 @@ import io.github.arcbjorn.chuikanri.model.BenchmarkReport
 import io.github.arcbjorn.chuikanri.model.ImportException
 import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.BriefRow
 import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.StateRow
 import io.github.arcbjorn.chuikanri.store.StoreState
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,10 +41,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.time.Instant
 
 sealed interface Screen {
     data object Today : Screen
@@ -62,7 +69,21 @@ enum class SettingPage(val title: String) {
 }
 
 /** Where a screen reads and writes: the encrypted live store or the in-memory demo. */
-class Session(val reader: Reader, val records: Records, val settings: Flow<AppSettings>, val demo: Boolean, val generation: Long)
+class Session(val reader: Reader, val records: Records, val settings: Flow<AppSettings>, val demo: Boolean, val generation: Long, scope: CoroutineScope) {
+    /**
+     * Null while loading. [keepReady] holds them while the unlocked app is on screen, so moving between
+     * screens never shows an empty page. A few seconds after that they are forgotten.
+     */
+    val today: StateFlow<Today?> = reader.today.ready(scope)
+    val items: StateFlow<List<ItemView>?> = reader.items.ready(scope)
+    val briefs: StateFlow<List<BriefRow>?> = reader.briefs.ready(scope)
+    val conversations: StateFlow<List<Conversation>?> = reader.conversations.ready(scope)
+
+    suspend fun keepReady() = merge(today, items, briefs, conversations).collect { }
+
+    private fun <T : Any> Flow<T>.ready(scope: CoroutineScope): StateFlow<T?> =
+        stateIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0), null)
+}
 
 data class AskResult(
     val question: String,
@@ -98,13 +119,19 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     val settings: StateFlow<AppSettings?> = graph.store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val storeState: StateFlow<StoreState> = graph.store.state
 
+    /** Ends with its session, so that nothing keeps an old database in memory. */
+    private var sessionScope: CoroutineScope? = null
+
     val session: StateFlow<Session?> = combine(graph.store.state, running) { state, demo ->
+        sessionScope?.cancel()
+        val scope = CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext.job))
+        sessionScope = scope
         when {
             demo != null -> {
                 val fixed = flowOf(demo.settings)
-                Session(Reader(demo.records, fixed, graph.clock, graph.zone), demo.records, fixed, true, 0)
+                Session(Reader(demo.records, fixed, graph.clock, graph.zone), demo.records, fixed, true, 0, scope)
             }
-            state is StoreState.Open -> Session(Reader(state.records, graph.store.settings, graph.clock, graph.zone), state.records, graph.store.settings, false, state.generation)
+            state is StoreState.Open -> Session(Reader(state.records, graph.store.settings, graph.clock, graph.zone), state.records, graph.store.settings, false, state.generation, scope)
             else -> null
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)

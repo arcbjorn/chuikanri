@@ -126,7 +126,7 @@ private fun HealthPage(model: AppModel, session: Session, s: AppSettings) {
     val capture by model.graph.capture.state.collectAsStateWithLifecycle(CaptureState.OFF)
     val now by rememberNow(model.graph.clock)
     val zone = model.graph.zone()
-    val today by session.reader.today.collectAsStateWithLifecycle(null)
+    val today by session.today.collectAsStateWithLifecycle()
     Page("Capture and coverage", model::back) {
         item {
             Column(Modifier.padding(horizontal = Edge, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

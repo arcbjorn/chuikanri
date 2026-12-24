@@ -40,14 +40,17 @@ fun BriefingsScreen(model: AppModel, session: Session) {
     val now by rememberNow(graph.clock)
     val zone = graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
-    val briefs by session.reader.briefs.collectAsStateWithLifecycle(emptyList())
-    val items by session.reader.items.collectAsStateWithLifecycle(emptyList())
-    val conversations by session.reader.conversations.collectAsStateWithLifecycle(emptyList())
+    val loadedBriefs by session.briefs.collectAsStateWithLifecycle()
+    val loadedItems by session.items.collectAsStateWithLifecycle()
+    val loadedConversations by session.conversations.collectAsStateWithLifecycle()
     val viewed by produceState<Instant?>(null, session) { value = model.lastViewed() }
     val oldest = Retention.cutoff(now, settings.retentionHours)
     val today = now.atZone(zone).toLocalDate()
     val evening = maxOf(LocalSchedule.on(today.minusDays(1), settings.schedule.closeout, zone), oldest)
     Page("Briefings") {
+        val briefs = loadedBriefs ?: return@Page
+        val items = loadedItems ?: return@Page
+        val conversations = loadedConversations ?: return@Page
         item {
             LinkRow("Morning catch-up", "Since ${Format.moment(evening, now, zone)}") { model.open(Screen.Range("Morning catch-up", evening, now)) }
             val since = maxOf(viewed ?: oldest, oldest)
