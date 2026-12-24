@@ -26,6 +26,7 @@ import io.github.arcbjorn.chuikanri.core.model.ScopeMode
 import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
 import io.github.arcbjorn.chuikanri.core.schedule.AlertSettings
+import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
 import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
@@ -36,6 +37,9 @@ import io.github.arcbjorn.chuikanri.ui.MainActivity
 import io.github.arcbjorn.chuikanri.ui.Reader
 import io.github.arcbjorn.chuikanri.widget.BriefWidgetReceiver
 import io.github.arcbjorn.chuikanri.work.Jobs
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -49,7 +53,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
 
 /** The installed app, the real listener and notifications from a second app. Emulator only. */
 @RunWith(AndroidJUnit4::class)
@@ -235,6 +238,23 @@ class LiveTest {
         val work = WorkManager.getInstance(target)
         for (name in listOf(Jobs.PERIODIC, Jobs.BRIEF)) assertEquals(1, work.getWorkInfosForUniqueWork(name).get().count { !it.state.isFinished })
         assertNull(runBlocking { graph.store.settingsNow().model.file })
+    }
+
+    /** The receiver is started by the system, since the test itself never calls it. */
+    @Test fun aNewTimeZoneMovesTheNextBrief() {
+        val before = shell("getprop persist.sys.timezone").trim()
+        fun next() = WorkManager.getInstance(target).getWorkInfosForUniqueWork(Jobs.BRIEF).get().single { !it.state.isFinished }.nextScheduleTimeMillis
+        fun expected(zone: String) = BriefPlanner.nextWake(Instant.now(), ZoneId.of(zone), runBlocking { graph.store.settingsNow() }.schedule)!!.toEpochMilli()
+        try {
+            shell("cmd alarm set-timezone Europe/Paris")
+            start()
+            until("the brief follows Paris") { abs(next() - expected("Europe/Paris")) < 60_000 }
+            // Half an hour off the full hour, so that no Paris slot can match by accident.
+            shell("cmd alarm set-timezone Asia/Kolkata")
+            until("the brief follows Kolkata") { abs(next() - expected("Asia/Kolkata")) < 60_000 }
+        } finally {
+            shell("cmd alarm set-timezone $before")
+        }
     }
 
     @Test fun theWidgetShowsNoContent() {

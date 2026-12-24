@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Restarts an emulator with a PIN set and checks that data and capture survive.
+# Usage: scripts/restart_test.sh SERIAL, for example emulator-5554. Needs the debug, test and publisher APKs installed.
+set -euo pipefail
+serial=${1:?serial of an emulator}
+[[ $serial == emulator-* ]] || { echo "Emulators only. This sets a PIN and restarts the device."; exit 2; }
+app=io.github.arcbjorn.chuikanri.debug; pin=2468
+on() { adb -s "$serial" shell "$@"; }
+half() { on am instrument -w -e phase "$1" -e class "io.github.arcbjorn.chuikanri.RestartTest#$1" "$app.test/androidx.test.runner.AndroidJUnitRunner" | tee /dev/stderr | grep -q '^OK (1 test)'; }
+wait_for() { local what=$1; shift; for _ in $(seq 60); do "$@" && return; sleep 1; done; echo "FAILED: $what"; exit 1; }
+booted() { [[ $(on getprop sys.boot_completed 2>/dev/null) == 1 ]]; }
+running() { on pidof "$app" > /dev/null; }
+unlocked() { on dumpsys user | grep -q 'State: RUNNING_UNLOCKED'; }
+
+half before
+on locksettings set-pin "$pin"
+trap 'on locksettings clear --old "$pin" > /dev/null' EXIT
+adb -s "$serial" reboot
+adb -s "$serial" wait-for-device
+wait_for "the restart" booted
+sleep 3
+running && { echo "FAILED: the app runs before the first unlock"; exit 1; }
+echo "ok: nothing runs before the first unlock"
+on input keyevent WAKEUP; on wm dismiss-keyguard; sleep 1; on input text "$pin"; on input keyevent ENTER
+wait_for "the unlock" unlocked
+wait_for "Android starting the app again" running
+echo "ok: Android started the app again"
+sleep 3
+on am broadcast --receiver-foreground --include-stopped-packages -a io.github.arcbjorn.chuikanri.publisher.POST \
+    -n io.github.arcbjorn.chuikanri.publisher/.ScenarioReceiver --es scenario ASSIGNED_TO_OTHER > /dev/null
+sleep 3
+half after
+echo "ok: data and capture survived the restart"
