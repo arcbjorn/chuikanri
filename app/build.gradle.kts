@@ -22,7 +22,11 @@ android {
     }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            // The commit a build was made from is nobody else's business, and the same source gives the same file.
+            vcsInfo.include = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
