@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -143,6 +145,8 @@ fun BriefScreen(model: AppModel, session: Session, id: Long) {
     val ids by remember(id) { session.reader.briefItems(id) }.collectAsStateWithLifecycle(null)
     val briefs by session.briefs.collectAsStateWithLifecycle()
     val items by session.items.collectAsStateWithLifecycle()
+    val today by session.today.collectAsStateWithLifecycle()
+    val fyi = remember { mutableStateOf(false) }
     val brief = briefs?.firstOrNull { it.id == id }
     LaunchedEffect(id) { model.briefOpened(id) }
     LaunchedEffect(brief) { if (brief != null) model.seen(brief.from, brief.to) }
@@ -154,7 +158,7 @@ fun BriefScreen(model: AppModel, session: Session, id: Long) {
             item { Body("This brief has expired.", Modifier.padding(Edge)) }
             return@Page
         }
-        grouped(all.filter { it.id in inside }, brief.from, brief.to, now, model, settings, zone)
+        grouped(all.filter { it.id in inside }, brief.from, brief.to, now, model, settings, zone, today, fyi)
     }
 }
 
@@ -164,6 +168,8 @@ fun RangeScreen(model: AppModel, session: Session, range: Screen.Range) {
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
     val items by session.items.collectAsStateWithLifecycle()
+    val today by session.today.collectAsStateWithLifecycle()
+    val fyi = remember { mutableStateOf(false) }
     // Only a list by arrival shows everything that reached this phone in its period.
     LaunchedEffect(range) { if (range.by == Screen.Range.By.ARRIVAL) model.seen(range.from, range.to) }
     Page(range.title, model::back) {
@@ -174,16 +180,18 @@ fun RangeScreen(model: AppModel, session: Session, range: Screen.Range) {
                 Screen.Range.By.SENT -> !it.lastAt.isBefore(range.from) && !it.lastAt.isAfter(range.to)
             }
         }
-        grouped(list, range.from, range.to, now, model, settings, zone)
+        grouped(list, range.from, range.to, now, model, settings, zone, today, fyi)
     }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.grouped(
     list: List<ItemView>, from: Instant, to: Instant, now: Instant, model: AppModel, settings: AppSettings, zone: java.time.ZoneId,
+    today: Today?, fyi: MutableState<Boolean>,
 ) {
     item(key = "period") {
         Column(Modifier.padding(horizontal = Edge)) {
             Body("From ${Format.moment(from, now, zone)} to ${Format.moment(to, now, zone)}. Based on captured notifications.")
+            Basis(today, from, to, now, zone)
             Small("Reading this does not mark anything as done.")
         }
     }
@@ -197,5 +205,5 @@ private fun androidx.compose.foundation.lazy.LazyListScope.grouped(
     }
     section("Needs you", list.filter { it.priority <= Priority.P1 }, now, zone, model, settings)
     section("Requests and changes", list.filter { it.priority == Priority.P2 }, now, zone, model, settings)
-    section("FYI", list.filter { it.priority == Priority.P3 }, now, zone, model, settings)
+    fold("FYI", list.filter { it.priority == Priority.P3 }, fyi.value, { fyi.value = !fyi.value }, now, zone, model, settings)
 }

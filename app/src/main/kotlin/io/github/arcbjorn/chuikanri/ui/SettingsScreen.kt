@@ -160,7 +160,7 @@ private fun HealthPage(model: AppModel, session: Session, s: AppSettings) {
             Column(Modifier.padding(horizontal = Edge)) {
                 val gaps = today?.gaps.orEmpty()
                 if (gaps.isEmpty()) Body("None known.")
-                gaps.forEach { Body("From ${Format.moment(it.from, now, zone)} to ${Format.moment(it.to, now, zone)}: ${it.reason.text.lowercase()}") }
+                gaps.forEach { Body("From ${Format.moment(it.from, now, zone)} to ${Format.moment(it.to, now, zone)}. ${it.reason.text}.") }
                 Small("A phone that was off, or a listener that Android stopped, also leaves gaps. They are never filled in later.", Modifier.padding(top = 8.dp))
             }
         }

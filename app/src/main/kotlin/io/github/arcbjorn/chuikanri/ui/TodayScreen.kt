@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcbjorn.chuikanri.R
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
+import io.github.arcbjorn.chuikanri.core.schedule.Gap
 import io.github.arcbjorn.chuikanri.core.schedule.InferenceState
 import io.github.arcbjorn.chuikanri.core.schedule.StatusText
 import io.github.arcbjorn.chuikanri.core.schedule.TodayFacts
@@ -98,6 +99,21 @@ fun LazyListScope.fold(
     if (open) items(list, key = { "$title-${it.id}" }) { ItemRow(it, now, zone, model, settings.schedule.morning, settings.schedule.closeout) }
 }
 
+/** The same for a part of the kept time. A brief that hides a gap would look complete. */
+@Composable
+fun Basis(t: Today?, from: Instant, to: Instant, now: Instant, zone: ZoneId) {
+    if (t == null) return
+    Small("Last message: ${t.lastEvent?.let { Format.moment(it, now, zone) } ?: "none"}. Last model analysis: ${t.lastAnalysis?.let { Format.moment(it, now, zone) } ?: "none"}.")
+    if (from.isBefore(t.from.minusSeconds(60))) Small("Nothing from before ${Format.moment(t.from, now, zone)} is available")
+    val gaps = t.gaps.filter { it.from.isBefore(to) && it.to.isAfter(from) }
+    gaps.takeLast(3).forEach { GapLine(it, now, zone) }
+    if (gaps.size > 3) Small("${gaps.size - 3} earlier gaps are listed under capture settings")
+}
+
+@Composable
+private fun GapLine(gap: Gap, now: Instant, zone: ZoneId) =
+    Small("Not covered ${Format.moment(gap.from, now, zone)} to ${Format.moment(gap.to, now, zone)}. ${gap.reason.text}.")
+
 /** What this screen is based on, and what it cannot know. */
 @Composable
 fun Basis(t: Today, now: Instant, zone: ZoneId) {
@@ -108,7 +124,7 @@ fun Basis(t: Today, now: Instant, zone: ZoneId) {
         Small("Last model analysis: ${t.lastAnalysis?.let { Format.moment(it, now, zone) } ?: "none"}")
         if (t.hidden > 0) Small("Without a preview: ${t.hidden}")
         if (t.excluded > 0) Small("Outside your scope and not stored: ${t.excluded}")
-        t.gaps.takeLast(3).forEach { Small("Not covered ${Format.moment(it.from, now, zone)} to ${Format.moment(it.to, now, zone)}: ${it.reason.text.lowercase()}") }
+        t.gaps.takeLast(3).forEach { GapLine(it, now, zone) }
         if (t.gaps.size > 3) Small("${t.gaps.size - 3} earlier gaps are listed under capture settings")
         Small("Slack does not notify about everything. Replies you sent and messages you read elsewhere may be missing.", Modifier.padding(top = 6.dp))
     }
