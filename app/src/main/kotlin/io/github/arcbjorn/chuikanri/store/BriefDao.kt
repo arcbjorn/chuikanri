@@ -131,6 +131,7 @@ interface BriefDao {
     @Query("SELECT DISTINCT c.partition FROM observation o JOIN conversation c ON c.id = o.conversationId WHERE o.anchorAt < :cutoff")
     suspend fun partitionsToExpire(cutoff: Instant): List<String>
 
+    @Query("SELECT id FROM observation WHERE anchorAt < :cutoff") suspend fun expired(cutoff: Instant): List<String>
     @Query("DELETE FROM observation WHERE anchorAt < :cutoff") suspend fun deleteExpired(cutoff: Instant): Int
     @Query("DELETE FROM claim WHERE (SELECT COUNT(*) FROM claim_evidence e WHERE e.claimId = claim.id) < citations") suspend fun deleteBrokenClaims()
     @Query("DELETE FROM item WHERE NOT EXISTS (SELECT 1 FROM evidence e WHERE e.itemId = item.id)") suspend fun deleteUnsupportedItems()

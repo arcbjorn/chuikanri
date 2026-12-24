@@ -379,6 +379,14 @@ class RankingTest {
         ItemDeriver(PROFILE, PARIS).derive(mapOf(DM to listOf(obs("a")), other to listOf(obs("b", other))))
     }
 
+    @Test fun `what was read is forgotten with its message`() {
+        val deriver = ItemDeriver(PROFILE, PARIS)
+        deriver.derive(mapOf(DM to listOf(obs("Can you review #42?", id = "m1"), obs("We're blocked.", minute = 1, id = "m2"))))
+        assertEquals(2, deriver.remembered)
+        deriver.forget(listOf("m1", "unknown"))
+        assertEquals(1, deriver.remembered)
+    }
+
     @Test fun `quotes are exact substrings`() {
         for (t in listOf("Ada, can you review #42 today? We’re blocked.", "x".repeat(5000), "Please  check\nthis ﬁle")) {
             derive(DM, obs(t)).forEach { i -> i.evidence.forEach { assertTrue(t.contains(it.quote)) } }

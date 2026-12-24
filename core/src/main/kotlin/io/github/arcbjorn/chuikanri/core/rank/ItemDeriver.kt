@@ -34,6 +34,14 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         override fun removeEldestEntry(eldest: Map.Entry<String, Signals>) = size > 4_000
     }
 
+    /** Readings contain sentences, so they go together with their messages. */
+    fun forget(observationIds: Collection<String>) {
+        readings.keys.removeAll(observationIds.toSet())
+    }
+
+    /** How many readings are kept. For tests. */
+    internal val remembered get() = readings.size
+
     private fun read(o: Observation, c: Conversation): Signals = readings.getOrPut(o.id) { reader.read(o.text, c.kind) }
 
     private class Draft(

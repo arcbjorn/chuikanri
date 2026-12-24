@@ -216,6 +216,7 @@ class Records(private val db: BriefDatabase, salt: String) {
         val cutoff = Retention.cutoff(now, settings.retentionHours)
         val affected = transaction {
             val partitions = dao.partitionsToExpire(cutoff)
+            if (partitions.isNotEmpty()) deriver?.second?.forget(dao.expired(cutoff))
             dao.deleteExpired(cutoff)
             dao.deleteBrokenClaims()
             dao.deleteUnsupportedItems()
@@ -238,6 +239,7 @@ class Records(private val db: BriefDatabase, salt: String) {
         transaction {
             val out = dao.allConversations().filter { ScopeFilter.reject(settings.scope, it.model()) != null }.map { it.id }
             out.chunked(CHUNK).forEach { dao.deleteConversations(it) }
+            deriver = null
             dao.deleteUnsupportedItems()
         }
         deriveAll(settings, now, zone)
