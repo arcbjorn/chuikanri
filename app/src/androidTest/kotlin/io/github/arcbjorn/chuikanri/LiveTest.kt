@@ -297,6 +297,24 @@ class LiveTest {
     private fun refresher(clock: Clock = graph.clock, network: Instant? = null) =
         Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, clock, graph.zone, Timekeeper(clock) { network })
 
+    /** The page was ranked, but the process ended before it was announced. */
+    @Test fun anIncidentThatWasOnlyRankedStillAlerts() {
+        start()
+        runBlocking {
+            graph.store.write(graph.store.currentGeneration) { r ->
+                r.ingest(page(), ADAPTER, r.settingsNow(), graph.clock.instant())
+                r.settle(graph.clock.instant(), graph.zone())
+            }
+            // A new process has a new refresher.
+            refresher().maintain()
+            until("the alert is there") { manager.activeNotifications.size == 1 }
+            manager.cancelAll()
+            refresher().maintain()
+            delay(500)
+            assertEquals("the one after that knows about it", 0, manager.activeNotifications.size)
+        }
+    }
+
     /** Set back by a day and forward again. For a moment, everything stored seems to come from the future. */
     @Test fun aClockThatIsWrongForAMomentDestroysNothing() {
         start()
@@ -341,6 +359,9 @@ class LiveTest {
             delay(500)
             assertEquals("only once", 0, manager.activeNotifications.size)
             records.limit(pages = 1_000_000)
+            graph.refresher.afterCapture(found, settings, generation)
+            delay(500)
+            assertEquals("also when there is room again", 0, manager.activeNotifications.size)
         }
     }
 

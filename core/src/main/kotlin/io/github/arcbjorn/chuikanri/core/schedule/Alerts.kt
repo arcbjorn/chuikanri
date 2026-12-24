@@ -23,7 +23,8 @@ data class AlertSettings(
 enum class AlertVerdict { SEND, NOT_A_PAGE, OFF, PAUSED, ALREADY_SENT, TOO_OLD, QUIET_HOURS }
 
 object AlertPolicy {
-    private val FRESH: Duration = Duration.ofMinutes(30)
+    /** An older page is no news any more. */
+    val FRESH: Duration = Duration.ofMinutes(30)
 
     /** Repeated updates share one alert. A page after a resolution is a new one, and so is its alert. */
     fun key(id: String, item: DerivedItem): String =

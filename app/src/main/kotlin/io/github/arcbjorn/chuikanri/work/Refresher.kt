@@ -46,7 +46,9 @@ class Refresher(
     @Volatile private var lastRound = Instant.EPOCH
     private val planning = Mutex()
     private val running = AtomicInteger()
-    /** Alerts that went out while the phone had no space to note it. */
+    /** The first round after a start has looked for pages that the process before could not announce. */
+    @Volatile private var lookedBack = false
+    /** Alerts of this process. On a full phone this is the only note. */
     private val sent = ConcurrentHashMap.newKeySet<String>()
 
     /** Returns false when work is left that a later run should pick up. */
@@ -112,10 +114,12 @@ class Refresher(
                 time.confirmed()?.let { r.correctTimes(it) }
                 capture.alive(r, clock.instant())
                 val now = time.earliest()
+                if (!lookedBack) r.rankPagesAgain(now.minus(AlertPolicy.FRESH))
                 // Before the cleanup, which ranks as well but tells nobody what it found.
                 late = r.settle(now, zone())
                 r.purge(settings, now, zone())
             }
+            if (purged != null) lookedBack = true
             alert(late, settings, generation)
             purged == true || late.isNotEmpty()
         }
@@ -174,9 +178,9 @@ class Refresher(
             if (verdict(sent = false) != AlertVerdict.SEND) continue
             val key = AlertPolicy.key(id, item)
             // The insert decides who sends, so two batches can never alert for the same incident.
-            val first = store.write(generation) { it.settingsNow().capture.running && it.dao.insertAlert(AlertRow(key, now)) != -1L }
-                // Without space for the note, a page is still a page. After erasing it is none.
-                ?: (generation == store.currentGeneration && sent.add(key))
+            val noted = store.write(generation) { it.settingsNow().capture.running && it.dao.insertAlert(AlertRow(key, now)) != -1L }
+            // Without space for the note, a page is still a page. After erasing it is none.
+            val first = (noted ?: (generation == store.currentGeneration)) && sent.add("$generation $key")
             if (verdict(sent = !first) == AlertVerdict.SEND) alerts.incident(Duration.ofHours(settings.retentionHours.toLong()))
         }
     }

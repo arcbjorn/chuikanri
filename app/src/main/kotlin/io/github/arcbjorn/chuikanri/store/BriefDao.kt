@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.model.StateNames
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -51,6 +52,9 @@ interface BriefDao {
     @Query("DELETE FROM counter WHERE hour > :limit") suspend fun deleteCountersAfter(limit: Instant)
     /** Workspaces whose messages have changed since they were ranked, see [Records.settle]. */
     @Query("SELECT * FROM state WHERE substr(name, 1, length(:prefix)) = :prefix") suspend fun owed(prefix: String = StateNames.OWED): List<StateRow>
+
+    @Query("SELECT DISTINCT c.partition FROM item i JOIN conversation c ON c.id = i.conversationId WHERE i.incidentId IS NOT NULL AND i.priority = :priority AND i.lastAt >= :since")
+    suspend fun partitionsWithIncidents(priority: Priority, since: Instant): List<String>
 
     // Capture
 

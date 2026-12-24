@@ -188,6 +188,13 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
      */
     private suspend fun owe(partitions: Collection<String>) = partitions.forEach { dao.putState(StateRow(StateNames.OWED + it, 0)) }
 
+    /**
+     * The process may have ended after a page was ranked and before it was announced. Ranked once more, it is
+     * announced after all, unless there is a note that it already was.
+     */
+    suspend fun rankPagesAgain(since: Instant) =
+        owe(dao.partitionsWithIncidents(Priority.P0, since).filter { dao.state(StateNames.OWED + it) == null })
+
     /** Ranks everything that has changed since it was last ranked, and returns the items of these workspaces. */
     suspend fun settle(now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> {
         held.value?.let { saveSettings(it) }
