@@ -17,7 +17,7 @@ Settings, Capture and coverage shows counts for each of these cases.
 | Nothing arrives while you use Slack on a computer | Slack holds back mobile notifications while you are active elsewhere | In Slack, Notifications, set mobile notifications to be sent immediately, even if you are active |
 | "The installed Slack app could not be verified" | It is signed with a certificate that Slack did not publish when this was built | Compare with `slack.com/.well-known/assetlinks.json` and update `Sources.kt` |
 | "Your data cannot be opened" | The Keystore key is gone, for example after a restore | Try again. If it stays, the data is lost and only erasing helps. Nothing is deleted without asking. |
-| Briefs come late | Android delays background jobs in Doze | Opening the app catches up. Exact alarms are left out on purpose. |
+| Briefs come late | Android delays background jobs while the phone sleeps | The brief is made at the latest when the screen turns on or the next message arrives. Exact alarms are left out on purpose. |
 | The model fails to import | The message names the reason: hash, format, space or test | See [MODEL.md](MODEL.md) |
 | "Last error: crashed" or "out of memory" | The process of the model ended. Capture is not affected. | The app goes on by itself, on the CPU if it was the GPU. If it keeps happening, use E2B instead of E4B, or remove the model. |
 | "The GPU did not work with this model" | Driver or memory limits | The CPU is used. Try the GPU again after a system update. |

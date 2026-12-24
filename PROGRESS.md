@@ -48,6 +48,9 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - The model has a process of its own, `:model`. Native crashes, hangs and Android's memory limit cannot be caught in code, and they used to end capture as well.
   `ChuiApp` starts nothing there. The process is killed instead of closed, because closing can hang too.
 - One more message must stay cheap: readings are cached, and `Records.derive` writes only what changed. See `LoadTest`.
+- Whatever changes messages, the scope or the profile leaves a note in the same transaction, and `Records.settle` does the ranking that is owed.
+  A process can end between any two steps, and nothing else would ever rank what was already stored.
+- The jobs are not the only thing that makes a brief. `Refresher.catchUp` also runs when the screen turns on and after every message.
 - A model that fails is asked again only in smaller parts, and what stays unread is counted on Today.
 - Similar names count as the same person, but a similar workspace name is only suggested. A wrong guess there would widen the scope.
 - An empty scope is a state of its own. "Listening" while everything is dropped would be a lie.

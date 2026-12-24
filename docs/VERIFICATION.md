@@ -56,6 +56,8 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | A workspace that Slack spells differently is shown and can be taken over without losing stored messages | `LiveTest` |
 | Text that Android or Slack hides is recognized in the language of the phone | `SnapshotReaderTest` |
 | The brief is made on time while the model is still working, and never a second time | `LiveTest`, `RecordsTest` |
+| A message that was stored when the process ended is ranked at the next start, and an incident still alerts. Before, it stayed out of every list. | `RecordsTest`, `LiveTest` |
+| A brief that Android held back is made when the screen turns on | `LiveTest`, with a clock that is moved forward |
 | The model runs in its own process, without access to the database. A native crash, a call that never returns and a driver that garbles text end or replace only the model, and the other messages are read in the same run. | `ModelProcessTest`, with real crashes of a real process and a stand-in for the model |
 | Three busy days: with 6,000 messages stored, one more is ranked in under a second and search reaches the oldest | `LoadTest`. Before, 3,000 messages meant 4 seconds for each new one. |
 | Messages the model could not read are counted. One conversation that makes it fail does not block the others. | `AnalystTest` |
