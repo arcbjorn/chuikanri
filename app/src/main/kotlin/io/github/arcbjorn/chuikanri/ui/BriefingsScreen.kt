@@ -43,7 +43,7 @@ fun BriefingsScreen(model: AppModel, session: Session) {
     val loadedBriefs by session.briefs.collectAsStateWithLifecycle()
     val loadedItems by session.items.collectAsStateWithLifecycle()
     val loadedConversations by session.conversations.collectAsStateWithLifecycle()
-    val viewed by produceState<Instant?>(null, session) { value = model.lastViewed() }
+    val viewed by produceState<Instant?>(null, session) { value = model.lastSeen() }
     val oldest = Retention.cutoff(now, settings.retentionHours)
     val today = now.atZone(zone).toLocalDate()
     val evening = maxOf(LocalSchedule.on(today.minusDays(1), settings.schedule.closeout, zone), oldest)
@@ -52,9 +52,9 @@ fun BriefingsScreen(model: AppModel, session: Session) {
         val items = loadedItems ?: return@Page
         val conversations = loadedConversations ?: return@Page
         item {
-            LinkRow("Morning catch-up", "Since ${Format.moment(evening, now, zone)}") { model.open(Screen.Range("Morning catch-up", evening, now)) }
+            LinkRow("Morning catch-up", "Since ${Format.moment(evening, now, zone)}") { model.open(Screen.Range("Morning catch-up", evening, now, Screen.Range.By.ARRIVAL)) }
             val since = maxOf(viewed ?: oldest, oldest)
-            LinkRow("Since you last looked", if (viewed == null) "You have not opened a briefing yet" else "Since ${Format.moment(since, now, zone)}") {
+            LinkRow("Since you last looked", if (viewed == null) "Everything that is still kept" else "Since ${Format.moment(since, now, zone)}") {
                 model.open(Screen.Range("Since you last looked", since, now, Screen.Range.By.ARRIVAL))
             }
             val open = items.count { it.status == Status.OPEN && it.priority <= Priority.P2 }

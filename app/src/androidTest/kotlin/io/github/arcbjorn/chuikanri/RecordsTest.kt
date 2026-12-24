@@ -226,6 +226,17 @@ class RecordsTest {
         assertEquals(1, r.put("Ada, after the pause", 10, s = paused).stored)
     }
 
+    @Test fun lookingAtAPeriodHidesNothingFromTheListOfNews() = run { r ->
+        val s = settings.copy(retentionHours = 48)
+        fun ago(hours: Long) = start.minus(Duration.ofHours(hours))
+        suspend fun look(from: Long, to: Long) = r.markSeen(ago(from), ago(to), s, clock.now).let { r.lastSeen()?.let { Duration.between(it, start).toHours() } }
+        assertEquals("something older was never shown", null, look(from = 20, to = 10))
+        assertEquals(10L, look(from = 60, to = 10))
+        assertEquals("not beyond what was shown", 4L, look(from = 11, to = 4))
+        assertEquals("three hours in between were not shown", 4L, look(from = 1, to = 0))
+        assertEquals("never backwards", 4L, look(from = 40, to = 20))
+    }
+
     /** With 6 hours of retention, the morning brief is long expired when the next one is due. */
     @Test fun aShortRetentionDoesNotRepeatABrief() = run { r ->
         val short = settings.copy(retentionHours = 6)

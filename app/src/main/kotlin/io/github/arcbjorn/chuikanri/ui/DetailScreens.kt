@@ -145,6 +145,7 @@ fun BriefScreen(model: AppModel, session: Session, id: Long) {
     val items by session.items.collectAsStateWithLifecycle()
     val brief = briefs?.firstOrNull { it.id == id }
     LaunchedEffect(id) { model.briefOpened(id) }
+    LaunchedEffect(brief) { if (brief != null) model.seen(brief.from, brief.to) }
     Page(brief?.let { briefTitle(it.kind) } ?: "Brief", model::back) {
         val inside = ids ?: return@Page
         val all = items ?: return@Page
@@ -163,7 +164,8 @@ fun RangeScreen(model: AppModel, session: Session, range: Screen.Range) {
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
     val items by session.items.collectAsStateWithLifecycle()
-    LaunchedEffect(range) { if (range.by != Screen.Range.By.OPEN) model.markViewed() }
+    // Only a list by arrival shows everything that reached this phone in its period.
+    LaunchedEffect(range) { if (range.by == Screen.Range.By.ARRIVAL) model.seen(range.from, range.to) }
     Page(range.title, model::back) {
         val list = (items ?: return@Page).filter {
             when (range.by) {

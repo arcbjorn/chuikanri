@@ -35,6 +35,7 @@ import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
 import io.github.arcbjorn.chuikanri.core.schedule.BriefState
 import io.github.arcbjorn.chuikanri.core.schedule.DueBrief
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
+import io.github.arcbjorn.chuikanri.model.StateNames
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -276,6 +277,17 @@ class Records(private val db: BriefDatabase, salt: String) {
         val relevant = items.filter { (_, priority) -> priority <= Priority.P2 }.map { it.first }
         MadeBrief(due, relevant.size, relevant.count { !it.arrivedAt.isBefore(due.from) })
     }
+
+    /**
+     * Remembers up to when the user has seen everything. A period that begins after that point leaves
+     * something unseen in between, so it does not move the mark.
+     */
+    suspend fun markSeen(from: Instant, to: Instant, settings: AppSettings, now: Instant) = transaction {
+        val mark = maxOf(lastSeen() ?: Instant.EPOCH, settings.capture.since ?: now, Retention.cutoff(now, settings.retentionHours))
+        if (!from.isAfter(mark) && to.isAfter(mark)) dao.putState(StateRow(StateNames.LAST_VIEWED, to.toEpochMilli()))
+    }
+
+    suspend fun lastSeen(): Instant? = dao.state(StateNames.LAST_VIEWED)?.let(Instant::ofEpochMilli)
 
     // Search
 

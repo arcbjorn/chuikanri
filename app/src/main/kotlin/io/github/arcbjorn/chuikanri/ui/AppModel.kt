@@ -22,11 +22,9 @@ import io.github.arcbjorn.chuikanri.graph
 import io.github.arcbjorn.chuikanri.model.Benchmark
 import io.github.arcbjorn.chuikanri.model.BenchmarkReport
 import io.github.arcbjorn.chuikanri.model.ImportException
-import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefRow
 import io.github.arcbjorn.chuikanri.store.Records
-import io.github.arcbjorn.chuikanri.store.StateRow
 import io.github.arcbjorn.chuikanri.store.StoreState
 import java.time.Duration
 import java.time.Instant
@@ -144,7 +142,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         unlocked.value = true
     }
 
-    fun markViewed() = change { r, now -> r.dao.putState(StateRow(StateNames.LAST_VIEWED, now.toEpochMilli())) }
+    fun seen(from: Instant, to: Instant) = change { r, now -> r.markSeen(from, to, session.value?.settings?.first() ?: return@change, now) }
 
     // Navigation
 
@@ -211,12 +209,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun snooze(id: String, until: Instant) = change { r, now -> r.decide(id, Status.SNOOZED, now, until) }
     fun setPriority(id: String, priority: Priority?) = change { r, now -> r.correctPriority(id, priority, now) }
 
-    fun briefOpened(id: Long) = change { r, now ->
-        r.dao.viewed(id, now)
-        r.dao.putState(StateRow(StateNames.LAST_VIEWED, now.toEpochMilli()))
-    }
+    fun briefOpened(id: Long) = change { r, now -> r.dao.viewed(id, now) }
 
-    suspend fun lastViewed(): Instant? = session.value?.records?.let { r -> r.unlessClosed(null) { r.dao.state(StateNames.LAST_VIEWED) } }?.let(Instant::ofEpochMilli)
+    suspend fun lastSeen(): Instant? = session.value?.records?.let { r -> r.unlessClosed(null) { r.lastSeen() } }
 
     fun openInSlack(message: MessageView): Boolean {
         val context = getApplication<Application>()
