@@ -47,6 +47,10 @@ class AskTest {
         see("Sam Rivera: Review #42")
         gone("Mina Cho: Confirm")
 
+        ask("what does Leo need from me?")
+        see("Leo Brandt: Can you check the ledger export job?")
+        see("A later message may supersede this")
+
         ask("What is due?")
         see("Every open request that names a deadline")
         see("Mina Cho: Confirm the new p95")

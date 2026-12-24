@@ -80,6 +80,7 @@ fun AskScreen(model: AppModel, session: Session) {
         items(r.claims) { line ->
             Column(Modifier.fillMaxWidth().padding(horizontal = Edge, vertical = 6.dp)) {
                 Text(Format.safe(line.text), style = MaterialTheme.typography.bodyLarge)
+                line.detail?.let { Small(Format.safe(it), Modifier.padding(top = 2.dp)) }
                 TextButton(onClick = { model.open(Screen.Sources(line.sources)) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(if (line.sources.size == 1) "Show the source" else "Show ${line.sources.size} sources")
                 }

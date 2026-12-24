@@ -73,7 +73,7 @@ data class AskResult(
     val period: String?,
     val note: String?,
 ) {
-    data class Line(val text: String, val sources: List<String>)
+    data class Line(val text: String, val sources: List<String>, val detail: String? = null)
 }
 
 data class AskFilters(val hours: Int? = null, val partition: String? = null, val person: String = "", val channel: String = "")
@@ -302,7 +302,11 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 (f.person.isBlank() || item.sender?.contains(f.person.trim(), true) == true) &&
                 (f.channel.isBlank() || c?.channel == ScopeFilter.normalizeChannel(f.channel))
         }
-        val lines = all.take(MAX_LINES).map { AskResult.Line((it.sender?.let { n -> "$n: " } ?: "") + it.title, it.evidence.map { e -> e.observationId }) }
+        val lines = all.take(MAX_LINES).map { item ->
+            // "Never mind, sorted" has to be visible here as well, or the answer would be misleading.
+            val detail = listOfNotNull(item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, item.notes.firstOrNull()).joinToString(" ")
+            AskResult.Line((item.sender?.let { "$it: " } ?: "") + item.title, item.evidence.map { it.observationId }, detail.ifEmpty { null })
+        }
 
         val note = listOfNotNull(
             "These people may be waiting. Your replies in Slack are usually not captured.".takeIf { q.intent == Intent.WAITING_ON_ME },

@@ -22,6 +22,7 @@ class AskTest {
             Who might be waiting on me?|WAITING_ON_ME||
             who is waiting on me in #payments|WAITING_ON_ME|payments|
             What do I owe Sam?|WAITING_ON_ME|sam|
+            what does Leo need from me|WAITING_ON_ME|leo|
             What is due today?|DUE||
             which requests are due on Friday|DUE||
             Any deadlines for the ledger this week?|DUE|ledger|
