@@ -13,6 +13,12 @@
     <string name="channel_briefs">Briefs</string>
     <string name="widget_name">Chūi kanri brief</string>
     <string name="widget_description">Shows that a brief is ready. Counts only if you turn them on.</string>
-    <string name="widget_needs_you">%d need you</string>
-    <string name="widget_updates">%d updates</string>
+    <plurals name="widget_needs_you">
+        <item quantity="one">%d needs you</item>
+        <item quantity="other">%d need you</item>
+    </plurals>
+    <plurals name="widget_updates">
+        <item quantity="one">%d update</item>
+        <item quantity="other">%d updates</item>
+    </plurals>
 </resources>

@@ -84,11 +84,11 @@ class BriefWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (counts == null) context.getString(R.string.brief_ready) else context.getString(R.string.widget_needs_you, counts.needsYou),
+                text = if (counts == null) context.getString(R.string.brief_ready) else context.resources.getQuantityString(R.plurals.widget_needs_you, counts.needsYou, counts.needsYou),
                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Medium),
             )
             Text(
-                text = if (counts == null) context.getString(R.string.unlock_to_read) else context.getString(R.string.widget_updates, counts.updates),
+                text = if (counts == null) context.getString(R.string.unlock_to_read) else context.resources.getQuantityString(R.plurals.widget_updates, counts.updates, counts.updates),
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp),
             )
         }

@@ -263,7 +263,7 @@ class LiveTest {
         refresh()
         until("the neutral text is shown") { shown() == "Brief ready|Unlock to read" }
         runBlocking { graph.store.update { it.copy(alerts = it.alerts.copy(showCounts = true)) } }
-        until("the counts are shown") { shown() == "1 need you|0 updates" }
+        until("the counts are shown") { shown() == "1 needs you|0 updates" }
         runBlocking { graph.capture.pause() }
         until("the counts are gone") { shown() == "Brief ready|Unlock to read" }
         instrumentation.runOnMainSync { host.deleteAppWidgetId(id); host.stopListening() }
