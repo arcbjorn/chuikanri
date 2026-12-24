@@ -50,6 +50,12 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
     val busy: Boolean get() = mutex.isLocked
     val importer = ModelImporter(ErasableFiles.models(context))
 
+    /** Deletes every model except [active], with what the runtime has prepared for it, and whatever an interrupted import left. */
+    fun clean(active: String?) {
+        importer.clean(active)
+        ErasableFiles.modelCache(context).listFiles()?.filter { it.name != active }?.forEach { it.deleteRecursively() }
+    }
+
     fun file(settings: ModelSettings): File? = settings.file?.let { File(ErasableFiles.models(context), it) }?.takeIf { it.isFile }
 
     /** @throws EngineException when no usable backend is left. */
@@ -75,7 +81,8 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
         engine?.let { if (it.alive && loadedPath == file.path && !(preferCpu && it.backend == ComputeBackend.GPU)) return it }
         unload()
         if (!hasMemory()) throw EngineException(EngineError.OUT_OF_MEMORY)
-        val cache = ErasableFiles.modelCache(context).apply { mkdirs() }.path
+        // One for each file, so that it can go together with its model.
+        val cache = File(ErasableFiles.modelCache(context), file.name).apply { mkdirs() }.path
         val gpuBroken = mutable.value.gpuFailed
         val order = if (preferCpu || gpuBroken) listOf(ComputeBackend.CPU) else listOf(ComputeBackend.GPU, ComputeBackend.CPU)
         var last = EngineException(EngineError.LOAD_FAILED)
@@ -164,6 +171,7 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
             if (!passed && candidate.file != current.file) withContext(NonCancellable) {
                 close()
                 staged.file.delete()
+                File(ErasableFiles.modelCache(context), staged.file.name).deleteRecursively()
             }
         }
         if (!passed) throw ImportException(ImportProblem.TEST_FAILED)

@@ -78,7 +78,7 @@ class Graph(
         scope.launch {
             store.openRecords()
             // What an interrupted import left behind. Without a readable store nobody knows which file is in use.
-            if (store.state.value !is StoreState.Unavailable) host.importer.clean(store.settingsNow().model.file)
+            if (store.state.value !is StoreState.Unavailable) host.clean(store.settingsNow().model.file)
             refresher.maintain()
         }
         app.registerReceiver(

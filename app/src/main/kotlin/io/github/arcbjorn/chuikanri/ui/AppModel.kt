@@ -429,7 +429,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 // An erase during the copy wins. The generation moved on, so this is refused.
                 val saved = graph.store.update(generation) { it.copy(model = model) }
                 if (saved != null) import.value = ImportState.Done
-                graph.host.importer.clean(graph.store.settingsNow().model.file)
+                graph.host.clean(graph.store.settingsNow().model.file)
             } catch (e: ImportException) {
                 import.value = ImportState.Failed(e.problem.text)
             } finally {
@@ -447,7 +447,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             graph.store.update { it.copy(model = ModelSettings()) } ?: return@launch
             graph.host.close()
             // This also makes room, should the phone be full.
-            graph.host.importer.clean(null)
+            graph.host.clean(null)
             graph.store.write(graph.store.currentGeneration) { it.settle(graph.clock.instant(), graph.zone()) }
         }
     }

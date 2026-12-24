@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri
 
+import io.github.arcbjorn.chuikanri.store.ErasableFiles
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
@@ -68,6 +69,24 @@ class ImporterTest {
         assertEquals(listOf("old.litertlm"), dir.list()!!.toList())
         import { """{"items":[{"kind":"request","summary":"Review PR 7","owner":"self","deadline_text":"today","evidence":[{"id":"n1","quote":"please review PR 7 today"}]}]}""" }
         assertEquals("the old one stays until the choice is saved", 2, dir.list()!!.size)
+    }
+
+    /** What the runtime prepares for a model can be large, and nothing else in the app shows it. */
+    @Test fun whatWasPreparedForAModelGoesWithIt() {
+        val cache = ErasableFiles.modelCache(box)
+        val host = ModelHost(box, CoroutineScope(Dispatchers.Default)) { _, _, _, path -> File(path, "prepared").writeText("x"); ScriptedEngine { "ready" } }
+        runBlocking {
+            for (name in listOf("one.litertlm", "two.litertlm")) {
+                File(dir.apply { mkdirs() }, name).writeText("model")
+                host.use(ModelSettings(name, "One", "00")) { }
+            }
+            host.close()
+        }
+        assertEquals(2, cache.list()!!.size)
+        host.clean("two.litertlm")
+        assertEquals(listOf("two.litertlm") to listOf("two.litertlm"), dir.list()!!.toList() to cache.list()!!.toList())
+        host.clean(null)
+        assertEquals(0 to 0, dir.list()!!.size to cache.list()!!.size)
     }
 
     @Test fun cancellingTheTestRemovesTheModel() = runBlocking {
