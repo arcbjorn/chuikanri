@@ -84,13 +84,12 @@ class SlackAdapter(override val sourceId: String = "slack") : SourceAdapter {
         if (channel != null) {
             val before = label.substring(0, channel.range.first).trim()
             val thread = threadWord.containsMatchIn(before)
-            val sender = Regex("^(.{1,80}?) in$").find(before)?.groupValues?.get(1)
-                ?: Regex("^(.{1,80}?) (replied|mentioned) ", RegexOption.IGNORE_CASE).find(before)?.groupValues?.get(1)
+            val sender = personBefore.find(before)?.groupValues?.get(1)?.trim()
             return Place(
                 kind = if (thread) ConversationKind.THREAD else ConversationKind.CHANNEL,
                 channel = channel.groupValues[1].lowercase(),
                 label = label,
-                sender = sender?.takeUnless { threadWord.containsMatchIn(it) },
+                sender = sender?.takeUnless { notAPerson.containsMatchIn(it) },
             )
         }
 
@@ -100,12 +99,25 @@ class SlackAdapter(override val sourceId: String = "slack") : SourceAdapter {
             s.isGroupConversation == true && several -> Place(ConversationKind.GROUP_DM, null, label, null)
             // A group without a "#" could be a private channel. Say so instead of guessing.
             s.isGroupConversation == true -> Place(ConversationKind.UNKNOWN, null, label, null)
-            structured && !several && others.all { it.equals(label, ignoreCase = true) } ->
+            structured && others.size <= 1 && others.all { samePerson(label, it) } ->
                 Place(ConversationKind.DM, null, label, label)
             // A bare title may be a person, a private channel or a workspace name.
             else -> Place(ConversationKind.UNKNOWN, null, label, if (structured) null else label.takeIf { others.isEmpty() })
         }
     }
+
+    /**
+     * The title may show a full name and the message a short one, or "Rivera, Sam", or a status behind the name.
+     * A title with several people must not pass, because "you" would then mean any of them.
+     */
+    private fun samePerson(title: String, sender: String): Boolean {
+        val a = nameParts(title)
+        val b = nameParts(sender)
+        if (a.isEmpty() || b.isEmpty()) return title.equals(sender, ignoreCase = true)
+        return a == b || (!severalPeople.containsMatchIn(title) && (a.containsAll(b) || b.containsAll(a)))
+    }
+
+    private fun nameParts(name: String) = name.lowercase().split(notInName).filterTo(HashSet()) { it.isNotEmpty() }
 
     private fun conversation(s: NotificationSnapshot, place: Place, onlyWorkspace: String?): Conversation {
         val reported = s.subText?.trim()?.takeIf {
@@ -134,6 +146,12 @@ class SlackAdapter(override val sourceId: String = "slack") : SourceAdapter {
     private companion object {
         val channelName = Regex("(?<![\\p{L}\\p{N}_])#([\\p{L}\\p{N}][\\p{L}\\p{N}._-]{0,79})")
         val threadWord = Regex("\\b(thread|replied|reply)\\b", RegexOption.IGNORE_CASE)
+
+        /** "Sam Rivera in", "Sam Rivera mentioned you in", "Sam Rivera replied to a thread in". */
+        val personBefore = Regex("^(.{1,80}?) (?:(?:replied|mentioned|posted|sent|wrote)\\b.*|in)$", RegexOption.IGNORE_CASE)
+        val notAPerson = Regex("\\b(thread|repl(?:y|ies|ied)|messages?|mentions?|notifications?|activity)\\b|^(?:you|someone)\\b|^\\d", RegexOption.IGNORE_CASE)
+        val severalPeople = Regex("[,&+]|\\b(?:and|others?)\\b", RegexOption.IGNORE_CASE)
+        val notInName = Regex("[^\\p{L}\\p{M}\\p{N}]+")
 
         /** "Sam Rivera: text". One to four capitalized words, so "Note: x" style prose is handled by the caller's rules. */
         val senderPrefix = Regex("^(\\p{Lu}[\\p{L}\\p{N}.'’_-]{0,30}(?: \\p{Lu}[\\p{L}\\p{N}.'’_-]{0,30}){0,3}): (?=\\S)")

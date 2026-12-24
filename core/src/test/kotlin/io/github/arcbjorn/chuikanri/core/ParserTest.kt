@@ -41,6 +41,32 @@ class ParserTest {
         assertEquals(ConversationKind.UNKNOWN, parsed(snapshot(message("x"), title = "launch", group = true)).conversation.kind)
     }
 
+    /** Nobody has published how Slack fills these fields, so close variants must not change what a conversation is. */
+    @Test fun `a direct message is recognized in close variants of a name`() {
+        fun kind(title: String, sender: String, group: Boolean = false) =
+            parsed(snapshot(message("x", sender = sender), title = title, group = group)).conversation.kind
+        for ((title, sender) in listOf(
+            "Sam Rivera" to "Sam Rivera", "Sam Rivera" to "sam rivera", "Sam Rivera" to "Sam", "Sam" to "Sam Rivera", "Rivera, Sam" to "Rivera, Sam",
+            "Rivera, Sam" to "Sam Rivera", "Sam Rivera (she/her)" to "Sam Rivera", "Sam Rivera \uD83C\uDF34" to "Sam Rivera", "Sam Rivera" to "sam.rivera",
+            "José Núñez" to "José Núñez", "佐藤 健" to "佐藤 健",
+        )) assertEquals("$title / $sender", ConversationKind.DM, kind(title, sender))
+        // Several people, a private channel or a workspace name. "You" is not only the user there.
+        for ((title, sender) in listOf("Sam, Dana" to "Sam", "Sam & Dana" to "Sam", "Sam and Dana" to "Sam", "Sam +2" to "Sam", "Sam and 2 others" to "Sam", "launch" to "Sam", "Acme" to "Sam Rivera")) {
+            assertEquals("$title / $sender", ConversationKind.UNKNOWN, kind(title, sender))
+        }
+        assertEquals(ConversationKind.UNKNOWN, kind("Sam", "Sam", group = true))
+    }
+
+    @Test fun `words around a channel name are not a person`() {
+        fun sender(title: String) = parsed(snapshot(message("x", sender = null), title = title, group = true)).entries.single().sender
+        assertEquals("Sam Rivera", sender("Sam Rivera in #payments"))
+        assertEquals("Sam Rivera", sender("Sam Rivera mentioned you in #payments"))
+        assertEquals("Sam Rivera", sender("Sam Rivera replied to a thread in #payments"))
+        for (title in listOf("#payments", "New message in #payments", "New mention in #payments", "Thread in #payments", "2 new messages in #payments", "Message in #payments", "You were mentioned in #payments", "New reply in #payments")) {
+            assertNull(title, sender(title))
+        }
+    }
+
     @Test fun `plain fields fall back cautiously`() {
         val p = parsed(plain("Sam Rivera", "Can you look?"))
         assertEquals(ConversationKind.UNKNOWN, p.conversation.kind)
