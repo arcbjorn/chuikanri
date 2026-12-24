@@ -97,6 +97,19 @@ class ConversationTest {
         assertEquals(listOf(1, 1), apart.map { it.evidence.size })
     }
 
+    @Test fun `a new matter is not lost behind the request before it`() {
+        val ask = 0 says "can you review the coupon change?"
+        for (text in listOf(
+            "free at 4?", "still stuck on the webhook signature thing, nothing I try works and you wrote that part",
+            "If you have ten minutes this afternoon I'd really appreciate a second pair of eyes on the ledger query, it returns duplicates",
+        )) for (gap in listOf(1, 30)) {
+            val items = items(DM, ask, gap says text).mine()
+            assertEquals("$text $gap", setOf("m0", "m1"), items.map { it.evidence.first().observationId }.toSet())
+        }
+        // This one is about the request.
+        assertEquals(1, items(DM, ask, 1 says "could you look at it today?").mine().size)
+    }
+
     @Test fun `a pause or another person ends a thought`() {
         val later = items(DM, 0 says "the office is closed on Friday by the way", 90 says "can you review the coupon change?")
         assertEquals(setOf("m1"), later.mine().single().sources)
@@ -163,6 +176,19 @@ class ConversationTest {
         val thread = conversation(ConversationKind.THREAD, "payments")
         for (text in listOf("I'll have a look too", "can't do it, sorry", "good question", "not my area")) {
             assertEquals(text, 1, items(thread, 0.from("Kim", "@ada can you restart the export worker?"), 3.from("Omar", text)).mine().size)
+        }
+    }
+
+    @Test fun `news about something else settles nothing`() {
+        for (text in listOf(
+            "usability test results are in: nobody finds the invoice download. 7 people, 0 found it",
+            "please ignore the alert you just got, I was testing the pager",
+            "Looking for two more engineers who'd like to join interviews this autumn. No experience needed, I'll train you.",
+            "I was asking myself why the test is slow, then I saw I have started it two times, haha",
+            "ada showed me the trick with the replay tool, saved me half a day",
+        )) {
+            val item = items(CHANNEL, 0.from("Kim", "@ada can you review the coupon change?"), 30.from("Kim", text)).first { "m0" in it.sources }
+            assertEquals(text, Priority.P1, item.priority)
         }
     }
 

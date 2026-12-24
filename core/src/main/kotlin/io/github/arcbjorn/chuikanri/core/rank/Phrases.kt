@@ -55,13 +55,16 @@ internal object Phrases {
     /** Credit and good wishes. A change that is mentioned along the way is not the point of such a message. */
     val PRAISE = rx("\\b(?:thanks|thank you|thx|kudos|congrats|congratulations|well done|shout-?out|props|(?:great|nice|good|amazing|awesome|wonderful) (?:work|job|catch)|works like a charm)\\b")
 
-    val WITHDRAWAL = rx("^(?:oh |ok |okay |actually,? |ah,? |oops,? )?(?:never ?mind|nvm|scratch that|ignore (?:that|this|my|me)|disregard|please (?:ignore|disregard)|sorted\\b|all (?:good|sorted|set)(?: now)?\\b|no longer needed|already (?:sorted|handled|resolved)|(?:sorry,? )?wrong (?:chat|channel|person|window))")
+    val WITHDRAWAL = rx("^(?:oh |ok |okay |actually,? |ah,? |oops,? )?(?:never ?mind|nvm|scratch that|ignore (?:that|this|my|me)|disregard|please (?:ignore|disregard)\\b(?! (?:the|any|all)\\b)|sorted\\b|all (?:good|sorted|set)(?: now)?\\b|no longer needed|already (?:sorted|handled|resolved)|(?:sorry,? )?wrong (?:chat|channel|person|window))")
 
     // The end of a matter. Thanks alone says little, because people also thank in advance.
 
     /** The person who asked does not want it any more. */
-    val CALLED_OFF = rx(
-        "(?<!don't |not |never )\\b(?:scrap|forget|drop|cancel|skip|ignore) (?:it|that|this|about (?:it|that|this))\\b(?! (?:on|in|at|to|with|for|here|there)\\b)|\\b(?:he|she|they|i|we|customer|client)(?:'ve| have| has)? changed (?:his|her|their|my|our) minds?\\b" +
+    val CALLED_OFF = rx("(?<!don't |not |never )\\b(?:scrap|forget|drop|cancel|skip|ignore) (?:it|that|this|about (?:it|that|this))\\b(?! (?:on|in|at|to|with|for|here|there)\\b)")
+
+    /** Probably the same, if it is about the same thing. "No experience needed" is not. */
+    val UNWANTED = rx(
+        "\\b(?:he|she|they|i|we|customer|client)(?:'ve| have| has)? changed (?:his|her|their|my|our) minds?\\b" +
             "|\\b(?:no|not|isn't|aren't|nothing) (?:[\\w-]+ ){0,2}?(?:needed|necessary)\\b(?! (?:before|until|till|today|yet|right))|\\bno longer (?:needed|necessary|relevant)\\b|\\bno need (?:to (?!rush|hurry|panic|stress)|for\\b|any ?more|now)" +
             "|\\b(?:don't|do not|didn't|doesn't) (?:need|want|bother|have to|worry about)\\b[^.!?]{0,30}\\b(?:any ?more|after all)\\b",
     )
@@ -69,7 +72,7 @@ internal object Phrases {
     /** Somebody else does it, or did it, also when the person who asked says so. */
     val TAKEN = rx(
         "\\b(?:i'm|im|i am|is|are|we're) (?:already )?on it\\b|^on it\\b|\\bi(?:'ll|ll| will| can)(?: just| gladly| quickly)? (?:take|do|get|handle|grab|fix|cover|sort) (?:it|that|this|them|these|those|care)\\b(?![^.!?]{0,30}\\b(?:if|too|as well|also|once|when|tomorrow|unless|with you|together|after|then)\\b)" +
-            "|\\b(?:took|has|did|does) it\\b(?=\\W*$|\\W+(?:already|now|thanks))|\\b(?:helped me|walked me through|got (?:it|them|one) from)\\b|\\b(?:beat you to it|by myself|myself|by itself|on its own)\\b",
+            "|\\b(?:took|has|did|does) it\\b(?=\\W*$|\\W+(?:already|now|thanks))|\\b(?:helped me|walked me through|got (?:it|them|one) from)\\b|\\b(?:beat you to it|by itself|on its own)\\b|\\b(?:do|did|done|fix|fixed|take|took|handle|handled|send|sent|get|got|solve|solved|make|made)\\b[^.!?]{0,30}\\bmyself\\b",
     )
 
     private const val FINISHED = "merged|approved|reviewed|signed|sent|fixed|solved|restarted|answered|ordered|booked|paid|uploaded|closed|sorted|resolved|settled|shipped|deployed|received"
@@ -86,7 +89,7 @@ internal object Phrases {
     /** It is done or answered. Such a sentence needs no subject. */
     val DONE = rx(
         "^$LEAD(?:$FINISHED)\\b|\\b(?:and|is|are|got|been|has|have) (?:now |already |just )*(?:merged|solved|sorted|resolved|settled|taken care of)\\b" +
-            "|\\bfound (?:it|them|one|the (?:answer|reason|cause|problem|mistake|bug))\\b|\\b(?:figured|worked|sorted) (?:it|that|this|them) out\\b|\\bgot (?:it|them|that) (?:working|to work|sorted|fixed|running)\\b|\\ball (?:sorted|done|set)\\b(?! (?:for|to|with|on|except)\\b)" +
+            "|(?<!\\d )\\bfound (?:it|them|one|the (?:answer|reason|cause|problem|mistake|bug))\\b|\\b(?:figured|worked|sorted) (?:it|that|this|them) out\\b|\\bgot (?:it|them|that) (?:working|to work|sorted|fixed|running)\\b|\\ball (?:sorted|done|set)\\b(?! (?:for|to|with|on|except)\\b)" +
             "|\\b(?:solved|fixed|sorted) (?:it|that|them)\\b|\\b(?:that|this|it|which|restarting|a restart) (?:worked|did it|did the trick|helped|was it)\\b" +
             "|\\b(?:$RUNS|(?:it's|its|is|are|everything|all|came) (?:back|gone|good|fine|ok|okay|normal|clear)) (?:now|again|perfectly|like a charm|as before)\\b|\\bback to normal\\b|\\bnow (?:it|they|that|this|everything|all) (?:$RUNS)\\b|\\b(?:it|they|payment|order|mail|email) (?:just )?(?:went|came|got) through\\b" +
             "|\\b(?:we're|we are|i'm|i am) (?:all )?(?:good|set|sorted)\\b(?! (?:to|for|with|on|at|in)\\b)|\\bi can (?:log ?in|open|access|see|connect|print|edit|reach|use)\\b[^.!?]{0,20}\\b(?:now|again)\\b",
@@ -97,7 +100,7 @@ internal object Phrases {
     /** The answer or the work arrived, and it was good. */
     val HELPED = rx(
         "\\byour (?:comments?|feedback|review|notes|input|help|answer|tips?|advice|explanation|suggestions?|hint|fix) (?:(?:was|were|is|are|really|so|very|super|all) ){0,3}(?:helped|helpful|useful|great|perfect|gold|spot on|worked|right|brilliant|excellent)\\b" +
-            "|\\bthat(?:'s| is| was) (?:exactly |all |just )?(?:what )?(?:i|we) (?:needed|need|wanted|was looking for|were looking for)\\b|\\b(?:that|this|which) (?:answers|explains)\\b|\\b(?:life ?saver|you saved|saved me|saved my)\\b" +
+            "|\\bthat(?:'s| is| was) (?:exactly |all |just )?(?:what )?(?:i|we) (?:needed|need|wanted|was looking for|were looking for)\\b|\\b(?:that|this|which) (?:answers|explains)\\b|\\b(?:life ?saver|you saved)\\b" +
             "|\\b(?:thanks|thank you|thx|ty|cheers)\\b[^?.!]{0,30}\\bfor (?:the |your )?(?:(?:quick|fast|super|thorough|detailed|great) )*(?:review|approval|answer|reply|check|reviewing|approving|fix|fixing|sending|feedback|signature|signing|checking|sorting|explanation|explaining)\\b(?! (?:in advance|tomorrow|later))",
     )
     /** Together with thanks: whoever asked has it now. */
@@ -106,13 +109,14 @@ internal object Phrases {
     /** Says that something is there or finished. It ends a matter only when both name the same thing. */
     val REPORTS = rx("\\b(?:is|are|'s|'re) (?:now |all |already )?(?:here|there|back|done|ready|up|complete|finished|green|clear|gone)\\b|\\b(?:arrived|(?:just |now )(?:saw|see|noticed|got|found)|answers?|answered)\\b")
     val ON_MY_SIDE = rx("\\b(?:on|from|at) my (?:side|end|part)\\b")
-    val REFUSES = rx("\\b(?:can't|cannot|couldn't|won't|unable|not)\\b|n't\\b")
-    val STILL_OPEN = rx("\\b(?:not|n't|never|still|but|except|only|unless|until|waiting|missing|once|if)\\b|n't\\b")
+    val REFUSES = rx("\\b(?:can't|cannot|couldn't|won't|unable|not|nobody|no one)\\b|n't\\b")
+    val STILL_OPEN = rx("\\b(?:not|n't|never|nobody|no one|none|still|but|except|only|unless|until|waiting|missing|once|if)\\b|n't\\b")
 
     val NUDGE = rx("^(?:\\W*\\?+|bump\\w*|ping|(?:any|some) (?:news|update|updates|progress|luck|thoughts|word)(?: (?:on|about|with|from) (?:this|that|it|here|your side))?|(?:gentle |friendly |quick |just a )*(?:reminder|nudge|ping)|did you (?:get|have) (?:a )?(?:chance|time)(?: to (?:look|check|see)(?: at)?(?: (?:it|this|that))?)?|(?:have|did) you (?:seen?|get|got|read) (?:this|that|it|my message)|still (?:need|waiting)(?: (?:for|on))? (?:this|that|it))\\W*$")
 
-    /** "With coffee please" goes on with what was said right before. */
-    val GOES_ON = rx("^(?:with|without|for|on|in|by|before|after|until|at|or|if|because|like|to|from|ideally|preferably|only|just)\\b")
+    /** "With coffee please" goes on with what was said right before. "If you have a minute, the ledger query is odd" does not. */
+    fun goesOn(text: String) = Words.tokens(text).size <= 5 && GOES_ON.containsMatchIn(text)
+    private val GOES_ON = rx("^(?:with|without|for|on|in|by|before|after|until|at|or|if|because|like|to|from|ideally|preferably|only|just)\\b")
     val ONE_MORE = rx("^\\W*(?:\\d[).:]|(?:and |oh |ah )*(?:also|another|one more|second|next|besides|btw|by the way|unrelated|separately|plus)\\b)")
 
     /** Words that every message may contain and that name no subject. */
@@ -129,6 +133,9 @@ internal object Phrases {
     private val PLAIN_REQUESTS = (
         "take give look looking check checking help review approve confirm answer reply respond advise read handle fix share send decide sort eyes hand thoughts thought idea ideas opinion feedback input live realistic bring back put pick turn"
         ).split(' ').toSet()
+    /** A request without a subject that belongs to what was said right before. "Free at four?" is a matter of its own. */
+    fun belongsToLast(text: String) = pointsBack(text) || Words.tokens(text).let { t -> t.isEmpty() || t.any { it in PLAIN_REQUESTS } }
+
     private val POINTS_BACK = rx("\\b(?:it|this|that|them|these|those|one)\\b(?! (?:morning|afternoon|evening|week|month|year|sprint|quarter|time|way))")
 
     fun pointsBack(text: String) = POINTS_BACK.containsMatchIn(text)

@@ -97,8 +97,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val around = ArrayList<Draft>()
 
         /** "The export is empty again … can you have a look?" Both parts are captured words, in the order they were written. */
-        fun withSubject(): String {
-            val subject = around.maxByOrNull { Phrases.subjects(it.text).size.coerceAtMost(ENOUGH_WORDS) } ?: return summary
+        fun withSubject(reader: SignalReader): String {
+            val subject = around.maxByOrNull { reader.subjects(it.text).size.coerceAtMost(ENOUGH_WORDS) } ?: return summary
             val parts = listOf(this, subject).sortedBy { it.firstOwn }.map { d ->
                 val name = d.sender?.takeIf { d === subject && !wroteSame(d) }
                 (if (name != null) "$name: " else "") + excerpt(d.summary, SUMMARY / 2)
@@ -136,9 +136,6 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
 
         fun wroteSame(d: Draft) = sender != null && sender.equals(d.sender, ignoreCase = true)
 
-        /** What everything behind this item is about. */
-        fun subjects(): Set<String> = evidence.flatMapTo(HashSet()) { Phrases.subjects(it.quote) }
-
         /** Takes over another request, which has no item of its own afterwards. */
         fun join(d: Draft, role: EvidenceRole) {
             cite(d, role, news = true)
@@ -158,7 +155,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val all = conversations.flatMap { (c, list) -> read(c, list) }.sortedWith(compareBy(ORDER) { it.o })
         val (incidentItems, consumed) = incidents(all)
         val drafts = all.groupBy { it.c.id }.values.flatMap { group ->
-            conversation(group.filter { s -> consumed[s.o.id]?.let { byRule -> asksMe(s, byRule) } ?: true }, group)
+            conversation(group.filter { s -> consumed[s.o.id]?.let { byRule -> asksMe(s, byRule) } ?: true }, group, claims)
         }
         merge(claims, drafts, all)
         return incidentItems + drafts.map { it.finish() }
@@ -242,21 +239,21 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
 
     // Ordinary messages
 
-    private fun conversation(messages: List<Seen>, everything: List<Seen>): List<Draft> {
+    private fun conversation(messages: List<Seen>, everything: List<Seen>, claims: List<Claim>): List<Draft> {
         val drafts = ArrayList<Draft>()
         for (s in messages) {
             if (attach(s, s.reading, drafts)) continue
             drafts += draft(s, s.reading)
         }
-        gather(drafts)
+        gather(drafts, claims.filter { it.owner == Owner.SELF && (it.kind == ItemKind.REQUEST || it.kind == ItemKind.BLOCKER) }.groupBy { it.evidence.first().observationId })
         val own = everything.filter { it.o.fromSelf }.maxOfOrNull { it.o.eventAt }
         drafts.filter { it.action && it.owner == Owner.SELF }.forEach { d ->
             if (own != null && own.isAfter(d.askedAt)) d.notes += Note(NoteCode.OWN_MESSAGE)
         }
         for (d in drafts) {
             val how = d.ended ?: continue
-            d.reasons.add(0, Reason(if (how == Signals.End.How.WITHDRAWN) ReasonCode.WITHDRAWN else ReasonCode.SETTLED))
-            if (how == Signals.End.How.WITHDRAWN) d.notes += Note(NoteCode.MAY_BE_SUPERSEDED)
+            d.reasons.add(0, Reason(if (how in OFF) ReasonCode.WITHDRAWN else ReasonCode.SETTLED))
+            if (how in OFF) d.notes += Note(NoteCode.MAY_BE_SUPERSEDED)
             if (d.priority < Priority.P2) d.priority = Priority.P2
         }
         val ambiguous = messages.filter { it.o.identity == Identity.AMBIGUOUS }.map { it.o.id }.toSet()
@@ -341,8 +338,10 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             }
         }
         val blocker = read.blocker
+        // "Still stuck on the webhook, and you wrote that part" is a matter of its own.
+        val own = blocker?.addressing == Addressing.SELF && !read.bare
         if (request == null && blocker != null && blocker.addressing != Addressing.OTHER) {
-            val target = earlier { it.owner == Owner.SELF && related(it, read) && within(it.lastAt, o.eventAt, Duration.ofMinutes(15)) }
+            val target = earlier { it.owner == Owner.SELF && related(it, read) && within(it.lastAt, o.eventAt, Duration.ofMinutes(15)) && (!own || reader.subjects(o.text).any(subjects(it)::contains)) }
             if (target != null) {
                 target.add(o, EvidenceRole.SUPPORTING, quote(o.text, blocker.sentence))
                 if (target.reasons.none { it.code == ReasonCode.BLOCKED }) target.reasons += Reason(ReasonCode.BLOCKED)
@@ -358,14 +357,17 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
      * request explain it and have no item of their own then, except decisions and incidents. A message that says
      * a matter is over goes to the request that it means.
      */
-    private fun gather(drafts: MutableList<Draft>) {
+    private fun gather(drafts: MutableList<Draft>, asked: Map<String, List<Claim>>) {
         val gone = HashSet<Draft>()
         /** Only the newest ones, or a busy channel would compare every message with every request. */
         val asks = ArrayDeque<Draft>()
         fun explain(ask: Draft, remarks: List<Draft>) {
             for (r in remarks) {
                 // What is worth knowing keeps its place, unless it is clearly the subject. A bot reports many things in a row.
-                val same = r.kind != ItemKind.DECISION && r.kind != ItemKind.INCIDENT && (r.priority > Priority.P2 || ask.bare || Phrases.subjects(r.text).let { words -> ask.subjects().any(words::contains) })
+                val words = reader.subjects(r.text)
+                // The model reads this remark as a request, and not as part of this one.
+                val apart = asked[r.evidence.first().observationId].orEmpty().any { claim -> claim.evidence.none { it.observationId == ask.evidence.first().observationId } }
+                val same = !apart && r.kind != ItemKind.DECISION && r.kind != ItemKind.INCIDENT && (r.priority > Priority.P2 || ask.bare || subjects(ask).any(words::contains))
                 if (same) gone += r
                 // It must not vanish in an item that the user already closed. With a place of its own it cannot.
                 ask.cite(r, news = same)
@@ -388,7 +390,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 val over = end?.let { ended(d, it, asks) }
                 if (over != null) {
                     over.ended = end.how
-                    over.cite(d, if (end.how == Signals.End.How.WITHDRAWN) EvidenceRole.SUPERSEDES else EvidenceRole.RESOLUTION, news = false)
+                    over.cite(d, if (end.how in OFF) EvidenceRole.SUPERSEDES else EvidenceRole.RESOLUTION, news = false)
                     if (!d.action) {
                         if (d.kind != ItemKind.DECISION) gone += d
                         ask?.let { explain(it, waiting) }
@@ -413,7 +415,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                     last == null -> { explain(d, waiting.asReversed()); ask = d }
                     // "Got a minute?" and then the matter itself
                     last.bare && !d.bare -> { explain(d, waiting.asReversed()); join(d, last, EvidenceRole.CONTEXT); ask = d }
-                    waiting.isEmpty() && (d.bare || Phrases.GOES_ON.containsMatchIn(d.summary)) -> join(last, d, EvidenceRole.CONTEXT)
+                    waiting.isEmpty() && (d.bare && Phrases.belongsToLast(d.text) || Phrases.goesOn(d.text)) -> join(last, d, EvidenceRole.CONTEXT)
                     d.bare -> { explain(d, waiting.asReversed()); ask = d }
                     else -> {
                         val (before, after) = waiting.partition { closer(it, last, d) }
@@ -432,7 +434,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             val earlier = drafts.subList(0, i).asReversed().asSequence().takeWhile { within(it.lastAt, d.firstAt, LATER) }.filter { it !in gone && !it.small }
             val own = earlier.firstOrNull { it.wroteSame(d) && it.owner != Owner.OTHER }
             when {
-                own?.action == true -> {
+                own?.action == true -> if (Phrases.belongsToLast(d.text)) {
                     join(own, d, EvidenceRole.FOLLOW_UP)
                     own.notes += Note(NoteCode.REPEATED)
                     own.ended = null
@@ -443,7 +445,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             }
         }
         drafts.removeAll(gone)
-        drafts.forEach { if (it.action && (it.bare || reader.isShort(it.summary))) it.summary = it.withSubject() }
+        drafts.forEach { if (it.action && (it.bare || reader.isShort(it.summary))) it.summary = it.withSubject(reader) }
     }
 
     /** Finds the request that a message ends, or null when that is not clear. It is only marked as settled, never closed. */
@@ -452,14 +454,17 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val open = drafts.filter { it.ended == null && !it.askedAt.isAfter(d.firstOwn) }
         val own = open.filter { it.wroteSame(d) }
         val others = if (d.c.kind == ConversationKind.DM) emptyList() else open.filter { !it.wroteSame(d) && within(it.lastAt, d.firstAt, LATER) }
-        val words = Phrases.subjects(d.text)
-        fun shared(ask: Draft) = ask.subjects().count(words::contains)
+        val words = reader.subjects(d.text)
+        // Somebody who reports more than a few words about something else does not mean this request.
+        val short = reader.subjects(end.sentence).size <= FEW_WORDS
+        fun shared(ask: Draft) = subjects(ask).count(words::contains)
         fun named(asks: List<Draft>) = asks.filter { shared(it) > 0 }.maxWithOrNull(compareBy<Draft> { shared(it) }.thenBy { it.askedAt })
         return when (end.how) {
             Signals.End.How.WITHDRAWN -> named(own) ?: own.lastOrNull { within(it.lastAt, d.firstAt, LATER) && (it.references.isEmpty() || d.references.isEmpty()) }
-            Signals.End.How.TAKEN -> named(own + others) ?: (own + others).maxByOrNull { it.askedAt }
-            Signals.End.How.TAKEN_BY_ANOTHER -> named(others) ?: others.maxByOrNull { it.askedAt }
-            Signals.End.How.DONE -> named(own + others) ?: (own + others).singleOrNull()?.takeIf { words.size <= FEW_WORDS }
+            Signals.End.How.UNWANTED -> named(own) ?: own.singleOrNull()?.takeIf { words.size <= FEW_WORDS && within(it.lastAt, d.firstAt, LATER) }
+            Signals.End.How.TAKEN -> named(own + others) ?: (own + others).maxByOrNull { it.askedAt }?.takeIf { short }
+            Signals.End.How.TAKEN_BY_ANOTHER -> named(others) ?: others.maxByOrNull { it.askedAt }?.takeIf { short }
+            Signals.End.How.DONE -> named(own + others) ?: (own + others).singleOrNull()?.takeIf { short }
             Signals.End.How.HELPED -> named(own) ?: own.lastOrNull()
             Signals.End.How.REPORT -> named(own + others)
             // Thanks after a question mean an answer. After "can you" they may only mean that somebody promised it.
@@ -467,11 +472,14 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         }
     }
 
+    /** What everything behind an item is about. */
+    private fun subjects(d: Draft): Set<String> = d.evidence.flatMapTo(HashSet()) { reader.subjects(it.quote) }
+
     /** Whether a remark between two requests of the same person belongs to the first one. */
     private fun closer(remark: Draft, first: Draft, second: Draft): Boolean {
-        val words = Phrases.subjects(remark.text)
-        val before = first.subjects().count(words::contains)
-        val after = second.subjects().count(words::contains)
+        val words = reader.subjects(remark.text)
+        val before = subjects(first).count(words::contains)
+        val after = subjects(second).count(words::contains)
         return if (before != after) before > after else !Phrases.pointsBack(second.summary)
     }
 
@@ -627,7 +635,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             burst = s.burst, bare = request != null && read.bare, form = request?.form, end = read.end.takeIf { !o.fromSelf },
             due = deadline ?: read.deadline?.takeIf { !o.fromSelf }?.let { deadline(it, o) },
             firstOwn = o.eventAt, firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, newsAt = o.capturedAt, arrivedAt = o.capturedAt, text = o.text, versions = mutableSetOf(o.id),
-            declined = read.declined || read.end?.how == Signals.End.How.WITHDRAWN,
+            declined = read.declined || read.end?.how in OFF,
             small = read.acknowledgment || o.fromSelf,
         )
     }
@@ -647,10 +655,15 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         for (claim in claims) {
             val cited = claim.evidence.mapTo(LinkedHashSet()) { it.observationId }
             val target = cited.flatMap { citing[it].orEmpty() }.distinct().sorted().map { drafts[it] }
-                .filter { it.c.id == claim.conversationId }.minByOrNull { it.priority } ?: continue
+                .filter { it.c.id == claim.conversationId }
+                .minWithOrNull(compareBy({ !fits(claim, it) }, { it.evidence.first().observationId !in cited }, { it.priority })) ?: continue
             merge(claim, target, cited.mapNotNull { position[it] }.sorted().map { all[it] })
         }
     }
+
+    /** Several items can cite one message. The claim is about the one of its kind. */
+    private fun fits(claim: Claim, d: Draft) =
+        claim.kind == d.kind || d.kind == ItemKind.FYI || (d.action && (claim.kind == ItemKind.REQUEST || claim.kind == ItemKind.BLOCKER))
 
     private fun merge(claim: Claim, target: Draft, sources: List<Seen>) {
         val claimsAction = claim.kind == ItemKind.REQUEST || claim.kind == ItemKind.BLOCKER
@@ -723,6 +736,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         /** "Fixed the typo" may end a request that does not mention it. A sentence with more to say is about something else. */
         private const val FEW_WORDS = 3
         private const val MOST_ASKS = 40
+        private val OFF = setOf(Signals.End.How.WITHDRAWN, Signals.End.How.UNWANTED)
         /** More words than this do not make a remark a better explanation. */
         private const val ENOUGH_WORDS = 5
         private val ASK = Regex("\\bask", RegexOption.IGNORE_CASE)

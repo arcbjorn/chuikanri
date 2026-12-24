@@ -37,6 +37,8 @@ data class Signals(
         enum class How {
             /** Not wanted any more. */
             WITHDRAWN,
+            /** Sounds as if it were not wanted any more. */
+            UNWANTED,
             /** Somebody else does it or did it. */
             TAKEN,
             /** The same, but only when it does not come from the person who asked. */
@@ -121,7 +123,9 @@ class SignalReader(aliases: List<String>) {
 
             val form = if (refused || withdrawn || Phrases.SOCIAL.containsMatchIn(sentence)) null else form(sentence, target, direct)
             // "Can you check? No need to hurry" ends nothing. "Scrap that. Can you check the other one?" does.
-            if (form == null && request == null && result.end == null) end(sentence, withdrawn)?.let { result = result.copy(end = Signals.End(sentence, it)) }
+            if (form == null && request == null) end(sentence, withdrawn)?.let {
+                if (result.end == null || it == Signals.End.How.WITHDRAWN) result = result.copy(end = Signals.End(sentence, it))
+            }
             val open = form != null && !(answered && form == Signals.Form.QUESTION)
             if (open && better(target, request)) request = Signals.Asked(sentence, target.addressing, target.name, target.named, form, Phrases.isBare(selfWord.replace(sentence, " ")))
 
@@ -159,6 +163,7 @@ class SignalReader(aliases: List<String>) {
 
     private fun end(sentence: String, withdrawn: Boolean): Signals.End.How? = when {
         withdrawn || Phrases.CALLED_OFF.containsMatchIn(sentence) -> Signals.End.How.WITHDRAWN
+        Phrases.UNWANTED.containsMatchIn(sentence) -> Signals.End.How.UNWANTED
         Phrases.QUESTION_MARK.containsMatchIn(sentence) -> null
         Phrases.ON_MY_SIDE.containsMatchIn(sentence) -> null
         Phrases.HELPED.containsMatchIn(sentence) -> Signals.End.How.HELPED
@@ -226,6 +231,9 @@ class SignalReader(aliases: List<String>) {
 
     /** Whether a text says anything when the user's own name is left out. */
     fun isBare(text: String): Boolean = Phrases.isBare(selfWord.replace(Words.normalize(text), " "))
+
+    /** What a message is about. The user's own name is in many messages and says nothing about that. */
+    fun subjects(text: String): Set<String> = Phrases.subjects(selfWord.replace(Words.normalize(text), " "))
 
     fun isShort(text: String): Boolean = Phrases.isShort(selfWord.replace(Words.normalize(text), " "))
 
