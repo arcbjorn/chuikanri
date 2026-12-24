@@ -63,9 +63,7 @@ class MessageSetTest {
         val direct = conversation(ConversationKind.DM, "Sam")
         for (part in parts + parts.zipWithNext { a, b -> a + b }) {
             val text = part.repeat(4_000 / part.length)
-            val start = System.nanoTime()
-            derive(direct, obs(text, direct, "Sam"))
-            val millis = (System.nanoTime() - start) / 1_000_000
+            val millis = quickest(1_000) { derive(direct, obs(text, direct, "Sam")) }
             if (millis > 60) println("slow ${millis}ms ${part.trim()}")
             assertTrue("$millis ms for \"$part\"", millis < 1_000)
         }

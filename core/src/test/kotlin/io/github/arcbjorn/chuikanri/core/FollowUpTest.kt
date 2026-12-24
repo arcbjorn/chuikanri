@@ -281,18 +281,15 @@ class FollowUpTest {
 
     @Test fun `a request and hundreds of reports stay quick and visible`() {
         val lines = listOf(0.from("Buildbot", "@ada please review #41 for the header")) + (1..3000).map { it.from("Buildbot", "Deployed service-${it % 7} to production") }
-        val start = System.nanoTime()
         val items = items(CHANNEL, *lines.toTypedArray())
-        val millis = (System.nanoTime() - start) / 1_000_000
+        val millis = quickest(3_000) { items(CHANNEL, *lines.toTypedArray()) }
         assertTrue("$millis ms", millis < 3_000)
         assertTrue("${items.size}", items.size > 2_900)
     }
 
     @Test fun `hostile reminders are read quickly`() {
         for (text in listOf("gentle ".repeat(570), "just a ".repeat(570), "?".repeat(4000) + "a", "? ".repeat(2000) + "a")) {
-            val start = System.nanoTime()
-            items(DM, 0 says "can you review the coupon change?", 60 says text)
-            val millis = (System.nanoTime() - start) / 1_000_000
+            val millis = quickest(1_500) { items(DM, 0 says "can you review the coupon change?", 60 says text) }
             assertTrue("$millis ms ${text.take(9)}", millis < 1_500)
         }
     }

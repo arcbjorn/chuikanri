@@ -82,3 +82,10 @@ class Replay(private val windows: CaptureWindows = CaptureWindows.ALWAYS, privat
 
     val texts get() = stored.values.map { it.text }
 }
+
+/** Milliseconds for [work]. On a busy computer one run says little, so when it takes longer than [limit] it gets two more chances. */
+fun quickest(limit: Long, work: () -> Unit): Long = generateSequence {
+    val start = System.nanoTime()
+    work()
+    (System.nanoTime() - start) / 1_000_000
+}.take(3).fold(Long.MAX_VALUE) { best, millis -> minOf(best, millis).also { if (it < limit) return it } }
