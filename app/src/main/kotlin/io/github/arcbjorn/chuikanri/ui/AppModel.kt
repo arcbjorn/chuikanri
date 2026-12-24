@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,7 +81,11 @@ class Session(val reader: Reader, val records: Records, val settings: Flow<AppSe
     suspend fun keepReady() = merge(today, items, briefs, conversations).collect { }
 
     private fun <T : Any> Flow<T>.ready(scope: CoroutineScope): StateFlow<T?> =
-        stateIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0), null)
+        stateIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = KEEP_MILLIS, replayExpirationMillis = 0), null)
+
+    companion object {
+        const val KEEP_MILLIS = 5_000L
+    }
 }
 
 data class AskResult(
@@ -89,7 +94,8 @@ data class AskResult(
     val matches: List<MessageView>,
     /** Who wrote the answer lines. */
     val by: String,
-    val period: String?,
+    val from: Instant,
+    val to: Instant,
     val note: String?,
 ) {
     data class Line(val text: String, val sources: List<String>, val detail: String? = null)
@@ -134,8 +140,21 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private var forgetting: Job? = null
+
+    /** The app left the screen. Texts go a few seconds later, so a short look elsewhere loses nothing. */
     fun lock() {
         unlocked.value = false
+        forgetting?.cancel()
+        forgetting = viewModelScope.launch {
+            delay(Session.KEEP_MILLIS)
+            askJob?.cancel()
+            ask.value = null
+        }
+    }
+
+    fun returned() {
+        forgetting?.cancel()
     }
 
     fun unlock() {
@@ -314,7 +333,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val hits = s.records.search(filter, q.terms, cutoff)
         // Without words to look for, every message would "match".
         val found = if (q.terms.isEmpty() && fromItems) emptyList() else matches(s, hits, settings)
-        val period = "From ${Format.moment(from, now, graph.zone())} to ${q.until?.takeIf { it.isBefore(now) }?.let { Format.moment(it, now, graph.zone()) } ?: "now"}"
+        val to = minOf(q.until ?: now, now)
 
         val all = if (!fromItems) emptyList() else s.reader.items.first().filter { item ->
             val c = conversations[item.conversationId]
@@ -327,7 +346,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
         val lines = all.take(MAX_LINES).map { item ->
             // "Never mind, sorted" has to be visible here as well, or the answer would be misleading.
-            val detail = listOfNotNull(item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, item.notes.firstOrNull()).joinToString(" ")
+            val detail = listOfNotNull(item.apart?.let { "$it." }, item.deadline?.let { "Due ${Format.deadline(it, now, graph.zone())}." }, item.notes.firstOrNull()).joinToString(" ")
             AskResult.Line((item.sender?.let { "$it: " } ?: "") + item.title, item.evidence.map { it.observationId }, detail.ifEmpty { null })
         }
 
@@ -336,7 +355,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             "Every open request that names a deadline. Look at the source for the exact words.".takeIf { q.intent == Intent.DUE },
             "Showing the first $MAX_LINES of ${all.size}. Use a filter to narrow it down.".takeIf { all.size > MAX_LINES },
         ).joinToString(" ").ifEmpty { null }
-        if (lines.isNotEmpty()) return AskResult(text, lines, found, "From captured requests and changes, without a model", period, note)
+        if (lines.isNotEmpty()) return AskResult(text, lines, found, "From captured requests and changes, without a model", from, to, note)
 
         // A model context never spans workspaces, so the best match decides which one is used.
         val group = hits.firstOrNull()?.let { best -> hits.filter { it.conversation.partition == best.conversation.partition } }.orEmpty()
@@ -348,8 +367,21 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         return AskResult(
             question = text, claims = claims, matches = found,
             by = if (claims.isNotEmpty()) "Written by ${settings.model.name}, each line checked against its source" else "Word search, without a model",
-            period = period, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || fromItems } else only,
+            from = from, to = to, note = if (claims.isEmpty()) Answers.INSUFFICIENT.takeIf { found.isEmpty() || grounded != null || fromItems } else only,
         )
+    }
+
+    /** An answer can stay open for hours. What expired or left the scope since then leaves the answer as well. */
+    suspend fun current(s: Session, answer: AskResult): AskResult {
+        val ids = (answer.claims.flatMap { it.sources } + answer.matches.map { it.id }).distinct()
+        val left = s.reader.messages(ids, s.settings.first()).mapTo(HashSet()) { it.id }
+        if (left.containsAll(ids)) return answer
+        val rest = answer.copy(
+            claims = answer.claims.filter { left.containsAll(it.sources) }, matches = answer.matches.filter { it.id in left },
+            note = "Some results are gone, because their messages expired or left your scope.",
+        )
+        ask.compareAndSet(answer, rest)
+        return rest
     }
 
     private suspend fun matches(s: Session, hits: List<Hit>, settings: AppSettings): List<MessageView> {

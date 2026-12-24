@@ -66,6 +66,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         graph.refresher.inFront = true
+        model.returned()
         graph.opened()
     }
 

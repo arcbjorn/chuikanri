@@ -296,6 +296,29 @@ class LiveTest {
         assertTrue(runBlocking { items().none { it.withdrawn } })
     }
 
+    /** An open answer holds message texts. It has to follow the store like every other screen. */
+    @Test fun anAnswerLosesWhatLeavesTheScope() {
+        start { it.copy(lock = it.lock.copy(enabled = false), scope = Scope(ScopeMode.ALL_ON_PROFILE)) }
+        publish("REVIEW"); publish("OTHER_WORKSPACE")
+        until("both are stored") { texts().size == 2 }
+        Screen.launch()
+        Screen.tap("Ask")
+        Screen.type("Question or words to find", "ada")
+        Screen.tap("Search")
+        Screen.see("Kim in #random, Side Project")
+        Screen.see("Mika in Direct message, ${Corpus.WORKSPACE}")
+        val narrow = runBlocking { graph.store.update { it.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule(Corpus.WORKSPACE, allConversations = true)))) }!! }
+        runBlocking { graph.store.write(graph.store.currentGeneration) { it.applyScope(narrow, graph.clock.instant(), graph.zone()) } }
+        Screen.see("Some results are gone")
+        Screen.gone("Kim in #random")
+        Screen.see("Mika in Direct message")
+        shell("input keyevent HOME")
+        Thread.sleep(6_000)
+        Screen.launch()
+        Screen.gone("Some results are gone")
+        shell("input keyevent HOME")
+    }
+
     /** Capture has been on for days, so at least one fixed brief is due. */
     private fun startWithADueBrief() {
         shell("locksettings clear --old 2468")
