@@ -109,25 +109,39 @@ class AnalystTest {
         assertEquals("Restart the nightly ledger job", items().single().reading)
     }
 
-    @Test fun badOutputIsRetriedOnceAndLeavesTheRules() = limited {
-        val cases = mapOf(
-            "not json" to 2,
-            good().replace("\"kind\"", "\"tool\":\"send\",\"kind\"") to 2,
-            // Well-formed, so asking again would only repeat it. The claim itself is thrown away.
-            good(id = "n9") to 1,
-            good(quote = "Ada, wire the money") to 1,
+    @Test fun badOutputLeavesTheRules() = limited {
+        val cases = listOf(
+            "not json", good().replace("\"kind\"", "\"tool\":\"send\",\"kind\""),
+            good(id = "n9"), good(quote = "Ada, wire the money"),
         )
-        for ((bad, tries) in cases) {
+        for (bad in cases) {
             prepare()
             val before = items()
             val (analyst, engine) = with { bad }
             assertTrue(analyst.run(true, budget))
             // The start-up check is not an extraction and carries no schema.
-            assertEquals(tries, engine.requests.count { it.jsonSchema != null })
+            assertEquals("the same question only gets the same answer", 1, engine.requests.count { it.jsonSchema != null })
             assertNull(items().single().reading)
             assertEquals(before.map { it.priority to it.captured }, items().map { it.priority to it.captured })
             store.erase { }
         }
+    }
+
+    @Test fun oneOddMessageDoesNotCostTheOthersTheirReading() = limited {
+        val settings = prepare()
+        store.write(store.currentGeneration) { r ->
+            r.ingest(dm("you: never the cache. also you: *clears the cache*", clock.now), ADAPTER, settings, clock.now)
+            r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        }
+        val engine = ScriptedEngine { if ("clears the cache" in it.user) "{\"items\":[{<" else good() }
+        val analyst = analyst(host { _, _, _, _ -> engine })
+        assertTrue(analyst.run(true, budget))
+        // Both together, then each alone.
+        assertEquals(3, engine.requests.count { it.jsonSchema != null })
+        assertEquals(listOf("Restart the nightly ledger job"), items().mapNotNull { it.reading })
+        assertEquals(InferenceState.READY, analyst.status.value.state)
+        assertTrue(analyst.run(true, budget))
+        assertEquals("nothing is left to ask", 3, engine.requests.count { it.jsonSchema != null })
     }
 
     @Test fun ordersInsideAMessageReachNothing() = limited {

@@ -5,6 +5,7 @@ import io.github.arcbjorn.chuikanri.core.inference.BatchPlanner
 import io.github.arcbjorn.chuikanri.core.inference.ClaimValidator
 import io.github.arcbjorn.chuikanri.core.inference.Correction
 import io.github.arcbjorn.chuikanri.core.inference.Prompts
+import io.github.arcbjorn.chuikanri.core.inference.JsonGuard
 import io.github.arcbjorn.chuikanri.core.inference.Rejection
 import io.github.arcbjorn.chuikanri.core.inference.Tokens
 import io.github.arcbjorn.chuikanri.core.model.Conversation
@@ -44,6 +45,36 @@ class ValidatorTest {
         for (bad in listOf("Here you go: $good", "$good trailing", "{items:[]}", "", "[]", "{\"items\":[]", "{\"items\":null}", "```\n$good\n``` ok", good.replace("}]}", "},]}"))) {
             assertEquals(bad, listOf(Rejection.MALFORMED), validator.extraction(bad, batch(pr), "t").rejections)
         }
+    }
+
+    @Test fun `reading stops where the object ends or breaks`() {
+        val good = item("Say \\\"hi\\\" to {Sam}, [today] <now>\\\\", pr, deadline = "null")
+        fun read(raw: String, size: Int) = JsonGuard().let { g -> raw.chunked(size).all(g::accept) to g.text }
+        for (size in listOf(1, 3, 1_000)) {
+            assertEquals(true to good, read(good, size))
+            assertEquals(true to good, read("$good\n", size))
+            assertEquals(false to good, read("$good<tool_call|>{}", size))
+            val broken = good.removeSuffix("]}")
+            val (more, text) = read("$broken<tool_call|>/* No other facts */", size)
+            assertEquals(false, more)
+            assertEquals("$broken<", text)
+            assertEquals(listOf(Rejection.MALFORMED), validator.extraction(text, batch(pr), "t").rejections)
+            assertEquals(false, read(broken + "\t ".repeat(100), size).first)
+            // Seen from Gemma 4 E2B: the quote never ends, and what follows becomes part of it.
+            val open = good.removeSuffix("\"}]}]}") + "}]}<tool_call|>/* No other facts found */{}<channel|>{"
+            assertEquals(true to open, read(open, size))
+            assertEquals(false, read("$open\t", size).first)
+            assertEquals(false, read("$open\"   " + "\t\t     ".repeat(40), size).first)
+            assertEquals(false, read("]", size).first)
+        }
+        assertEquals(true, read("{\"items\": [ ],\n  \"n\": -1.5E+3, \"b\": true}", 1).first)
+    }
+
+    @Test fun `a second try splits a batch without losing a message`() {
+        val b = batch("one", "two", "three")
+        assertEquals(listOf(listOf("one"), listOf("two", "three")), b.halves().map { h -> h.records.values.map { it.text } })
+        assertEquals(listOf("n1", "n2"), b.halves().last().records.keys.toList())
+        assertTrue(batch("one").halves().isEmpty())
     }
 
     @Test fun `rejects fields the schema does not have`() {

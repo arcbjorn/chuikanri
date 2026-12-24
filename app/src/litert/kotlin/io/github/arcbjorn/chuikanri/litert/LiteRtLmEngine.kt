@@ -15,10 +15,13 @@ import io.github.arcbjorn.chuikanri.core.inference.EngineError
 import io.github.arcbjorn.chuikanri.core.inference.EngineException
 import io.github.arcbjorn.chuikanri.core.inference.Generation
 import io.github.arcbjorn.chuikanri.core.inference.GenerationRequest
+import io.github.arcbjorn.chuikanri.core.inference.JsonGuard
 import io.github.arcbjorn.chuikanri.core.inference.LocalInferenceEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
@@ -35,6 +38,7 @@ class LiteRtLmEngine private constructor(
     override suspend fun generate(request: GenerationRequest): Generation = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
         val text = StringBuilder()
+        val guard = request.jsonSchema?.let { JsonGuard() }
         var finish: String? = null
         val config = ConversationConfig(
             systemInstruction = Contents.of(request.system),
@@ -50,10 +54,14 @@ class LiteRtLmEngine private constructor(
                 try {
                     withTimeout(request.timeoutMillis) {
                         conversation.sendMessageStream(request.user, responseFormat = request.jsonSchema?.let { ResponseFormat.json(it) })
-                            .collect { message ->
-                                message.contents.contents.filterIsInstance<Content.Text>().forEach { text.append(it.text) }
+                            .takeWhile { message ->
                                 message.finishReason?.let { finish = it }
+                                val chunk = message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+                                text.append(chunk)
+                                // Leaving the flow does not stop the runtime, so tell it.
+                                (guard == null || guard.accept(chunk)).also { if (!it) runCatching { conversation.cancelProcess() } }
                             }
+                            .collect()
                     }
                 } catch (e: CancellationException) {
                     runCatching { conversation.cancelProcess() }
@@ -68,7 +76,7 @@ class LiteRtLmEngine private constructor(
             throw EngineException(classify(e, EngineError.GENERATION_FAILED))
         }
         Generation(
-            text = text.toString(),
+            text = guard?.text ?: text.toString(),
             promptTokens = null,
             outputTokens = null,
             millis = (System.nanoTime() - started) / 1_000_000,

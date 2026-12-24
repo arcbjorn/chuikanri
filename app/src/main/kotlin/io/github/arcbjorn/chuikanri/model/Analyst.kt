@@ -74,7 +74,7 @@ class Analyst(
     suspend fun run(manual: Boolean, budget: Duration): Boolean = coroutineScope {
         if (!running.tryLock()) return@coroutineScope true
         try {
-            val work = async { analyze(manual, budget) }
+            val work = async { store.openRecords()?.unlessClosed(true) { analyze(manual, budget) } ?: true }
             current = work
             work.await()
         } catch (_: CancellationException) {
@@ -174,28 +174,29 @@ class Analyst(
         if (plan.batches.isEmpty()) return commit(open, settings, conversation, emptyList(), last, print)
         plan.batches.forEachIndexed { i, batch ->
             if (!clock.instant().isBefore(deadline)) return false
-            val claims = extract(engine, validator, batch, settings.profile.aliases).orEmpty()
+            val claims = extract(engine, validator, batch, settings.profile.aliases)
             val upTo = if (i == plan.batches.lastIndex) last else batch.records.values.maxOf { sequence.getValue(it.id) }
             if (!commit(open, settings, conversation, claims, upTo, print)) return false
         }
         return true
     }
 
-    /** At most one retry, then null, which leaves the rule-based result as it is. */
-    private suspend fun extract(engine: LocalInferenceEngine, validator: ClaimValidator, batch: Batch, aliases: List<String>): List<Claim>? {
-        val prompt = Prompts.extraction(batch, aliases)
-        repeat(2) {
-            val result = try {
-                engine.generate(GenerationRequest(Prompts.EXTRACTION_SYSTEM, prompt, Schemas.EXTRACTION, MAX_OUTPUT, TIMEOUT_MILLIS))
-            } catch (e: EngineException) {
-                if (e.error == EngineError.INPUT_TOO_LONG) return null
-                if (e.error == EngineError.TIMEOUT) return@repeat
-                throw e
-            }
-            val checked = validator.extraction(result.text, batch, engine.modelName)
-            if (checked.usable) return checked.claims
+    /**
+     * One second try, in two halves. The same input would give the same answer again, because the model always
+     * picks the likeliest word, and one odd message should not cost the others their reading. A message without
+     * a usable answer keeps its rule-based result.
+     */
+    private suspend fun extract(engine: LocalInferenceEngine, validator: ClaimValidator, batch: Batch, aliases: List<String>): List<Claim> =
+        ask(engine, validator, batch, aliases) ?: batch.halves().flatMap { ask(engine, validator, it, aliases).orEmpty() }
+
+    private suspend fun ask(engine: LocalInferenceEngine, validator: ClaimValidator, batch: Batch, aliases: List<String>): List<Claim>? {
+        val result = try {
+            engine.generate(GenerationRequest(Prompts.EXTRACTION_SYSTEM, Prompts.extraction(batch, aliases), Schemas.EXTRACTION, MAX_OUTPUT, TIMEOUT_MILLIS))
+        } catch (e: EngineException) {
+            if (e.error == EngineError.INPUT_TOO_LONG || e.error == EngineError.TIMEOUT) return null
+            throw e
         }
-        return null
+        return validator.extraction(result.text, batch, engine.modelName).takeIf { it.usable }?.claims
     }
 
     /** The last check before anything is stored: same store, same permissions, evidence still there. */
@@ -232,13 +233,14 @@ class Analyst(
         return try {
             host.use(settings.model) { engine ->
                 val validator = ClaimValidator(settings.profile.aliases)
-                repeat(2) {
+                suspend fun ask(sources: Map<String, Observation>): List<GroundedClaim>? {
                     val raw = engine.generate(
-                        GenerationRequest(Prompts.ANSWER_SYSTEM, Prompts.answer(question, records, settings.profile.aliases), Schemas.ANSWER, 600, TIMEOUT_MILLIS),
+                        GenerationRequest(Prompts.ANSWER_SYSTEM, Prompts.answer(question, sources, settings.profile.aliases), Schemas.ANSWER, 600, TIMEOUT_MILLIS),
                     )
-                    validator.answer(raw.text, records)?.let { return@use it.claims }
+                    return validator.answer(raw.text, sources)?.claims
                 }
-                null
+                // The better half of the hits, since the same question would only get the same answer.
+                ask(records) ?: records.entries.take(records.size / 2).takeIf { it.isNotEmpty() }?.let { half -> ask(half.associate { it.key to it.value }) }
             }
         } catch (_: EngineException) {
             null

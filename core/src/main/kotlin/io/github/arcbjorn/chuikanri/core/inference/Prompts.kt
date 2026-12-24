@@ -22,6 +22,11 @@ class Batch(val conversation: Conversation, observations: List<Observation>) {
         require(observations.all { it.conversationId == conversation.id }) { "A batch holds one conversation" }
     }
 
+    /** Two smaller inputs for a second try. Empty when there is nothing left to split. */
+    fun halves(): List<Batch> = records.values.toList().let { all ->
+        if (all.size < 2) emptyList() else listOf(all.take(all.size / 2), all.drop(all.size / 2)).map { Batch(conversation, it) }
+    }
+
     override fun toString(): String = "Batch(records=${records.size})"
 }
 
