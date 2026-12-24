@@ -13,8 +13,10 @@ Working notes for whoever picks this up next.
 - [x] Slice 4: briefings, Ask, widget, alerts, scheduling
 - [x] Slice 5: hardening, wipe races, canary scan, release checks
 - [x] Docs, CI, field test checklist
+- [x] First push, CI passes on GitHub
+- [x] Rules measured and improved on 500 invented messages, both models compared
+- [x] Device tests on Android 13 and 17
 - [ ] Field test on a phone, see `docs/FIELD_TEST.md`
-- [ ] First push. CI has never run on GitHub.
 
 What was checked and what was not is in `docs/VERIFICATION.md`.
 
@@ -29,6 +31,13 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - P0 needs a user rule with trusted sender, rotation, active word and incident ID.
 - Real messages belong in a signed release build. A debug build opens its files to any computer that may debug the phone.
 - No personal data in this repository: invented names and topics, no-reply commit address, commits made with `TZ=UTC`.
+- `messages/holdout.tsv` is only ever used for totals. Whoever looks at single mistakes in it needs a new set.
+- The rules stay in `Phrases.kt`, English only. A second round of tuning found only two more requests in unseen messages, so further patterns would mostly memorize the examples.
+- Capture settings are read and applied under one lock, so an older refresh cannot reopen capture after a pause.
+- Reads go through `Records.watch` and `Records.unlessClosed`, because erasing closes the database under open screens.
+- The model picks the likeliest word every time, so the same question is never asked twice. The second try is smaller.
+- E2B is the recommended model. E4B was not better on unseen messages, see `docs/BENCHMARK.md`.
+- Nothing the model says counts for a message that talks to a model, see `Phrases.TO_A_MODEL`. A clearer prompt had made E2B present such a message as a request.
 - On-demand mode is enforced in `Analyst`, not in its callers.
 - arm64 only, and the release build is not minified.
 - LiteRT-LM ships an HTTP updater. The app never calls it, and `scripts/check_apk.py` fails if that changes.
@@ -39,4 +48,5 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - SQLCipher's `execute` refuses PRAGMAs that return a row. Use `executeForString`.
 - During a live Glance session `update` does not run `provideGlance` again. The widget collects flows inside `provideContent`.
 - The desktop build of LiteRT-LM needs Java 25 or newer.
+- With one user, `pm uninstall -k` removes a package for good. A test that needs it back has to install the file again.
 - Device tests set the PIN 2468 on the emulator and remove it. After an aborted run: `adb shell locksettings clear --old 2468`.
