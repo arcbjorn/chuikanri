@@ -9,7 +9,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
 
-class Line(val sender: String?, val text: String, val secondsAgo: Long = 5)
+class Line(val sender: String?, val text: String)
 
 class Post(val id: Int, val title: String?, val group: Boolean, val lines: List<Line>, val workspace: String? = Corpus.WORKSPACE)
 
@@ -31,7 +31,7 @@ enum class Scenario(val title: String, val posts: List<Post>) {
             channel(8, "#checkout", "Mika" to "A: rollout started", "Jun" to "B: canary looks fine", "Mika" to "C: rollout finished"),
         ),
     ),
-    TWICE_OK("Two identical messages", listOf(Post(9, "#checkout", true, listOf(Line("Jun", "OK", 40), Line("Jun", "OK", 5))))),
+    TWICE_OK("Two identical messages", listOf(Post(9, "#checkout", true, listOf(Line("Jun", "OK"), Line("Jun", "OK"))))),
     HIDDEN("Hidden preview", listOf(Post(10, "Slack", false, listOf(Line("Slack", "You have a new message"))))),
     OTHER_WORKSPACE("Another workspace", listOf(Post(11, "#random", true, listOf(Line("Kim", "Ada, please send me the draft")), workspace = "Side Project"))),
     CANARY("Canary for leak tests", listOf(dm(12, "Canary Sender", "Ada, please check ZQXCANARY7741 today"))),
@@ -40,13 +40,13 @@ enum class Scenario(val title: String, val posts: List<Post>) {
 private fun dm(id: Int, sender: String, text: String) = Post(id, null, false, listOf(Line(sender, text)))
 
 private fun channel(id: Int, name: String, vararg lines: Pair<String, String>) =
-    Post(id, name, true, lines.mapIndexed { i, (sender, text) -> Line(sender, text, 60L - i) })
+    Post(id, name, true, lines.map { (sender, text) -> Line(sender, text) })
 
 object Publisher {
     private const val CHANNEL = "messages"
 
-    /** Fixed when the process starts, so an update repeats the same message times like Slack does. */
-    private val base = System.currentTimeMillis()
+    /** When each notification was first posted. An update repeats the earlier message times, like Slack does. */
+    private val first = HashMap<Int, Long>()
 
     fun post(context: Context, scenario: Scenario) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -54,15 +54,19 @@ object Publisher {
         scenario.posts.forEach { manager.notify(it.id, build(context, it)) }
     }
 
-    fun clear(context: Context) = context.getSystemService(NotificationManager::class.java).cancelAll()
+    fun clear(context: Context) {
+        first.clear()
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+    }
 
     private fun build(context: Context, post: Post): Notification {
         val style = Notification.MessagingStyle(Person.Builder().setName("Ada").setKey("self").build())
             .setConversationTitle(post.title)
             .setGroupConversation(post.group)
-        post.lines.forEach { line ->
+        val base = first.getOrPut(post.id) { System.currentTimeMillis() }
+        post.lines.forEachIndexed { i, line ->
             val person = line.sender?.let { Person.Builder().setName(it).setKey(it).build() }
-            style.addMessage(Notification.MessagingStyle.Message(line.text, base - line.secondsAgo * 1_000, person))
+            style.addMessage(Notification.MessagingStyle.Message(line.text, base + i * 100L, person))
         }
         val open = Intent(context, MessageActivity::class.java).putExtra(MessageActivity.TITLE, post.title ?: post.lines.last().sender)
         return Notification.Builder(context, CHANNEL)
