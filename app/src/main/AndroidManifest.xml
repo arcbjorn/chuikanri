@@ -56,6 +56,12 @@
                 android:value="conversations|alerting|silent" />
         </service>
 
+        <!-- Its own process, so that a crash or a memory limit cannot end the capture of messages. -->
+        <service
+            android:name=".model.ModelService"
+            android:exported="false"
+            android:process=":model" />
+
         <receiver
             android:name=".work.ClockChangeReceiver"
             android:exported="false">

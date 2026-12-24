@@ -4,4 +4,12 @@
     <queries>
         <package android:name="io.github.arcbjorn.chuikanri.publisher" />
     </queries>
+
+    <application>
+        <!-- Lets device tests crash and hang a real process without the weights of a model. -->
+        <service
+            android:name=".model.FakeModelService"
+            android:exported="false"
+            android:process=":fakemodel" />
+    </application>
 </manifest>

@@ -5,11 +5,11 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import io.github.arcbjorn.chuikanri.capture.CaptureController
 import io.github.arcbjorn.chuikanri.demo.Demo
-import io.github.arcbjorn.chuikanri.litert.LiteRtLmEngine
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.DeviceLimits
 import io.github.arcbjorn.chuikanri.model.EngineLoader
 import io.github.arcbjorn.chuikanri.model.ModelHost
+import io.github.arcbjorn.chuikanri.model.ModelProcess
 import io.github.arcbjorn.chuikanri.store.Store
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.work.Alerts
@@ -33,12 +33,15 @@ class ChuiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         keepTextOutOfCrashReports()
+        // The process of the model starts here as well. It must never open the database or read a notification.
+        if (getProcessName() != packageName) return
         graph = Graph(this)
         graph.start()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (!::graph.isInitialized) return
         // The weights are by far the largest thing we hold. They come back on the next run.
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) graph.releaseModelIfIdle()
     }
@@ -50,7 +53,7 @@ val Context.graph: Graph get() = (applicationContext as ChuiApp).graph
 class Graph(
     private val app: Context,
     val clock: Clock = Clock.systemUTC(),
-    loader: EngineLoader = EngineLoader(LiteRtLmEngine::load),
+    loader: EngineLoader = ModelProcess(app),
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val zone: () -> ZoneId = { ZoneId.systemDefault() }

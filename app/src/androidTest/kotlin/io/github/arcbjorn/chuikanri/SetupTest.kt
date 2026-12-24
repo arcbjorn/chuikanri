@@ -130,5 +130,11 @@ class SetupTest {
         InstrumentationRegistry.getInstrumentation().sendStatus(2, out)
         assertEquals(1, items.size)
         assertTrue(items.single().reading.orEmpty().contains("42"))
+        // The weights are in a process of their own, and its log must not show what it read.
+        val model = shell("pidof ${target.packageName}:model").trim()
+        assertTrue("the model has its own process", model.isNotEmpty() && model != android.os.Process.myPid().toString())
+        val log = shell("logcat -d --pid=$model")
+        assertTrue("the log was read", log.length > 100)
+        assertTrue(log, "#42" !in log && "review" !in log)
     }
 }

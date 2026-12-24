@@ -13,6 +13,7 @@ import io.github.arcbjorn.chuikanri.core.inference.LocalInferenceEngine
 import io.github.arcbjorn.chuikanri.core.model.Profile
 import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.ScopeMode
+import io.github.arcbjorn.chuikanri.model.ModelHost
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.CaptureSettings
 import io.github.arcbjorn.chuikanri.store.KeyVault
@@ -73,14 +74,17 @@ fun dm(text: String, at: Instant, sender: String = "Mika", key: String = "k-$sen
     subText = workspace, messages = listOf(SnapshotMessage(sender, text, at, false)),
 )
 
-/** Answers from a script. Test only, the app has no way to reach it. */
-class ScriptedEngine(private val answer: suspend (GenerationRequest) -> String) : LocalInferenceEngine {
+const val PASSES_THE_TEST = """{"items":[{"kind":"request","summary":"Review PR 7","owner":"self","deadline_text":"today","evidence":[{"id":"n1","quote":"${ModelHost.SELF_TEST}"}]}]}"""
+
+/** Answers from a script, except for the test of the model itself. Test only, the app has no way to reach it. */
+class ScriptedEngine(private val passes: Boolean = true, private val answer: suspend (GenerationRequest) -> String) : LocalInferenceEngine {
     override val modelName = "Scripted"
     override val backend = ComputeBackend.CPU
     val requests = java.util.Collections.synchronizedList(ArrayList<GenerationRequest>())
     @Volatile var closed = false
 
     override suspend fun generate(request: GenerationRequest): Generation {
+        if (passes && ModelHost.SELF_TEST in request.user) return Generation(PASSES_THE_TEST, null, null, 1, true)
         requests += request
         return Generation(answer(request), null, null, 1, true)
     }

@@ -64,13 +64,14 @@ class Benchmark(private val context: Context, private val host: ModelHost) {
                     val batch = batch(case)
                     val result = try {
                         engine.generate(GenerationRequest(Prompts.EXTRACTION_SYSTEM, Prompts.extraction(batch, Corpus.profile.aliases), Schemas.EXTRACTION, 900, 120_000))
-                    } catch (_: EngineException) {
+                    } catch (e: EngineException) {
+                        if (!engine.alive) throw e
                         failures++
                         return@forEachIndexed
                     }
                     // The first answer also warms caches, so it is reported apart from the rest.
                     times += result.millis
-                    peak = maxOf(peak, memory())
+                    peak = maxOf(peak, engine.memory() ?: memory())
                     val checked = validator.extraction(result.text, batch, engine.modelName)
                     if (checked.usable) valid++
                     val bad = checked.rejections.count { it != Rejection.MALFORMED }
@@ -97,7 +98,7 @@ class Benchmark(private val context: Context, private val host: ModelHost) {
                         "First answer" to (times.firstOrNull()?.let { "$it ms" } ?: "no samples"),
                         "Warm answer, median" to "${at(0.5)} (n=${warm.size})",
                         "Warm answer, 95th percentile" to "${at(0.95)} (n=${warm.size})",
-                        "Highest process memory seen" to "${peak / 1024} MB, sampled between answers",
+                        "Highest memory of the model seen" to "${peak / 1024} MB, sampled between answers",
                         "Charge used" to if (chargeBefore > 0) "${(chargeBefore - charge()) / 1000} mAh${if (battery.isCharging) ", while charging" else ""}" else "not reported by this phone",
                         "Heat status, before and after" to "$heatBefore and ${power.currentThermalStatus} (0 is none, 3 is severe)",
                         "Engine failures" to "$failures",

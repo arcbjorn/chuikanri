@@ -128,6 +128,8 @@ def check(path):
         problems += [f"{c} uses the LiteRT-LM model updater" for c in updater_callers(z)]
         if not debug and f"{APP}.publisher".encode() in code:
             problems.append("release code knows the synthetic publisher")
+        if not debug and b"FakeModelService" in code:
+            problems.append("release code contains the stand-in for the model")
         problems += [f"model file {n}" for n in z.namelist() if n.endswith((".litertlm", ".tflite", ".task"))]
     print(f"{path}\n  {package}, {'debug' if debug else 'release'}, {len(seen)} permissions, {len(libraries)} native libraries")
     for p in problems:

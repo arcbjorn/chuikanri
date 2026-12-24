@@ -34,6 +34,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // The interface between the app and the process that runs the model.
+        aidl = true
         buildConfig = true
     }
     packaging {
