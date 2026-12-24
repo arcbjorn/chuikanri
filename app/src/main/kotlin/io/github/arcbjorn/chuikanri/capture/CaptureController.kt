@@ -59,7 +59,8 @@ class CaptureController(
 
     private sealed interface Event {
         val generation: Long
-        class Post(override val generation: Long, val source: Source, val snapshot: NotificationSnapshot, val link: LiveLinks.Link?) : Event
+        /** [again] means that it was found on the screen, so it may have been counted before. */
+        class Post(override val generation: Long, val source: Source, val snapshot: NotificationSnapshot, val link: LiveLinks.Link?, val again: Boolean) : Event
         class Malformed(override val generation: Long) : Event
         class Withdrawn(override val generation: Long, val containerId: String) : Event
     }
@@ -128,7 +129,8 @@ class CaptureController(
     fun recheckAccess() {
         val before = access.value
         access.value = hasAccess()
-        if (before != access.value) scope.launch { refresh() }
+        // Also when something is still to be read again, for example because the phone was full.
+        if (before != access.value || behind.get()) scope.launch { refresh() }
         if (access.value && gate != null && listener == null) rebind(startOver = SystemClock.elapsedRealtime() - lostAt > PATIENCE_MILLIS)
     }
 
@@ -187,10 +189,10 @@ class CaptureController(
         if (byItsApp) events.trySend(Event.Withdrawn(open.generation, Records.containerId(source.adapter.sourceId, sbn.key)))
     }
 
-    private fun submit(open: Gate, source: Source, sbn: StatusBarNotification) {
+    private fun submit(open: Gate, source: Source, sbn: StatusBarNotification, again: Boolean = false) {
         val snapshot = SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())
         val link = links.remember(sbn, Records.containerId(source.adapter.sourceId, sbn.key))
-        val event = if (snapshot == null) Event.Malformed(open.generation) else Event.Post(open.generation, source, snapshot, link)
+        val event = if (snapshot == null) Event.Malformed(open.generation) else Event.Post(open.generation, source, snapshot, link, again)
         if (events.trySend(event).isFailure) overflow.incrementAndGet()
     }
 
@@ -265,7 +267,7 @@ class CaptureController(
     private fun catchUp() {
         val open = gate ?: return
         listener?.active(open.sources.keys)?.sortedBy { it.postTime }?.forEach { sbn ->
-            if (sbn.user == Process.myUserHandle()) submit(open, open.sources.getValue(sbn.packageName), sbn)
+            if (sbn.user == Process.myUserHandle()) submit(open, open.sources.getValue(sbn.packageName), sbn, again = true)
         }
     }
 
@@ -329,7 +331,7 @@ class CaptureController(
     private suspend fun process(batch: List<Event>) {
         val generation = batch.last().generation
         if (gate == null) return
-        val lost = overflow.getAndSet(0)
+        var lost = overflow.getAndSet(0)
         var done = 0
         val (settings, derived) = store.write(generation) { records ->
             // As they are at this moment. The user may have narrowed the scope while the message was on its way.
@@ -337,6 +339,8 @@ class CaptureController(
             if (!settings.capture.running) return@write settings to emptyList()
             val now = clock.instant()
             records.count(SkipReason.QUEUE_FULL.name, lost, now)
+            // This is saved even when a message after it does not fit.
+            lost = 0
             val touched = LinkedHashSet<String>()
             for (event in batch) {
                 if (event.generation == generation) touched += ingestTwice(records, event, settings)
@@ -344,11 +348,17 @@ class CaptureController(
             }
             settings to touched.flatMap { records.derive(it, settings, now, zone()) }
         } ?: run {
-            // Counted with the next batch that can be written.
-            if (store.outOfSpace.value) overflow.addAndGet(lost + batch.drop(done).count { it is Event.Post })
+            if (store.outOfSpace.value) {
+                // Counted with the next batch that can be written. What stays on the screen until then is read again.
+                overflow.addAndGet(lost + batch.drop(done).count { it is Event.Post && !it.again })
+                behind.set(true)
+            }
             return
         }
-        if (batch.any { it is Event.Post }) store.foundSpace()
+        if (batch.any { it is Event.Post }) {
+            store.foundSpace()
+            if (behind.getAndSet(false)) catchUp()
+        }
         onDerived(derived, settings, generation)
     }
 

@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.github.arcbjorn.chuikanri.capture.CaptureController
 import io.github.arcbjorn.chuikanri.Device.publish
 import io.github.arcbjorn.chuikanri.Device.shell
 import io.github.arcbjorn.chuikanri.Device.until
@@ -248,7 +249,8 @@ class LiveTest {
         assertEquals(0, runBlocking { texts().size })
     }
 
-    @Test fun aFullPhoneIsReportedAndCaptureGoesOnAfterwards() {
+    /** Fills the phone, as far as the database can tell, until a notification with twelve messages could not be stored. */
+    private fun whileFull(block: suspend () -> Unit) {
         start()
         val db = Records::class.java.getDeclaredField("db").apply { isAccessible = true }.get(records) as BriefDatabase
         // A transaction runs on the connection that writes, and the limit belongs to one connection.
@@ -256,17 +258,36 @@ class LiveTest {
         limit(1)
         publish("LONG")
         until("the missing space is shown") { graph.capture.state.first() == CaptureState.STORAGE_FULL }
-        runBlocking { graph.refresher.run(manual = false) }
+        runBlocking { block() }
         limit(1_000_000)
-        publish("CLEAR"); publish("INJECTION")
-        until("capture goes on") { graph.capture.state.first() == CaptureState.LISTENING && texts().any { "Ignore" in it } }
-        assertTrue("and says that something is missing", runBlocking { records.dao.counts(Instant.EPOCH).first() }.any { it.name == "QUEUE_FULL" && it.total > 0 })
+    }
+    private suspend fun late() = records.dao.counts(Instant.EPOCH).first().filter { it.name == "QUEUE_FULL" }.sumOf { it.total }
+
+    @Test fun aFullPhoneIsReportedAndReadAgainWhenTheAppOpens() {
+        whileFull {
+            repeat(3) { graph.refresher.run(manual = false) }
+            Thread.sleep(500)
+            assertEquals("trying again does not hide it", CaptureState.STORAGE_FULL, graph.capture.state.first())
+        }
+        runBlocking { graph.refresher.maintain() }
+        until("what is still on the screen is stored") { graph.capture.state.first() == CaptureState.LISTENING && texts().size == 12 }
+        assertEquals("counted once, however often it was tried", 1, runBlocking { late() })
+    }
+
+    @Test fun aNewMessageFindsTheSpaceAsWell() {
+        whileFull { }
+        publish("REVIEW")
+        until("both notifications are stored") { graph.capture.state.first() == CaptureState.LISTENING && texts().size == 13 }
+        assertEquals(1, runBlocking { late() })
     }
 
     @Test fun startingTheListenerOverKeepsThePermission() {
         start()
-        runBlocking { graph.capture.rebind(startOver = true) }
-        until("Android disconnected and connected it again") { records.dao.coverage().first().map { it.endReason } == listOf(GapReason.DISCONNECTED, null) }
+        // Both can happen within a moment. Then no gap is recorded, so only the new service proves it.
+        fun service() = CaptureController::class.java.getDeclaredField("listener").apply { isAccessible = true }.get(graph.capture)
+        val before = service()
+        graph.capture.rebind(startOver = true)
+        until("Android disconnected and connected it again") { service().let { it != null && it !== before } && graph.capture.state.first() == CaptureState.LISTENING }
         assertTrue(graph.capture.hasAccess())
         publish("REVIEW")
         until("the next message is stored") { texts().size == 1 }
@@ -410,11 +431,12 @@ class LiveTest {
     /** Android keeps this bundle outside the app, for the time after it ended the process. */
     @Test fun theSavedStateOfTheScreenIsEmpty() {
         start { it.copy(lock = it.lock.copy(enabled = false)) }
-        publish("CANARY")
-        until("the canary is stored") { texts().any { "ZQXCANARY7741" in it } }
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val activity = instrumentation.startActivitySync(Intent(target, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Screen.see("ZQXCANARY7741")
+        // Not the canary: the test tool writes what it looks for into the log, which another test searches.
+        Screen.see("#42")
         val state = android.os.Bundle()
         instrumentation.runOnMainSync { instrumentation.callActivityOnSaveInstanceState(activity, state) }
         assertTrue("$state", state.isEmpty)

@@ -211,7 +211,7 @@ fun HealthCounts(model: AppModel, session: Session, s: AppSettings) {
         Count("Out of scope", "${n(SkipReason.OUT_OF_SCOPE.name, SkipReason.NOTHING_IN_SCOPE.name)}")
         Count("Older than allowed", "${n(SkipReason.EXPIRED.name, SkipReason.BEFORE_CAPTURE.name)}")
         Count("Summaries and other notices without a message", "${n(SkipReason.GROUP_SUMMARY.name, SkipReason.COUNT_ONLY.name, SkipReason.EMPTY.name, SkipReason.ONGOING.name)}")
-        Count("Lost because of load, missing space or unreadable data", "${n(SkipReason.QUEUE_FULL.name, SkipReason.MALFORMED.name, Counters.DROPPED_ENTRY)}")
+        Count("Lost or stored late, because of load, missing space or unreadable data", "${n(SkipReason.QUEUE_FULL.name, SkipReason.MALFORMED.name, Counters.DROPPED_ENTRY)}")
         if (n(SkipReason.WORKSPACE_UNKNOWN.name) > 0 && s.scope.mode == ScopeMode.SELECTED) {
             Small("Slack may name the workspace only when several are signed in. If you use just one, say so under “What is captured”.", Modifier.padding(top = 6.dp))
         }
