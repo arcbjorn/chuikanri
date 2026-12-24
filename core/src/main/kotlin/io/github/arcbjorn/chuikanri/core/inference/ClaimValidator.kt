@@ -53,7 +53,7 @@ class ClaimValidator(aliases: List<String>) {
             }
             val sources = item.evidence.map { batch.records.getValue(it.id) }.distinctBy { it.id }
             val owner = when (item.owner) {
-                ExtractedOwner.SELF -> if (sources.any { mayBeMine(it, batch) }) Owner.SELF else Owner.UNCERTAIN.also { corrections += Correction.OWNER_REMOVED }
+                ExtractedOwner.SELF -> if (sources.any { mayBeMine(it, batch, item.kind) }) Owner.SELF else Owner.UNCERTAIN.also { corrections += Correction.OWNER_REMOVED }
                 ExtractedOwner.OTHER -> Owner.OTHER
                 null -> Owner.UNCERTAIN
             }
@@ -110,10 +110,11 @@ class ClaimValidator(aliases: List<String>) {
         return null
     }
 
-    private fun mayBeMine(o: Observation, batch: Batch): Boolean {
+    private fun mayBeMine(o: Observation, batch: Batch, kind: ExtractedKind): Boolean {
         if (o.fromSelf) return false
         val read = signals.read(o.text, batch.conversation.kind)
-        val addressing = read.request?.addressing ?: read.blocker?.addressing
+        // Being stuck on something else says nothing about who a request is for.
+        val addressing = read.request?.addressing ?: read.blocker?.addressing?.takeIf { kind == ExtractedKind.BLOCKER }
         if (addressing == Addressing.OTHER || addressing == Addressing.EVERYONE) return false
         return batch.conversation.kind == ConversationKind.DM || signals.namesSelf(o.text)
     }
