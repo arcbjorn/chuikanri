@@ -320,6 +320,20 @@ class RankingTest {
         assertNull(one("Can you review #42? I am out until 15:00 CET").deadline)
     }
 
+    @Test fun `the model may point at a deadline that the rules missed`() {
+        fun derived(text: String, words: String, kind: ItemKind = ItemKind.REQUEST) =
+            ItemDeriver(PROFILE, PARIS).derive(mapOf(DM to listOf(obs(text, id = "m1"))), listOf(claim("m1", kind, Owner.SELF).copy(deadline = words))).single()
+        val found = derived("Can you review #42? The customer opens the page at 15:00 CET", "at 15:00 CET")
+        assertEquals(Instant.parse("2026-12-24T14:00:00Z"), found.deadline?.at)
+        assertEquals("at 15:00 CET", found.reasons.single { it.code == ReasonCode.DEADLINE }.detail)
+        assertEquals("before noon", derived("The ledger numbers look off to me, thoughts before noon", "before noon").deadline?.literal)
+        // What the rules read stays, and words that say the opposite or are not there are ignored.
+        assertEquals("today", derived("Can you review #42 today? The audit is tomorrow", "tomorrow").deadline?.literal)
+        assertNull(derived("Can you review #42? No rush, not needed before Friday", "before Friday").deadline)
+        assertNull(derived("Can you review #42?", "tomorrow").deadline)
+        assertNull(derived("The ledger numbers look off to me, thoughts before noon", "before noon", ItemKind.CHANGE).deadline)
+    }
+
     @Test(expected = IllegalArgumentException::class) fun `workspaces never share a derivation`() {
         val other = conversation(ConversationKind.DM, "Sam Rivera", "Globex")
         ItemDeriver(PROFILE, PARIS).derive(mapOf(DM to listOf(obs("a")), other to listOf(obs("b", other))))

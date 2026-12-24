@@ -134,6 +134,7 @@ data class ClaimRow(
     val promptVersion: Int,
     /** When fewer citations are left than this, the claim lost evidence and has to go. */
     val citations: Int,
+    val deadline: String? = null,
 )
 
 @Entity(

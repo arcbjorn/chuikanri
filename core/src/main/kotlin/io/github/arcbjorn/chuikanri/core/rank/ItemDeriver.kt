@@ -442,7 +442,16 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         }
         target.aiSummary = claim.summary
         target.aiModel = claim.model
+        if (target.deadline == null && target.action && target.owner != Owner.OTHER) {
+            val stated = claim.deadline?.let { words -> sources.firstOrNull { statesDeadline(it.o.text, words) }?.let { deadline(words, it.o) } } ?: return
+            target.deadline = stated
+            target.reasons += Reason(ReasonCode.DEADLINE, stated.literal)
+        }
     }
+
+    /** "Not needed before Friday" names a day, but nothing is due then. */
+    private fun statesDeadline(text: String, words: String): Boolean =
+        Words.sentences(text).any { words in it && !Phrases.NOT_DUE.containsMatchIn(Words.normalize(it)) }
 
     private fun supportsMe(s: Seen): Boolean {
         val request = read(s.o, s.c).request

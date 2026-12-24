@@ -179,7 +179,7 @@ class StoreTest {
             it.execSQL("INSERT INTO evidence VALUES('i', 'o', 'PRIMARY', 'Ada, please review #42', 0)")
             it.execSQL("INSERT INTO decision VALUES('i', 'DONE', 6000, NULL, NULL)")
         }
-        migrations.runMigrationsAndValidate(name, 2, true, *BriefDatabase.MIGRATIONS).close()
+        migrations.runMigrationsAndValidate(name, 3, true, *BriefDatabase.MIGRATIONS).close()
         val db = androidx.room.Room.databaseBuilder(target, BriefDatabase::class.java, name)
             .openHelperFactory(Encrypted.factory(ByteArray(32) { 7 })).addMigrations(*BriefDatabase.MIGRATIONS).build()
         val dao = db.dao()

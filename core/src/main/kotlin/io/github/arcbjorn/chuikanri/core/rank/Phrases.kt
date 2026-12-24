@@ -105,6 +105,7 @@ internal object Phrases {
         "\\b(?:due|deadline)\\b|\\b(?:it|this|that|they|these|those|we|which) (?:really |also |all |just )*(?:(?:has|have|needs?|got|'s got) to|must|should) " +
             "(?:be (?:done|ready|out|in|live|merged|finished|sent|approved|fixed|signed|submitted|over)|go|ship|land|happen|finish|leave|merge|get)\\b",
     )
+    val NOT_DUE = rx("\\b(?:no (?:rush|hurry)|not urgent|not (?:needed|due|required|necessary)|no need|(?:don't|do not|doesn't|does not|won't) (?:need|have to|matter)|can wait|no deadline)\\b")
 
     // Worth knowing, without a request
 

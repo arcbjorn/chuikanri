@@ -158,7 +158,7 @@ class Records(private val db: BriefDatabase, salt: String) {
             val cited = evidence[row.id].orEmpty().filter { it.observationId in valid }
             // A claim that lost any citation is no longer supported.
             if (cited.size < row.citations) null
-            else Claim(row.id, row.conversationId, row.kind, row.summary, row.owner, cited.map { Evidence(it.observationId, it.role, it.quote) }, row.model)
+            else Claim(row.id, row.conversationId, row.kind, row.summary, row.owner, cited.map { Evidence(it.observationId, it.role, it.quote) }, row.model, row.deadline)
         }
         val derived = if (input.isEmpty()) emptyList() else deriver(settings.profile, zone).derive(input, claims)
 
@@ -274,7 +274,7 @@ class Records(private val db: BriefDatabase, salt: String) {
         val valid = claims.filter { c -> c.evidence.all { it.observationId in alive } }
         if (dao.conversationObservations(conversationId, cutoff).isEmpty()) return@withTransaction false
         if (dao.cursor(conversationId)?.fingerprint != fingerprint) dao.deleteClaims(conversationId)
-        dao.putClaims(valid.map { ClaimRow(it.id, it.conversationId, it.kind, it.summary, it.owner, it.model, Prompts.VERSION, it.evidence.size) })
+        dao.putClaims(valid.map { ClaimRow(it.id, it.conversationId, it.kind, it.summary, it.owner, it.model, Prompts.VERSION, it.evidence.size, it.deadline) })
         dao.putClaimEvidence(valid.flatMap { c -> c.evidence.map { ClaimEvidenceRow(c.id, it.observationId, it.role, it.quote) } })
         dao.putCursor(CursorRow(conversationId, lastSeq, fingerprint, now))
         true

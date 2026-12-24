@@ -16,7 +16,7 @@ data class ItemWithEvidence(
 )
 
 @Database(
-    version = 2,
+    version = 3,
     exportSchema = true,
     entities = [
         ConversationRow::class, ObservationRow::class, ContainerRow::class, ItemRow::class, EvidenceRow::class, DecisionRow::class,
@@ -44,6 +44,11 @@ abstract class BriefDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf<Migration>(ARRIVAL_TIMES)
+        /** Version 3 keeps the deadline words that the model pointed at. */
+        private val CLAIMED_DEADLINES = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE claim ADD COLUMN deadline TEXT")
+        }
+
+        val MIGRATIONS = arrayOf(ARRIVAL_TIMES, CLAIMED_DEADLINES)
     }
 }

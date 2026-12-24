@@ -36,6 +36,9 @@ object Deadlines {
         return null
     }
 
+    /** Whether the words name a time at all. "Before the launch" and "#42" do not. */
+    fun names(words: String): Boolean = find(words) != null || time(words.lowercase()) != null
+
     fun resolve(literal: String, sourceTime: Instant, trusted: Boolean, zone: ZoneId): Deadline {
         val words = literal.lowercase()
         val soon = Regex("today|tonight|tomorrow|this (morning|afternoon|evening)|eod|cob|end of (the )?day|minute|min\\b|mins\\b|hour|hrs?\\b|\\d ?[hm]\\b|\\d:\\d\\d|\\d ?(am|pm)|noon|midnight")

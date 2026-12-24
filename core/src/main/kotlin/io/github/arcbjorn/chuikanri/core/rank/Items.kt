@@ -81,6 +81,8 @@ data class Claim(
     val owner: Owner,
     val evidence: List<Evidence>,
     val model: String,
+    /** The exact words of one cited message, or null. What they mean is worked out by [Deadlines], not by the model. */
+    val deadline: String? = null,
 )
 
 data class DerivedItem(

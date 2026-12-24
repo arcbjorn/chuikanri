@@ -36,6 +36,8 @@ class ValidatorTest {
         assertEquals(ItemKind.REQUEST, claim.kind)
         assertEquals(Owner.SELF, claim.owner)
         assertEquals(b.records.getValue("n1").id, claim.evidence.single().observationId)
+        assertEquals("before 15:00 CET", claim.deadline)
+        assertNull(validator.extraction(item("Review PR 42", pr, deadline = "\"PR 42\""), b, "test").claims.single().deadline)
         assertTrue(v.corrections.isEmpty())
     }
 

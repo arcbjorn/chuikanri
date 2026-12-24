@@ -8,6 +8,7 @@ import io.github.arcbjorn.chuikanri.core.model.Observation
 import io.github.arcbjorn.chuikanri.core.model.Owner
 import io.github.arcbjorn.chuikanri.core.rank.Addressing
 import io.github.arcbjorn.chuikanri.core.rank.Claim
+import io.github.arcbjorn.chuikanri.core.rank.Deadlines
 import io.github.arcbjorn.chuikanri.core.rank.ItemDeriver
 import io.github.arcbjorn.chuikanri.core.rank.SignalReader
 import io.github.arcbjorn.chuikanri.core.rank.Words
@@ -70,6 +71,7 @@ class ClaimValidator(aliases: List<String>) {
                 owner = owner,
                 evidence = evidence,
                 model = model,
+                deadline = item.deadlineText?.trim()?.takeIf(Deadlines::names),
             )
         }
         return ValidatedExtraction(claims.distinctBy { it.id }, rejections, corrections)
