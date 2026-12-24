@@ -2,6 +2,7 @@ package io.github.arcbjorn.chuikanri.core.rank
 
 import io.github.arcbjorn.chuikanri.core.model.Deadline
 import io.github.arcbjorn.chuikanri.core.model.Evidence
+import io.github.arcbjorn.chuikanri.core.model.EvidenceRole
 import io.github.arcbjorn.chuikanri.core.model.Ids
 import io.github.arcbjorn.chuikanri.core.model.ItemKind
 import io.github.arcbjorn.chuikanri.core.model.Origin
@@ -36,6 +37,7 @@ enum class ReasonCode(private val template: String) {
     VIP("From %s, who is on your VIP list"),
     CRITICAL_CHANNEL("In #%s, one of your critical channels"),
     WITHDRAWN("The sender may have withdrawn this"),
+    SETTLED("A later message suggests that this is settled"),
     MODEL_FOUND("Found by the local model, not by a rule"),
     SENT_BY_YOU("You sent this"),
     ACKNOWLEDGMENT("Acknowledgment or small talk"),
@@ -92,7 +94,7 @@ data class DerivedItem(
     val kind: ItemKind,
     val priority: Priority,
     val owner: Owner,
-    /** Always the captured wording. */
+    /** Always the captured wording. A request that does not name its subject comes with the message that does. */
     val summary: String,
     val aiSummary: String? = null,
     val aiModel: String? = null,
@@ -121,6 +123,9 @@ data class DerivedItem(
 object ItemIdentity {
     data class Existing(val id: String, val evidence: Set<String>)
 
+    /** What a request only brings along does not make it the same item. Whoever moved a remark down did not mean the request after it. */
+    fun counts(role: EvidenceRole) = role != EvidenceRole.CONTEXT
+
     private class Match(val item: Int, val old: Int, val same: Boolean, val started: Boolean, val shared: Int)
 
     /** What rests on the same messages stays the same item, then what was started by the same message, then what shares the most. */
@@ -130,7 +135,7 @@ object ItemIdentity {
         val items = derived.sortedBy { it.firstAt }
         val citing = HashMap<String, MutableList<Int>>()
         existing.forEachIndexed { i, e -> e.evidence.forEach { citing.getOrPut(it) { ArrayList() } += i } }
-        val evidence = items.map { item -> if (item.incidentKey != null) emptySet() else item.evidence.mapTo(HashSet()) { it.observationId } }
+        val evidence = items.map { item -> if (item.incidentKey != null) emptySet() else item.evidence.filter { counts(it.role) }.mapTo(HashSet()) { it.observationId } }
         val shared = evidence.map { ids -> HashMap<Int, Int>().also { for (id in ids) citing[id]?.forEach { old -> it.merge(old, 1, Int::plus) } } }
         val rivals = IntArray(existing.size)
         shared.forEach { for (old in it.keys) rivals[old]++ }

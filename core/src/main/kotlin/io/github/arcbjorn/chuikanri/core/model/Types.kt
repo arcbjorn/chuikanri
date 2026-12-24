@@ -64,7 +64,7 @@ enum class Priority { P0, P1, P2, P3 }
 
 enum class Owner { SELF, OTHER, UNCERTAIN, NONE }
 
-enum class EvidenceRole { PRIMARY, SUPPORTING, FOLLOW_UP, RESOLUTION, CONFLICT, SUPERSEDES }
+enum class EvidenceRole { PRIMARY, SUPPORTING, FOLLOW_UP, RESOLUTION, CONFLICT, SUPERSEDES, CONTEXT }
 
 data class Evidence(val observationId: String, val role: EvidenceRole, val quote: String)
 

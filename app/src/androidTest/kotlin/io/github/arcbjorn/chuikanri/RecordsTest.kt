@@ -119,6 +119,28 @@ class RecordsTest {
         assertTrue("reopened items say why", again.single().explanation != null || again.single().id != id)
     }
 
+    /** One thought in several messages. The title then holds words of two messages, and both can expire. */
+    @Test fun aVagueRequestBringsItsSubjectAndLosesItWithTheMessage() = run { r ->
+        r.put("the refund export is empty", 30)
+        r.settle(clock.now, ZoneOffset.UTC)
+        val remark = reader(r).items.first().single()
+        r.correctPriority(remark.id, Priority.P3, clock.now)
+        r.decide(remark.id, Status.DISMISSED, clock.now)
+        clock.advance(Duration.ofMinutes(1))
+        r.put("can you have a look?")
+        r.settle(clock.now, ZoneOffset.UTC)
+        val ask = reader(r).items.first().single()
+        assertEquals("the refund export is empty … can you have a look?", ask.title)
+        assertEquals("choices about the remark are not about the request", Priority.P1 to Status.OPEN, ask.priority to ask.status)
+
+        clock.advance(Duration.ofHours(settings.retentionHours.toLong()).minusMinutes(10))
+        assertEquals("nothing that cites an expired message is shown", emptyList<Any>(), reader(r).items.first())
+        assertTrue(r.purge(settings, clock.now, ZoneOffset.UTC))
+        val left = reader(r).items.first().single()
+        assertEquals(ask.id, left.id)
+        assertEquals("can you have a look?", left.title)
+    }
+
     /** Slack holds notifications back while somebody is active at a computer, so a message can arrive long after it was sent. */
     @Test fun aMessageThatArrivesLateIsStillNews() = run { r ->
         r.put("Ada, please review #42", 30)

@@ -283,7 +283,7 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
         val oldEvidence = dao.evidenceIn(partition).groupBy { it.itemId }
         val named = ItemIdentity.assign(
             derived,
-            oldItems.filter { it.incidentId == null }.map { ItemIdentity.Existing(it.id, oldEvidence[it.id].orEmpty().mapTo(HashSet()) { e -> e.observationId }) },
+            oldItems.filter { it.incidentId == null }.map { ItemIdentity.Existing(it.id, oldEvidence[it.id].orEmpty().filter { e -> ItemIdentity.counts(e.role) }.mapTo(HashSet()) { e -> e.observationId }) },
         )
         val keep = named.mapTo(HashSet()) { it.first }
         oldItems.map { it.id }.filter { it !in keep }.chunked(CHUNK).forEach { dao.deleteItems(it) }
