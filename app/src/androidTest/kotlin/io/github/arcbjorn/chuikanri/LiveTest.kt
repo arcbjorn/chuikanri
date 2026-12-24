@@ -31,7 +31,11 @@ import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
 import io.github.arcbjorn.chuikanri.core.schedule.GapReason
 import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
+import io.github.arcbjorn.chuikanri.model.Analyst
+import io.github.arcbjorn.chuikanri.model.ModelHost
 import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.ErasableFiles
+import io.github.arcbjorn.chuikanri.store.ModelSettings
 import io.github.arcbjorn.chuikanri.store.BriefDatabase
 import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.StoreState
@@ -47,12 +51,14 @@ import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -311,6 +317,29 @@ class LiveTest {
         posted.contentIntent.send()
         Screen.see("Reading this does not mark anything as done")
         shell("input keyevent HOME")
+    }
+
+    /** Reading everything can take minutes. The brief is on time all the same, and the job that makes it runs to its end. */
+    @Test fun theBriefDoesNotWaitForTheModel() {
+        startWithADueBrief()
+        val file = java.io.File(ErasableFiles.models(target).apply { mkdirs() }, "test.litertlm").apply { writeText("not a model") }
+        val reading = CompletableDeferred<Unit>()
+        val go = CompletableDeferred<Unit>()
+        val host = ModelHost(target, graph.scope) { _, _, _, _ -> ScriptedEngine { reading.complete(Unit); go.await(); """{"items":[]}""" } }
+        val refresher = Refresher(target, graph.store, graph.capture, Analyst(graph.store, host, graph.limits, graph.clock, graph.zone), graph.alerts, graph.jobs, graph.clock, graph.zone)
+        fun job() = WorkManager.getInstance(target).getWorkInfosForUniqueWork(Jobs.BRIEF).get().single { !it.state.isFinished }.id
+        runBlocking {
+            graph.store.update { it.copy(model = ModelSettings(file.name, "Test", "00")) }
+            val planned = job()
+            val run = async(Dispatchers.IO) { refresher.run(manual = true) }
+            withTimeout(10_000) { reading.await() }
+            assertEquals("the brief is there", 1, records.dao.briefsNow().count { !it.replaced })
+            assertEquals("and announced", 1, manager.activeNotifications.size)
+            assertEquals("the running job is still the planned one", planned, job())
+            go.complete(Unit)
+            assertTrue(run.await())
+            assertNotEquals("the next one is planned at the end", planned, job())
+        }
     }
 
     @Test fun aBriefMadeWhileTheAppIsOpenDoesNotInterrupt() {

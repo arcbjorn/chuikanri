@@ -12,12 +12,15 @@ import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.AlertRow
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.Store
+import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.widget.BriefWidget
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The one path for scheduled, manual and start-up work, so all of them keep the same rules. */
 class Refresher(
@@ -36,25 +39,34 @@ class Refresher(
 
     /** Returns false when work is left that a later run should pick up. */
     suspend fun run(manual: Boolean): Boolean {
-        val settings = maintain() ?: return true
-        if (!settings.capture.running) return true
-        val done = analyst.run(manual, if (manual) MANUAL_BUDGET else SCHEDULED_BUDGET)
-        brief()
-        BriefWidget.refresh(context)
-        return done
+        try {
+            val settings = prepare() ?: return true
+            if (!settings.capture.running) return true
+            val done = analyst.run(manual, if (manual) MANUAL_BUDGET else SCHEDULED_BUDGET)
+            BriefWidget.refresh(context)
+            return done
+        } finally {
+            // Last, because planning the next brief replaces the job that may be running this.
+            withContext(NonCancellable) { reschedule() }
+        }
     }
 
     suspend fun opened() {
         val settings = maintain() ?: return
         if (!settings.capture.running) return
-        brief()
         val last = store.openRecords()?.let { r -> r.unlessClosed(null) { r.dao.state(StateNames.LAST_ANALYSIS) } } ?: 0
         val due = clock.millis() - last >= Duration.ofMinutes(settings.schedule.analysisMinutes.toLong()).toMillis()
         if (due) analyst.run(manual = false, SCHEDULED_BUDGET)
     }
 
-    /** Expiry first: nothing past retention may reach the model, a brief or the widget. */
-    suspend fun maintain(): AppSettings? {
+    /** Everything that is quick: expiry, a brief that is due, and the plan for the next jobs. */
+    suspend fun maintain(): AppSettings? = prepare().also { reschedule() }
+
+    /**
+     * Expiry first: nothing past retention may reach the model, a brief or the widget. The brief comes before
+     * any analysis, which can take minutes. It only lists items, so what the model adds later still shows up.
+     */
+    private suspend fun prepare(): AppSettings? {
         store.openRecords() ?: return null
         val settings = store.settingsNow()
         val now = clock.instant()
@@ -63,8 +75,8 @@ class Refresher(
             capture.alive(r, now)
             r.purge(settings, now, zone())
         }
-        reschedule()
         if (purged == true) BriefWidget.refresh(context)
+        if (settings.capture.running) brief()
         return settings
     }
 
@@ -73,16 +85,20 @@ class Refresher(
      * older ones could otherwise plan jobs after capture was turned off, or cancel them after it was turned on.
      */
     suspend fun reschedule() = planning.withLock {
+        store.openRecords()
+        // A store that cannot be read at the moment says nothing about what the user wants.
+        if (store.state.value is StoreState.Unavailable) return@withLock
         val settings = store.settingsNow()
         val now = clock.instant()
         if (settings.capture.enabled) jobs.schedule(settings.schedule, BriefPlanner.nextWake(now, zone(), settings.schedule), now) else jobs.cancelAll()
     }
 
-    private suspend fun brief() {
+    /** Making a brief and announcing it belong together, even when the job that does it is replaced meanwhile. */
+    private suspend fun brief() = withContext(NonCancellable) {
         val settings = store.settingsNow()
         val now = clock.instant()
-        val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return
-        if (inFront) return
+        val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return@withContext
+        if (inFront) return@withContext
         // The fixed briefs remind of everything open. A digest in between only interrupts for something new.
         val material = if (created.due.kind == BriefKind.DIGEST) created.fresh else created.relevant
         if (AlertPolicy.brief(settings.alerts, settings.schedule.quiet, material > 0, now, zone())) {

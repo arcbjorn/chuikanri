@@ -66,8 +66,7 @@ class RefreshWorker(context: Context, parameters: WorkerParameters) : CoroutineW
 
 class BriefWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        // Running this also schedules the following brief, which would replace and cancel this very job.
-        applicationContext.graph.scope.launch { applicationContext.graph.refresher.run(manual = false) }.join()
+        applicationContext.graph.refresher.run(manual = false)
         return Result.success()
     }
 }
