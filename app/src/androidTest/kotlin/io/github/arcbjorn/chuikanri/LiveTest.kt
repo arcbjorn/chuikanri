@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri
 
+import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
@@ -45,6 +46,8 @@ import io.github.arcbjorn.chuikanri.store.ErasableFiles
 import io.github.arcbjorn.chuikanri.store.ModelSettings
 import io.github.arcbjorn.chuikanri.store.StateRow
 import io.github.arcbjorn.chuikanri.store.StoreState
+import io.github.arcbjorn.chuikanri.ui.AppModel
+import io.github.arcbjorn.chuikanri.ui.AskResult
 import io.github.arcbjorn.chuikanri.ui.ItemView
 import io.github.arcbjorn.chuikanri.ui.MainActivity
 import io.github.arcbjorn.chuikanri.ui.Reader
@@ -571,10 +574,30 @@ class LiveTest {
         Screen.gone("Kim in #random")
         Screen.see("Mika in Direct message")
         shell("input keyevent HOME")
-        Thread.sleep(6_000)
+        // Android tells the app a moment later that it has left the screen.
+        Thread.sleep(8_000)
         Screen.launch()
+        Screen.see("Question or words to find")
         Screen.gone("Some results are gone")
         shell("input keyevent HOME")
+    }
+
+    /** Turning the phone keeps an answer, a short look elsewhere as well. A night in between does not, also when the phone slept. */
+    @Test fun anAnswerIsForgottenAfterAWhile() = InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        val now = graph.clock.instant()
+        val answer = AskResult("invented", emptyList(), emptyList(), 0, "nobody", now, now, null)
+        val model = AppModel(target.applicationContext as Application)
+        val left = AppModel::class.java.getDeclaredField("leftAt").apply { isAccessible = true }
+        model.ask.value = answer
+        model.returned()
+        assertEquals("turned", answer, model.ask.value)
+        model.lock()
+        model.returned()
+        assertEquals("a short look", answer, model.ask.value)
+        model.lock()
+        left.set(model, (left.get(model) as Long) - 8 * 3_600_000)
+        model.returned()
+        assertEquals("a night", null, model.ask.value)
     }
 
     /** Capture has been on for days, so at least one fixed brief is due. */

@@ -2,6 +2,7 @@ package io.github.arcbjorn.chuikanri.ui
 
 import android.app.Application
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.arcbjorn.chuikanri.capture.LiveLinks
@@ -148,20 +149,30 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var forgetting: Job? = null
+    private var leftAt: Long? = null
 
     /** The app left the screen. Texts go a few seconds later, so a short look elsewhere loses nothing. */
     fun lock() {
         unlocked.value = false
+        leftAt = SystemClock.elapsedRealtime()
         forgetting?.cancel()
         forgetting = viewModelScope.launch {
             delay(Session.KEEP_MILLIS)
-            askJob?.cancel()
-            ask.value = null
+            forgetAnswer()
         }
     }
 
     fun returned() {
         forgetting?.cancel()
+        // The delay stands still while the phone sleeps, this clock does not. Turning the phone is not leaving.
+        val left = leftAt ?: return
+        leftAt = null
+        if (SystemClock.elapsedRealtime() - left >= Session.KEEP_MILLIS) forgetAnswer()
+    }
+
+    private fun forgetAnswer() {
+        askJob?.cancel()
+        ask.value = null
     }
 
     fun unlock() {
