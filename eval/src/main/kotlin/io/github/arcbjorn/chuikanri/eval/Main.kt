@@ -17,6 +17,8 @@ import io.github.arcbjorn.chuikanri.core.model.TimeSource
 import io.github.arcbjorn.chuikanri.core.rank.ItemDeriver
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
 import io.github.arcbjorn.chuikanri.core.synthetic.LabeledCase
+import io.github.arcbjorn.chuikanri.core.synthetic.SyntheticConversation
+import io.github.arcbjorn.chuikanri.core.synthetic.SyntheticMessage
 import io.github.arcbjorn.chuikanri.litert.LiteRtLmEngine
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -26,7 +28,8 @@ import kotlin.math.ceil
 
 /**
  * Runs the real model over synthetic cases on a desktop. It measures wording and judgement, not phone speed.
- * Usage: eval MODEL [gpu|cpu] [schema|free] [holdout] [shard/shards] [-v]
+ * Usage: eval MODEL [gpu|cpu] [schema|free] [holdout|FILE.tsv] [shard/shards] [-v|totals]
+ * A file holds one message per line, see core/src/testShared/resources/messages. With "totals" no message is printed.
  */
 fun main(args: Array<String>) = runBlocking {
     val model = File(args.first())
@@ -34,7 +37,9 @@ fun main(args: Array<String>) = runBlocking {
     val schema = "free" !in args
     val (shard, shards) = args.firstOrNull { it.matches(Regex("\\d+/\\d+")) }?.split("/")?.map { it.toInt() } ?: listOf(1, 1)
     val verbose = "-v" in args
-    val cases = (if ("holdout" in args) Corpus.holdout else Corpus.labeled).filterIndexed { i, _ -> i % shards == shard - 1 }
+    val file = args.firstOrNull { it.endsWith(".tsv") }
+    val all = if (file != null) messages(File(file)) else if ("holdout" in args) Corpus.holdout else Corpus.labeled
+    val cases = all.filterIndexed { i, _ -> i % shards == shard - 1 }
 
     val cache = File(System.getProperty("java.io.tmpdir"), "chuikanri-eval-cache-$backend").apply { mkdirs() }
     val loading = System.nanoTime()
@@ -71,7 +76,7 @@ fun main(args: Array<String>) = runBlocking {
         total.rules.add(mine(rules), case.mine)
         total.both.add(mine(both), case.mine)
         val wrong = mine(both) != case.mine
-        if (verbose || wrong || !checked.usable || checked.rejections.isNotEmpty()) {
+        if ("totals" !in args && (verbose || wrong || !checked.usable || checked.rejections.isNotEmpty())) {
             println("${if (wrong) "MISS" else "ok  "} ${case.id} ${generation.millis}ms expected=${case.mine} rules=${mine(rules)} both=${mine(both)} rejected=${checked.rejections} corrected=${checked.corrections}")
             println("     raw: ${generation.text.replace("\n", " ").take(700)}")
         }
@@ -81,6 +86,19 @@ fun main(args: Array<String>) = runBlocking {
     // The JVM build keeps native threads alive after close.
     System.out.flush()
     Runtime.getRuntime().halt(0)
+}
+
+private fun messages(file: File) = file.readLines().mapIndexed { i, line ->
+    val (label, place, sender, text) = line.split('\t')
+    val direct = place == "dm"
+    LabeledCase(
+        id = "${file.nameWithoutExtension}-${i + 1}",
+        conversation = SyntheticConversation(
+            if (direct) ConversationKind.DM else ConversationKind.CHANNEL, if (direct) sender else place,
+            listOf(SyntheticMessage(sender, text.replace("\\n", "\n"), 5)),
+        ),
+        mine = if (label == "MINE") setOf(0) else emptySet(),
+    )
 }
 
 private class Tally(var tp: Int = 0, var fp: Int = 0, var fn: Int = 0) {
