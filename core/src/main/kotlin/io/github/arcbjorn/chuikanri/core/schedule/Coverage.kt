@@ -8,6 +8,8 @@ enum class GapReason(val text: String) {
     PAUSED("You paused capture"),
     DISCONNECTED("Android disconnected the listener"),
     PROCESS_ENDED("The app was not running"),
+    NO_SOURCE("Slack was missing or could not be verified"),
+    NOTHING_IN_SCOPE("Nothing was in scope"),
 }
 
 data class CoverageInterval(val start: Instant, val end: Instant?, val endReason: GapReason?)

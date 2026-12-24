@@ -1,5 +1,10 @@
 package io.github.arcbjorn.chuikanri
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import io.github.arcbjorn.chuikanri.store.CoverageRow
+import io.github.arcbjorn.chuikanri.core.schedule.GapReason
+import io.github.arcbjorn.chuikanri.capture.CaptureController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.arcbjorn.chuikanri.core.capture.Shape
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
@@ -63,6 +68,21 @@ class RecordsTest {
         assertEquals(1, post(m("A", 1), m("B", 2), m("C", 3)))
         assertEquals(0, post(m("A", 1), m("B", 2), m("C", 3)))
         assertEquals(2, post(m("A", 1), m("B", 2), m("C", 3), m("OK", 4), m("OK", 5)))
+    }
+
+    /** Android can end the process at any time and tells nobody. */
+    @Test fun timeAfterTheProcessDiedIsNotCovered() = run { r ->
+        val died = start.minus(Duration.ofHours(2))
+        r.dao.insertCoverage(CoverageRow(start = start.minus(Duration.ofHours(3)), aliveAt = died, end = null, endReason = null))
+        val capture = CaptureController(box, box.store(), CoroutineScope(Dispatchers.Default), clock, { ZoneOffset.UTC }) { _, _, _ -> }
+        capture.alive(r, start)
+        val row = r.dao.coverage().first().single()
+        assertEquals(died.toEpochMilli() to GapReason.PROCESS_ENDED, row.end?.toEpochMilli() to row.endReason)
+        r.dao.insertCoverage(CoverageRow(start = start, aliveAt = start, end = null, endReason = null))
+        clock.advance(Duration.ofMinutes(20))
+        capture.alive(r, clock.now)
+        val own = r.dao.coverage().first().last()
+        assertEquals("the period of this process goes on", clock.now.toEpochMilli() to null, own.aliveAt.toEpochMilli() to own.end)
     }
 
     @Test fun shapesAreCountedForWhatIsInScopeOrUnplaced() = run { r ->

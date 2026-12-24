@@ -10,7 +10,9 @@ import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.ScopeMode
 import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
+import io.github.arcbjorn.chuikanri.core.schedule.GapReason
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
+import io.github.arcbjorn.chuikanri.store.CoverageRow
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.work.Jobs
 import kotlinx.coroutines.flow.first
@@ -56,6 +58,15 @@ class RestartTest {
         until("the listener is connected") { graph.capture.state.first() == CaptureState.LISTENING }
         publish("REVIEW")
         until("the message is stored") { texts().any { "#42" in it } }
+        // As if the process had last been heard of two hours ago and then died.
+        val now = graph.clock.instant()
+        runBlocking {
+            graph.store.write(graph.store.currentGeneration) { r ->
+                r.dao.closeCoverage(now, "PAUSED")
+                r.dao.deleteOldCoverage(now.plusSeconds(1))
+                r.dao.insertCoverage(CoverageRow(start = now.minusSeconds(3 * 3600), aliveAt = now.minusSeconds(2 * 3600), end = null, endReason = null))
+            }
+        }
     }
 
     @Test fun after() {
@@ -63,6 +74,10 @@ class RestartTest {
         val texts = runBlocking { texts() }
         assertEquals("the message from before the restart, once", 1, texts.count { "#42" in it })
         assertTrue("the message captured without opening the app: $texts", texts.any { "please approve" in it })
+        val coverage = runBlocking { (graph.store.state.value as StoreState.Open).records.dao.coverage().first() }
+        assertEquals("$coverage", GapReason.PROCESS_ENDED, coverage.first().endReason)
+        assertEquals("the time it was gone is a gap", coverage.first().aliveAt, coverage.first().end)
+        assertTrue("$coverage", coverage.first().end!!.isBefore(graph.clock.instant().minusSeconds(2 * 3600)) && coverage.last().end == null)
         for (name in listOf(Jobs.PERIODIC, Jobs.BRIEF)) {
             assertEquals(name, 1, WorkManager.getInstance(target).getWorkInfosForUniqueWork(name).get().count { !it.state.isFinished })
         }

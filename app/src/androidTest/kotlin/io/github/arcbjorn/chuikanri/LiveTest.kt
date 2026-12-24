@@ -28,6 +28,7 @@ import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
 import io.github.arcbjorn.chuikanri.core.schedule.AlertSettings
 import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
+import io.github.arcbjorn.chuikanri.core.schedule.GapReason
 import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
 import io.github.arcbjorn.chuikanri.store.AppSettings
@@ -132,6 +133,13 @@ class LiveTest {
         publish("REVIEW")
         until("it is dropped and counted") { records.dao.counts(Instant.EPOCH).first().any { it.name == "NOTHING_IN_SCOPE" } }
         assertTrue(runBlocking { texts() }.isEmpty())
+        assertFalse("nor counted as covered time", runBlocking { records.dao.hasOpenCoverage() })
+        runBlocking { graph.store.update { it.copy(scope = Scope(ScopeMode.ALL_ON_PROFILE)) } }
+        until("covered from here on") { records.dao.hasOpenCoverage() }
+        runBlocking { graph.capture.pause() }
+        until("the pause is a gap with its own reason") { records.dao.coverage().first().map { it.endReason } == listOf(GapReason.PAUSED) }
+        Thread.sleep(300)
+        assertFalse(runBlocking { records.dao.hasOpenCoverage() })
     }
 
     @Test fun scenariosBehaveAsSpecified() {
@@ -165,9 +173,10 @@ class LiveTest {
         try {
             shell("pm uninstall ${Device.PUBLISHER}")
             start(reaches = CaptureState.SOURCE_MISSING)
+            assertFalse("no covered time without a source", runBlocking { records.dao.hasOpenCoverage() })
             shell("pm install $copy")
             shell("pm grant ${Device.PUBLISHER} android.permission.POST_NOTIFICATIONS")
-            until("the new app is verified") { graph.capture.state.first() == CaptureState.LISTENING }
+            until("the new app is verified") { graph.capture.state.first() == CaptureState.LISTENING && records.dao.hasOpenCoverage() }
             publish("REVIEW")
             until("its message is stored") { texts().size == 1 }
         } finally {

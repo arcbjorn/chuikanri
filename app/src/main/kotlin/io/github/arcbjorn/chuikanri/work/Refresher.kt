@@ -60,7 +60,7 @@ class Refresher(
         val now = clock.instant()
         capture.recheckAccess()
         val purged = store.write(store.currentGeneration) { r ->
-            if (settings.capture.running && capture.hasAccess()) r.dao.touchCoverage(now)
+            capture.alive(r, now)
             r.purge(settings, now, zone())
         }
         reschedule()

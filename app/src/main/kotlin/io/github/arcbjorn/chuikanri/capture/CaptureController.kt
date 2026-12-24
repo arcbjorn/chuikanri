@@ -23,7 +23,9 @@ import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.Store
 import io.github.arcbjorn.chuikanri.store.StoreState
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -61,6 +63,10 @@ class CaptureController(
     @Volatile private var gate: Gate? = null
     private val deciding = Mutex()
     @Volatile private var listener: CaptureListener? = null
+    /** The listener connected, and what was on the screen at that moment has not been looked at yet. */
+    private val behind = AtomicBoolean(false)
+    /** The periods left open by an earlier process are closed. Only used inside [Store.write]. */
+    private var adopted = false
     private val events = Channel<Event>(QUEUE)
     private val overflow = AtomicInteger()
     private val connected = MutableStateFlow(false)
@@ -110,7 +116,9 @@ class CaptureController(
 
     /** Reads the system grant again, for example after returning from system settings. */
     fun recheckAccess() {
+        val before = access.value
         access.value = hasAccess()
+        if (before != access.value) scope.launch { refresh() }
         if (access.value && gate != null && listener == null) {
             runCatching { NotificationListenerService.requestRebind(component) }
         }
@@ -122,12 +130,8 @@ class CaptureController(
         listener = service
         connected.value = true
         access.value = true
-        scope.launch {
-            // No store means no opt-in, and then there is nothing to do and nothing to create.
-            store.openRecords() ?: return@launch
-            openCoverage(refresh())
-            catchUp()
-        }
+        behind.set(true)
+        scope.launch { refresh() }
     }
 
     fun onDisconnected(service: CaptureListener) {
@@ -136,7 +140,7 @@ class CaptureController(
         connected.value = false
         access.value = hasAccess()
         links.clear()
-        closeCoverage(GapReason.DISCONNECTED)
+        scope.launch { refresh() }
     }
 
     fun onPosted(sbn: StatusBarNotification) {
@@ -172,35 +176,65 @@ class CaptureController(
      * Sets the gate from the settings as they are now. They are read under the lock, because a slow caller
      * with older ones could otherwise open the gate again right after a pause.
      */
-    private suspend fun refresh(): AppSettings = deciding.withLock {
-        val settings = store.settingsNow()
-        val sources = Sources.all.filter { it.enabled(settings) }
-        val results = sources.associate { it.packageName to Sources.verify(context, it) }
-        checks.value = results
-        gate = if (!settings.capture.running) null else {
-            Gate(store.currentGeneration, sources.filter { results[it.packageName] == SourceCheck.VERIFIED }.associateBy { it.packageName }, settings)
+    private suspend fun refresh() {
+        deciding.withLock {
+            // No store means no opt-in, and then there is nothing to do and nothing to create.
+            val settings = store.settingsNow()
+            val sources = Sources.all.filter { it.enabled(settings) }
+            val results = sources.associate { it.packageName to Sources.verify(context, it) }
+            checks.value = results
+            val next = if (!settings.capture.running) null else {
+                Gate(store.currentGeneration, sources.filter { results[it.packageName] == SourceCheck.VERIFIED }.associateBy { it.packageName }, settings)
+            }
+            if (next == null) shut()
+            cover(obstacle(settings, next))
+            gate = next
         }
-        if (gate == null) links.clear()
-        settings
+        // A store that could not be opened yet leaves this for the moment when it can.
+        if (store.state.value.let { it is StoreState.Open || it is StoreState.FirstRun } && behind.getAndSet(false)) catchUp()
+    }
+
+    /** What keeps new messages from being captured, or null when nothing does. */
+    private fun obstacle(settings: AppSettings, gate: Gate?): GapReason? = when {
+        settings.capture.enabled && settings.capture.paused -> GapReason.PAUSED
+        gate == null -> GapReason.NOT_CAPTURING
+        listener == null || !access.value -> GapReason.DISCONNECTED
+        gate.sources.isEmpty() -> GapReason.NO_SOURCE
+        !settings.scope.allowsAnything -> GapReason.NOTHING_IN_SCOPE
+        else -> null
+    }
+
+    /** Records from when to when messages could be captured. The time in between is shown as a gap. */
+    private suspend fun cover(obstacle: GapReason?) {
+        store.write(store.currentGeneration) { r ->
+            val now = clock.instant()
+            adopt(r)
+            when {
+                obstacle != null -> r.dao.closeCoverage(now, obstacle.name)
+                !r.dao.hasOpenCoverage() -> r.dao.insertCoverage(CoverageRow(start = now, aliveAt = now, end = null, endReason = null))
+            }
+        }
+    }
+
+    /**
+     * A period that is still open when the app starts belongs to a process that ended without notice. It ends
+     * when that process was last known to work. Everything after that was not captured.
+     */
+    private suspend fun adopt(r: Records) {
+        if (!adopted) r.dao.closeAbandonedCoverage()
+        adopted = true
+    }
+
+    /** Notes inside a write that capture still works at [now]. */
+    suspend fun alive(r: Records, now: Instant) {
+        adopt(r)
+        r.dao.touchCoverage(now)
     }
 
     /** Closes the gate at once. Used before pausing and erasing, so nothing slips in while settings are saved. */
     fun shut() {
         gate = null
         links.clear()
-    }
-
-    private suspend fun openCoverage(settings: AppSettings) {
-        val now = clock.instant()
-        store.write(store.currentGeneration) { r ->
-            r.dao.closeAbandonedCoverage()
-            if (settings.capture.running) r.dao.insertCoverage(CoverageRow(start = now, aliveAt = now, end = null, endReason = null))
-        }
-    }
-
-    private fun closeCoverage(reason: GapReason) {
-        val now = clock.instant()
-        scope.launch { store.write(store.currentGeneration) { it.dao.closeCoverage(now, reason.name) } }
     }
 
     /** Looks at what is still on screen. The reconciler drops anything outside the consent periods. */
@@ -239,8 +273,8 @@ class CaptureController(
     suspend fun enable() {
         val now = clock.instant()
         store.update { it.copy(capture = it.capture.start(now)) } ?: return
-        val settings = refresh()
-        if (listener != null) openCoverage(settings) else recheckAccess()
+        refresh()
+        if (listener == null) recheckAccess()
     }
 
     suspend fun pause() = deciding.withLock {

@@ -146,6 +146,7 @@ interface BriefDao {
     // Coverage
 
     @Insert suspend fun insertCoverage(row: CoverageRow): Long
+    @Query("SELECT EXISTS(SELECT 1 FROM coverage WHERE `end` IS NULL)") suspend fun hasOpenCoverage(): Boolean
     @Query("UPDATE coverage SET aliveAt = :at WHERE `end` IS NULL") suspend fun touchCoverage(at: Instant)
     @Query("UPDATE coverage SET `end` = :at, endReason = :reason WHERE `end` IS NULL") suspend fun closeCoverage(at: Instant, reason: String)
     @Query("UPDATE coverage SET `end` = aliveAt, endReason = 'PROCESS_ENDED' WHERE `end` IS NULL") suspend fun closeAbandonedCoverage()
