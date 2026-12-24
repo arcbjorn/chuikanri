@@ -214,6 +214,16 @@ class RankingTest {
         assertEquals(id, ItemIdentity.assign(listOf(after), listOf(ItemIdentity.Existing(id, setOf("r1")))).single().first)
     }
 
+    @Test fun `an edited side note leaves the request alone`() {
+        val item = derive(
+            DM, obs("Can you review #42?", minute = 0, id = "g1"), obs("We're blocked", minute = 2, id = "g3"),
+            obs("We're blocked!", minute = 2, id = "g4", revisionOf = "g3"),
+        ).first { it.kind == ItemKind.REQUEST }
+        assertEquals(Priority.P1, item.priority)
+        assertEquals("Can you review #42?", item.summary)
+        assertTrue(item.notes.any { it.code == NoteCode.EDITED })
+    }
+
     @Test fun `identity survives losing the first evidence`() {
         val second = obs("Can you review #42 again?", minute = 30, id = "s2")
         val left = derive(DM, second)

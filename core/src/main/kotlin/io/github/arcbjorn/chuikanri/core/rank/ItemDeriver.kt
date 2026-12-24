@@ -50,8 +50,10 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val firstAt: Instant,
         var lastAt: Instant,
         var askedAt: Instant,
-        val declined: Boolean = false,
-        val small: Boolean = false,
+        /** The message this item is about, in all its captured versions. */
+        val versions: MutableSet<String>,
+        var declined: Boolean = false,
+        var small: Boolean = false,
     ) {
         val notes = LinkedHashSet<Note>()
         var aiSummary: String? = null
@@ -175,10 +177,15 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
     private fun attach(s: Seen, read: Signals, drafts: List<Draft>): Boolean {
         val o = s.o
         if (o.revisionOf != null) {
-            val edited = drafts.lastOrNull { d -> d.evidence.any { it.observationId == o.revisionOf } }
+            val edited = drafts.lastOrNull { o.revisionOf in it.versions }
             if (edited != null) {
                 val now = draft(s, read)
                 edited.add(o, EvidenceRole.SUPERSEDES, quote(o.text, o.text))
+                edited.versions += o.id
+                edited.references.clear()
+                edited.references += now.references
+                edited.declined = now.declined
+                edited.small = now.small
                 edited.kind = now.kind
                 edited.priority = now.priority
                 edited.owner = now.owner
@@ -187,6 +194,13 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 edited.reasons.clear()
                 edited.reasons += now.reasons
                 edited.notes += Note(NoteCode.EDITED)
+                return true
+            }
+            // The edited message only supported another item. That item keeps its meaning.
+            val supported = drafts.lastOrNull { d -> d.evidence.any { it.observationId == o.revisionOf } }
+            if (supported != null && read.request == null) {
+                supported.add(o, EvidenceRole.SUPERSEDES, quote(o.text, o.text))
+                supported.notes += Note(NoteCode.EDITED)
                 return true
             }
         }
@@ -372,7 +386,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             references = SignalReader.references(Words.normalize(o.text)).toMutableSet(),
             reasons = reasons,
             evidence = mutableListOf(Evidence(o.id, EvidenceRole.PRIMARY, quote(o.text, sentence))),
-            firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt,
+            firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, versions = mutableSetOf(o.id),
             declined = read.declined || read.withdrawal != null,
             small = read.acknowledgment || o.fromSelf,
         )
