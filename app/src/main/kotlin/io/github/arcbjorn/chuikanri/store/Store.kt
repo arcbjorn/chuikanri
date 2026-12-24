@@ -2,6 +2,7 @@ package io.github.arcbjorn.chuikanri.store
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,7 +44,17 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
     private val mutable = MutableStateFlow<StoreState>(StoreState.Closed)
     private val eraseMarker = File(context.noBackupFilesDir, "erase.pending")
 
+    private val full = MutableStateFlow(false)
+
     val state: StateFlow<StoreState> = mutable
+
+    /** A write failed because the phone has no space left, and no message could be stored since. */
+    val outOfSpace: StateFlow<Boolean> = full
+
+    /** Small changes can still fit when a message does not, so only a stored message proves that there is room. */
+    fun foundSpace() {
+        full.value = false
+    }
     val currentGeneration: Long get() = generation.get()
 
     /** Settings as seen by everyone. Without a database these are the first-run defaults, with capture off. */
@@ -113,12 +124,17 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
 
     /**
      * Runs [block] only while [expected] is still the current generation and holds off erasing until it is
-     * done. Returns null when the write came too late.
+     * done. Returns null when the write came too late or found no space, see [outOfSpace].
      */
     suspend fun <T : Any> write(expected: Long, block: suspend (Records) -> T): T? = mutex.withLock {
         val open = mutable.value as? StoreState.Open ?: return null
         if (generation.get() != expected || open.generation != expected) return null
-        block(open.records)
+        try {
+            block(open.records)
+        } catch (_: SQLiteFullException) {
+            full.value = true
+            null
+        }
     }
 
     /** Creates the store on first use. Returns null when [expected] is no longer current, for example after erasing. */

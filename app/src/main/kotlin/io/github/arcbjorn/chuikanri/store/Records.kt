@@ -1,5 +1,7 @@
 package io.github.arcbjorn.chuikanri.store
 
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import androidx.room.withTransaction
 import io.github.arcbjorn.chuikanri.core.ask.Hit
 import io.github.arcbjorn.chuikanri.core.ask.LexicalSearch
@@ -87,6 +89,26 @@ class Records(private val db: BriefDatabase, salt: String) {
             if (closed) otherwise else throw e
         }
 
+    /**
+     * SQLite ends a transaction itself when no space is left. Ending it once more then fails with an error that
+     * says nothing about space, so the first one is kept.
+     */
+    private suspend fun <T> transaction(block: suspend () -> T): T {
+        var full: SQLiteFullException? = null
+        return try {
+            db.withTransaction {
+                try {
+                    block()
+                } catch (e: SQLiteFullException) {
+                    full = e
+                    throw e
+                }
+            }
+        } catch (e: SQLiteException) {
+            throw full ?: e
+        }
+    }
+
     // Capture
 
     suspend fun ingest(snapshot: NotificationSnapshot, adapter: SourceAdapter, settings: AppSettings, now: Instant): Ingested {
@@ -95,13 +117,13 @@ class Records(private val db: BriefDatabase, salt: String) {
         outcome as ParseOutcome.Parsed
         val rejected = ScopeFilter.reject(settings.scope, outcome.conversation)
         val shape = Shape.of(snapshot, outcome)
-        if (rejected != null) return db.withTransaction {
+        if (rejected != null) return transaction {
             // A missing workspace name is what these counts help to explain. Other scopes are left alone.
             if (rejected == SkipReason.WORKSPACE_UNKNOWN) shape.forEach { count(it.counter, 1, now) }
             skip(rejected, now)
         }
 
-        return db.withTransaction {
+        return transaction {
             shape.forEach { count(it.counter, 1, now) }
             val containerId = containerId(snapshot.sourceId, snapshot.key)
             val known = dao.container(containerId)?.let { json.decodeFromString<List<KnownEntry>>(it.window) }.orEmpty()
@@ -128,7 +150,7 @@ class Records(private val db: BriefDatabase, salt: String) {
     }
 
     /** Remembers that the app itself removed its notification. Returns the workspaces whose items have to follow. */
-    suspend fun withdraw(containerId: String, now: Instant): List<String> = db.withTransaction {
+    suspend fun withdraw(containerId: String, now: Instant): List<String> = transaction {
         dao.touchCoverage(now)
         if (dao.withdraw(containerId, now) == 0) emptyList() else dao.partitionsOf(containerId)
     }
@@ -146,7 +168,7 @@ class Records(private val db: BriefDatabase, salt: String) {
     // Derivation
 
     /** Derives one workspace again from what is valid right now and returns the items. */
-    suspend fun derive(partition: String, settings: AppSettings, now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> = db.withTransaction {
+    suspend fun derive(partition: String, settings: AppSettings, now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> = transaction {
         val cutoff = Retention.cutoff(now, settings.retentionHours)
         val conversations = dao.conversationsIn(partition).associateBy { it.id }
         val observations = dao.observationsIn(partition, cutoff).groupBy { it.conversationId }
@@ -189,7 +211,7 @@ class Records(private val db: BriefDatabase, salt: String) {
     /** Deletes everything past retention, then rebuilds what is left. Returns true when something was deleted. */
     suspend fun purge(settings: AppSettings, now: Instant, zone: ZoneId): Boolean {
         val cutoff = Retention.cutoff(now, settings.retentionHours)
-        val affected = db.withTransaction {
+        val affected = transaction {
             val partitions = dao.partitionsToExpire(cutoff)
             dao.deleteExpired(cutoff)
             dao.deleteBrokenClaims()
@@ -209,7 +231,7 @@ class Records(private val db: BriefDatabase, salt: String) {
 
     /** Applies a narrower scope to what is already stored. */
     suspend fun applyScope(settings: AppSettings, now: Instant, zone: ZoneId) {
-        db.withTransaction {
+        transaction {
             val out = dao.allConversations().filter { ScopeFilter.reject(settings.scope, it.model()) != null }.map { it.id }
             out.chunked(CHUNK).forEach { dao.deleteConversations(it) }
             dao.deleteUnsupportedItems()
@@ -219,11 +241,11 @@ class Records(private val db: BriefDatabase, salt: String) {
 
     // Decisions
 
-    suspend fun decide(itemId: String, status: Status, now: Instant, until: Instant? = null) = db.withTransaction {
+    suspend fun decide(itemId: String, status: Status, now: Instant, until: Instant? = null) = transaction {
         if (dao.hasItem(itemId)) dao.putDecision(DecisionRow(itemId, status, now, until, dao.decision(itemId)?.priority))
     }
 
-    suspend fun correctPriority(itemId: String, priority: Priority?, now: Instant) = db.withTransaction {
+    suspend fun correctPriority(itemId: String, priority: Priority?, now: Instant) = transaction {
         if (dao.hasItem(itemId)) {
             val old = dao.decision(itemId)
             dao.putDecision(old?.copy(priority = priority) ?: DecisionRow(itemId, Status.OPEN, now, null, priority))
@@ -235,14 +257,14 @@ class Records(private val db: BriefDatabase, salt: String) {
     /** [relevant] counts everything open above FYI, [fresh] only what arrived since the brief before. */
     data class MadeBrief(val due: DueBrief, val relevant: Int, val fresh: Int)
 
-    suspend fun createDueBrief(settings: AppSettings, now: Instant, zone: ZoneId): MadeBrief? = db.withTransaction {
-        val since = settings.capture.since ?: return@withTransaction null
+    suspend fun createDueBrief(settings: AppSettings, now: Instant, zone: ZoneId): MadeBrief? = transaction {
+        val since = settings.capture.since ?: return@transaction null
         val existing = dao.briefsNow()
         val cutoff = Retention.cutoff(now, settings.retentionHours)
         val state = BriefState(existing.filter { !it.replaced }.maxOfOrNull { it.to }, existing.mapTo(HashSet()) { it.slot }, dao.lastCapture(cutoff), since)
-        val due = BriefPlanner.due(now, zone, settings.schedule, state) ?: return@withTransaction null
+        val due = BriefPlanner.due(now, zone, settings.schedule, state) ?: return@transaction null
         val id = dao.insertBrief(BriefRow(kind = due.kind, slot = due.slot, from = due.from, to = due.to, viewedAt = null, replaced = false))
-        if (id == -1L) return@withTransaction null
+        if (id == -1L) return@transaction null
         due.replaces.forEach { dao.insertBrief(BriefRow(kind = due.kind, slot = it, from = due.from, to = due.to, viewedAt = null, replaced = true)) }
         // The priority that the user sees, which may be their own correction.
         val items = dao.allConversations().map { it.partition }.distinct().flatMap { dao.itemsIn(it) }.mapNotNull { item ->
@@ -268,11 +290,11 @@ class Records(private val db: BriefDatabase, salt: String) {
     // Analysis
 
     /** Stores validated claims, but only when every cited message still exists. */
-    suspend fun commitClaims(conversationId: String, claims: List<Claim>, lastSeq: Long, fingerprint: String, now: Instant, cutoff: Instant): Boolean = db.withTransaction {
+    suspend fun commitClaims(conversationId: String, claims: List<Claim>, lastSeq: Long, fingerprint: String, now: Instant, cutoff: Instant): Boolean = transaction {
         val cited = claims.flatMap { it.evidence }.map { it.observationId }.distinct()
         val alive = cited.chunked(CHUNK).flatMap { dao.observationsById(it, cutoff) }.mapTo(HashSet()) { it.id }
         val valid = claims.filter { c -> c.evidence.all { it.observationId in alive } }
-        if (dao.conversationObservations(conversationId, cutoff).isEmpty()) return@withTransaction false
+        if (dao.conversationObservations(conversationId, cutoff).isEmpty()) return@transaction false
         if (dao.cursor(conversationId)?.fingerprint != fingerprint) dao.deleteClaims(conversationId)
         dao.putClaims(valid.map { ClaimRow(it.id, it.conversationId, it.kind, it.summary, it.owner, it.model, Prompts.VERSION, it.evidence.size, it.deadline) })
         dao.putClaimEvidence(valid.flatMap { c -> c.evidence.map { ClaimEvidenceRow(c.id, it.observationId, it.role, it.quote) } })

@@ -34,6 +34,7 @@ enum class Scenario(val title: String, val posts: List<Post>) {
     TWICE_OK("Two identical messages", listOf(Post(9, "#checkout", true, listOf(Line("Jun", "OK"), Line("Jun", "OK"))))),
     HIDDEN("Hidden preview", listOf(Post(10, "Slack", false, listOf(Line("Slack", "You have a new message"))))),
     OTHER_WORKSPACE("Another workspace", listOf(Post(11, "#random", true, listOf(Line("Kim", "Ada, please send me the draft")), workspace = "Side Project"))),
+    LONG("Many long messages", listOf(channel(13, "#checkout", *Array(12) { "Mika" to "Part $it. " + "The rollout went on as planned. ".repeat(30) }))),
     CANARY("Canary for leak tests", listOf(dm(12, "Canary Sender", "Ada, please check ZQXCANARY7741 today"))),
 }
 

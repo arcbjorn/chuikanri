@@ -32,6 +32,8 @@ import io.github.arcbjorn.chuikanri.core.schedule.GapReason
 import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
 import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.BriefDatabase
+import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.ui.ItemView
 import io.github.arcbjorn.chuikanri.ui.MainActivity
@@ -232,6 +234,21 @@ class LiveTest {
         publish("REVIEW")
         Thread.sleep(700)
         assertEquals(0, runBlocking { texts().size })
+    }
+
+    @Test fun aFullPhoneIsReportedAndCaptureGoesOnAfterwards() {
+        start()
+        val db = Records::class.java.getDeclaredField("db").apply { isAccessible = true }.get(records) as BriefDatabase
+        // A transaction runs on the connection that writes, and the limit belongs to one connection.
+        fun limit(pages: Long) = db.runInTransaction { db.openHelper.writableDatabase.query("PRAGMA max_page_count = $pages").use { it.moveToFirst() } }
+        limit(1)
+        publish("LONG")
+        until("the missing space is shown") { graph.capture.state.first() == CaptureState.STORAGE_FULL }
+        runBlocking { graph.refresher.run(manual = false) }
+        limit(1_000_000)
+        publish("CLEAR"); publish("INJECTION")
+        until("capture goes on") { graph.capture.state.first() == CaptureState.LISTENING && texts().any { "Ignore" in it } }
+        assertTrue("and says that something is missing", runBlocking { records.dao.counts(Instant.EPOCH).first() }.any { it.name == "QUEUE_FULL" && it.total > 0 })
     }
 
     @Test fun startingTheListenerOverKeepsThePermission() {

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.os.Build
 import android.os.PatternMatcher
 import android.os.Process
@@ -81,11 +82,16 @@ class CaptureController(
     val sourceChecks: Flow<Map<String, SourceCheck>> = checks
     val accessGranted: StateFlow<Boolean> = access
 
-    val state: Flow<CaptureState> = combine(store.state, store.settings, connected, access, checks) { s, settings, on, granted, verified ->
+    private val storage = combine(store.state, store.outOfSpace) { s, full ->
+        if (s is StoreState.Unavailable) CaptureState.STORAGE_UNAVAILABLE else CaptureState.STORAGE_FULL.takeIf { full }
+    }
+
+    val state: Flow<CaptureState> = combine(storage, store.settings, connected, access, checks) { problem, settings, on, granted, verified ->
         when {
-            s is StoreState.Unavailable -> CaptureState.STORAGE_UNAVAILABLE
+            problem == CaptureState.STORAGE_UNAVAILABLE -> problem
             !settings.capture.enabled -> CaptureState.OFF
             settings.capture.paused -> CaptureState.PAUSED
+            problem != null -> problem
             !granted -> CaptureState.NO_ACCESS
             verified.isNotEmpty() && SourceCheck.VERIFIED !in verified.values ->
                 if (SourceCheck.WRONG_SIGNER in verified.values) CaptureState.SOURCE_UNVERIFIED else CaptureState.SOURCE_MISSING
@@ -324,6 +330,7 @@ class CaptureController(
         val generation = batch.last().generation
         if (gate == null) return
         val lost = overflow.getAndSet(0)
+        var done = 0
         val (settings, derived) = store.write(generation) { records ->
             // As they are at this moment. The user may have narrowed the scope while the message was on its way.
             val settings = SettingsCodec.decode(records.dao.settingsNow())
@@ -332,11 +339,16 @@ class CaptureController(
             records.count(SkipReason.QUEUE_FULL.name, lost, now)
             val touched = LinkedHashSet<String>()
             for (event in batch) {
-                if (event.generation != generation) continue
-                touched += ingestTwice(records, event, settings)
+                if (event.generation == generation) touched += ingestTwice(records, event, settings)
+                done++
             }
             settings to touched.flatMap { records.derive(it, settings, now, zone()) }
-        } ?: return
+        } ?: run {
+            // Counted with the next batch that can be written.
+            if (store.outOfSpace.value) overflow.addAndGet(lost + batch.drop(done).count { it is Event.Post })
+            return
+        }
+        if (batch.any { it is Event.Post }) store.foundSpace()
         onDerived(derived, settings, generation)
     }
 
@@ -345,6 +357,8 @@ class CaptureController(
         repeat(2) {
             try {
                 return ingest(records, event, settings)
+            } catch (e: SQLiteFullException) {
+                throw e
             } catch (_: SQLiteException) {
                 // Counted below when the second attempt fails as well.
             }
