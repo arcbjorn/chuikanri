@@ -16,6 +16,8 @@ import io.github.arcbjorn.chuikanri.widget.BriefWidget
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The one path for scheduled, manual and start-up work, so all of them keep the same rules. */
 class Refresher(
@@ -30,6 +32,7 @@ class Refresher(
 ) {
     /** The app is on the screen. A brief that is made now needs no notification. */
     @Volatile var inFront = false
+    private val planning = Mutex()
 
     /** Returns false when work is left that a later run should pick up. */
     suspend fun run(manual: Boolean): Boolean {
@@ -60,13 +63,19 @@ class Refresher(
             if (settings.capture.running && capture.hasAccess()) r.dao.touchCoverage(now)
             r.purge(settings, now, zone())
         }
-        reschedule(settings)
+        reschedule()
         if (purged == true) BriefWidget.refresh(context)
         return settings
     }
 
-    fun reschedule(settings: AppSettings) {
-        if (settings.capture.enabled) jobs.schedule(settings.schedule, BriefPlanner.nextWake(clock.instant(), zone(), settings.schedule), clock.instant()) else jobs.cancelAll()
+    /**
+     * Plans the jobs from the settings as they are now. They are read under the lock, because a slow caller with
+     * older ones could otherwise plan jobs after capture was turned off, or cancel them after it was turned on.
+     */
+    suspend fun reschedule() = planning.withLock {
+        val settings = store.settingsNow()
+        val now = clock.instant()
+        if (settings.capture.enabled) jobs.schedule(settings.schedule, BriefPlanner.nextWake(now, zone(), settings.schedule), now) else jobs.cancelAll()
     }
 
     private suspend fun brief() {

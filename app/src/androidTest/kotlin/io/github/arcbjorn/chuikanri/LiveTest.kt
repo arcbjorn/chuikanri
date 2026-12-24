@@ -37,13 +37,19 @@ import io.github.arcbjorn.chuikanri.ui.MainActivity
 import io.github.arcbjorn.chuikanri.ui.Reader
 import io.github.arcbjorn.chuikanri.widget.BriefWidgetReceiver
 import io.github.arcbjorn.chuikanri.work.Jobs
+import io.github.arcbjorn.chuikanri.work.Refresher
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -281,8 +287,11 @@ class LiveTest {
     @Test fun eraseWinsAgainstArrivingNotifications() {
         start()
         runBlocking {
-            val flood = async(Dispatchers.IO) { repeat(6) { publish("CANARY"); publish("GROWING"); publish("CLEAR") } }
+            // Android drops a notification that is cleared before it was delivered, so the first one stays.
+            publish("REVIEW")
             until("something arrives") { texts().isNotEmpty() }
+            val flood = async(Dispatchers.IO) { repeat(6) { publish("CANARY"); publish("GROWING"); publish("CLEAR") } }
+            delay(150)
             graph.eraseAll()
             flood.await()
         }
@@ -304,6 +313,42 @@ class LiveTest {
         val work = WorkManager.getInstance(target)
         for (name in listOf(Jobs.PERIODIC, Jobs.BRIEF)) assertEquals(1, work.getWorkInfosForUniqueWork(name).get().count { !it.state.isFinished })
         assertNull(runBlocking { graph.store.settingsNow().model.file })
+    }
+
+    /** A new time zone, a job or opening the app can be halfway through while the user changes the switch. */
+    @Test fun aSlowRunDoesNotUndoTheSwitch() {
+        start()
+        val work = WorkManager.getInstance(target)
+        fun planned() = listOf(Jobs.PERIODIC, Jobs.BRIEF).map { name -> work.getWorkInfosForUniqueWork(name).get().count { !it.state.isFinished } }
+
+        /** Reads the settings, waits while [meanwhile] happens, and only then goes on. */
+        fun slowly(meanwhile: suspend () -> Unit) = runBlocking {
+            val reached = CountDownLatch(1)
+            val go = CountDownLatch(1)
+            val clock = object : Clock() {
+                override fun getZone() = graph.clock.zone
+                override fun withZone(zone: ZoneId) = this
+                override fun instant(): Instant {
+                    reached.countDown()
+                    go.await()
+                    return graph.clock.instant()
+                }
+            }
+            val slow = async(Dispatchers.IO) { Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, clock, graph.zone).maintain() }
+            try {
+                withContext(Dispatchers.IO) { assertTrue(reached.await(5, TimeUnit.SECONDS)) }
+                meanwhile()
+            } finally {
+                go.countDown()
+            }
+            slow.await()
+        }
+        slowly { graph.capture.turnOff(); graph.refresher.maintain() }
+        assertEquals("nothing is planned after it was turned off", listOf(0, 0), planned())
+        slowly { graph.capture.enable(); graph.refresher.maintain() }
+        assertEquals("everything is planned after it was turned on", listOf(1, 1), planned())
+        slowly { graph.eraseAll() }
+        assertEquals("nothing is planned after erasing", listOf(0, 0), planned())
     }
 
     /** The receiver is started by the system, since the test itself never calls it. */

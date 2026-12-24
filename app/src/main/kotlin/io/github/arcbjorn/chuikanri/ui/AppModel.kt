@@ -236,7 +236,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 r.purge(updated, now, graph.zone())
                 if (rederive) r.deriveAll(updated, now, graph.zone())
             }
-            graph.refresher.reschedule(updated)
+            graph.refresher.reschedule()
             io.github.arcbjorn.chuikanri.widget.BriefWidget.refresh(getApplication())
         }
     }

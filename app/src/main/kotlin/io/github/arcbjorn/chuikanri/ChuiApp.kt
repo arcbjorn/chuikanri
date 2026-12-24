@@ -109,6 +109,8 @@ class Graph(
                 host.close()
             }
         }
+        // A run that was halfway through may have planned its jobs again.
+        refresher.reschedule()
         refresher.clearSurfaces()
     }
 }
