@@ -45,6 +45,9 @@ object Sources {
     /** Build-specific sources. The release build has none, see src/release. */
     val all: List<Source> = listOf(slack) + BuildSources.extra
 
+    /** True only in debug builds, which know the synthetic publisher. */
+    val hasTestSource: Boolean get() = BuildSources.extra.isNotEmpty()
+
     fun verify(context: Context, source: Source): SourceCheck {
         val pm = context.packageManager
         val installed = try {

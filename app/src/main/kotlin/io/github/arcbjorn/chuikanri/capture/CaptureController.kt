@@ -68,7 +68,8 @@ class CaptureController(
             !settings.capture.enabled -> CaptureState.OFF
             settings.capture.paused -> CaptureState.PAUSED
             !granted -> CaptureState.NO_ACCESS
-            verified[Sources.SLACK_PACKAGE] == SourceCheck.WRONG_SIGNER -> CaptureState.SOURCE_UNVERIFIED
+            verified.isNotEmpty() && SourceCheck.VERIFIED !in verified.values ->
+                if (SourceCheck.WRONG_SIGNER in verified.values) CaptureState.SOURCE_UNVERIFIED else CaptureState.SOURCE_MISSING
             !on -> CaptureState.DISCONNECTED
             else -> CaptureState.LISTENING
         }

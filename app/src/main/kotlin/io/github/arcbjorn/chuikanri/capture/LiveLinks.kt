@@ -5,6 +5,8 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import android.service.notification.StatusBarNotification
 import java.util.concurrent.ConcurrentHashMap
@@ -37,9 +39,7 @@ class LiveLinks {
     fun open(context: Context, containerId: String): Boolean {
         val link = links.values.firstOrNull { it.container == containerId } ?: return false
         if (link.intent.creatorPackage != link.source) return false
-        val options = ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(startMode())
-            .toBundle()
+        val options = startOptions()
         return try {
             link.intent.send(context, 0, null, null, null, null, options)
             true
@@ -60,11 +60,16 @@ class LiveLinks {
             return true
         }
 
-        private fun startMode(): Int = if (android.os.Build.VERSION.SDK_INT >= 36) {
-            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
-        } else {
-            @Suppress("DEPRECATION")
-            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        /** From Android 14 on, the sender has to say that the user's tap may bring the other app to the front. */
+        private fun startOptions(): Bundle? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+            } else {
+                @Suppress("DEPRECATION")
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            }
+            return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
         }
     }
 }
