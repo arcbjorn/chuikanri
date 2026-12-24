@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcbjorn.chuikanri.R
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
+import io.github.arcbjorn.chuikanri.core.schedule.StatusText
 import io.github.arcbjorn.chuikanri.store.AppSettings
 
 private const val STEPS = 5
@@ -44,7 +45,9 @@ private const val STEPS = 5
 fun Onboarding(model: AppModel, canUnlock: () -> Boolean) {
     val loaded by model.settings.collectAsStateWithLifecycle()
     val s = loaded ?: AppSettings()
-    val step by model.setupStep.collectAsStateWithLifecycle()
+    val chosen by model.setupStep.collectAsStateWithLifecycle()
+    // The first page promises that nothing is captured yet. After a restart in the middle that may no longer be true.
+    val step = if (chosen == 0 && s.capture.enabled) STEPS else chosen
     fun go(to: Int) { model.setupStep.value = to }
     BackHandler(step > 0) { go(step - 1) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
@@ -58,7 +61,7 @@ fun Onboarding(model: AppModel, canUnlock: () -> Boolean) {
             }
             3 -> Policy(model, s, { go(2) }) { go(4) }
             4 -> Access(model, { go(3) }) { go(5) }
-            else -> Finish(model, s, canUnlock) { go(4) }
+            else -> Finish(model, s, canUnlock, { go(2) }) { go(4) }
         }
     }
 }
@@ -140,7 +143,7 @@ private fun Access(model: AppModel, back: () -> Unit, next: () -> Unit) {
 }
 
 @Composable
-private fun Finish(model: AppModel, s: AppSettings, canUnlock: () -> Boolean, back: () -> Unit) {
+private fun Finish(model: AppModel, s: AppSettings, canUnlock: () -> Boolean, chooseScope: () -> Unit, back: () -> Unit) {
     var allowed by remember { mutableStateOf(model.graph.alerts.allowed()) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         allowed = ok
@@ -151,6 +154,9 @@ private fun Finish(model: AppModel, s: AppSettings, canUnlock: () -> Boolean, ba
     Page("Start", back) {
         item { Step(5) }
         item { DebugBuildNotice() }
+        if (!s.scope.allowsAnything) item {
+            Notice("Nothing is in scope yet, so every notification would be dropped.", urgent = true, action = "Choose what is captured", onAction = chooseScope)
+        }
         item {
             Column(Modifier.padding(horizontal = Edge, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Body("Scope: ${scopeText(s.scope)}", color = MaterialTheme.colorScheme.onBackground)
@@ -169,7 +175,13 @@ private fun Finish(model: AppModel, s: AppSettings, canUnlock: () -> Boolean, ba
                     Button(onClick = model::startCapture, enabled = s.policyAcknowledgedAt != null) { Text("Start capture") }
                     TextButton(onClick = { model.update { it.copy(onboarded = true) } }) { Text("Finish without capture") }
                 } else {
-                    Text(if (capture == CaptureState.LISTENING) "Listening" else "Started, waiting for Android", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    val status = when (capture) {
+                        CaptureState.LISTENING -> "Listening"
+                        CaptureState.DISCONNECTED -> "Started, waiting for Android"
+                        else -> "Started, but nothing can be captured yet"
+                    }
+                    Text(status, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    if (capture != CaptureState.DISCONNECTED) StatusText.headline(facts(capture))?.let { Body(it) }
                     Button(onClick = { model.unlock(); model.update { it.copy(onboarded = true) } }) { Text("Open Today") }
                 }
             }

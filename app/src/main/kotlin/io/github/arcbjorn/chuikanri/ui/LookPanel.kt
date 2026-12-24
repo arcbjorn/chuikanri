@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.arcbjorn.chuikanri.capture.CaptureController.Looked
 import io.github.arcbjorn.chuikanri.core.capture.Look
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import kotlinx.coroutines.launch
@@ -26,21 +27,21 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun LookPanel(model: AppModel, s: AppSettings) {
-    var looks by remember(s.scope) { mutableStateOf<List<Look>?>(null) }
-    var looked by remember(s.scope) { mutableStateOf(false) }
+    var looked by remember(s.scope) { mutableStateOf<Looked?>(null) }
     val scope = rememberCoroutineScope()
     // Names of people and channels do not stay in memory behind another app.
-    LifecycleStartEffect(Unit) { onStopOrDispose { looks = null; looked = false } }
+    LifecycleStartEffect(Unit) { onStopOrDispose { looked = null } }
     Heading("Compare with Slack")
     Column(Modifier.padding(horizontal = Edge), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Body("Reads the Slack notifications that are on this phone right now and shows how the app understands them. This stores nothing.")
-        OutlinedButton(onClick = { scope.launch { looks = model.graph.capture.look(); looked = true } }) { Text(if (looked) "Look again" else "Look now") }
-        val found = looks
-        when {
-            !looked -> Unit
-            found == null -> Body("Android has not connected the app to the notifications yet. Wait a moment and look again.")
-            found.isEmpty() -> Body("There is no Slack notification right now. Leave a message in Slack unread and look again.")
-            else -> {
+        OutlinedButton(onClick = { scope.launch { looked = model.graph.capture.look() } }) { Text(if (looked != null) "Look again" else "Look now") }
+        when (val result = looked) {
+            null -> Unit
+            Looked.NotConnected -> Body("Android has not connected the app to the notifications yet. Wait a moment and look again.")
+            Looked.NoSource -> Body("There is no Slack app here that this app trusts. The health check below says why.")
+            is Looked.Found -> {
+                val found = result.looks
+                if (found.isEmpty()) Body("There is no Slack notification right now. Leave a message in Slack unread and look again.")
                 found.forEach { look ->
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text(Format.safe(look.place), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)

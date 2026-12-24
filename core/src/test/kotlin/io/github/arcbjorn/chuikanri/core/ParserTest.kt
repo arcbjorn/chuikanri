@@ -129,6 +129,15 @@ class ParserTest {
         assertNull(ScopeFilter.reject(Scope(ScopeMode.ALL_ON_PROFILE), parsed(snapshot(message("x"), sub = null)).conversation))
     }
 
+    @Test fun `a scope that lets nothing through is recognized`() {
+        assertFalse(Scope().allowsAnything)
+        assertFalse(Scope(ScopeMode.SELECTED).allowsAnything)
+        assertFalse(Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", channels = listOf(" "), directMessages = false))).allowsAnything)
+        assertTrue(Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", channels = listOf("payments"), directMessages = false))).allowsAnything)
+        assertTrue(Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme"))).allowsAnything)
+        assertTrue(Scope(ScopeMode.ALL_ON_PROFILE).allowsAnything)
+    }
+
     @Test fun `a private channel without a hash is allowed by its exact name only`() {
         val scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", channels = listOf("Launch"), directMessages = false)))
         fun check(title: String, group: Boolean = true) = ScopeFilter.reject(scope, parsed(snapshot(message("x"), title = title, group = group)).conversation)

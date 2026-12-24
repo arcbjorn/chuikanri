@@ -79,6 +79,7 @@ class CaptureController(
             !granted -> CaptureState.NO_ACCESS
             verified.isNotEmpty() && SourceCheck.VERIFIED !in verified.values ->
                 if (SourceCheck.WRONG_SIGNER in verified.values) CaptureState.SOURCE_UNVERIFIED else CaptureState.SOURCE_MISSING
+            !settings.scope.allowsAnything -> CaptureState.NOTHING_IN_SCOPE
             !on -> CaptureState.DISCONNECTED
             else -> CaptureState.LISTENING
         }
@@ -212,16 +213,25 @@ class CaptureController(
 
     /**
      * Reads what Slack shows at this moment, only because the user asked for it. Nothing is stored or counted.
-     * Null when Android has not connected the listener.
      */
-    suspend fun look(): List<Look>? {
-        val service = listener ?: return null
+    suspend fun look(): Looked {
+        val service = listener ?: return Looked.NotConnected
         val settings = store.settingsNow()
         val sources = Sources.all.filter { it.enabled(settings) && Sources.verify(context, it) == SourceCheck.VERIFIED }.associateBy { it.packageName }
-        return service.active(sources.keys, summaries = true).filter { it.user == Process.myUserHandle() }.sortedByDescending { it.postTime }.mapNotNull { sbn ->
+        if (sources.isEmpty()) return Looked.NoSource
+        val looks = service.active(sources.keys, summaries = true).filter { it.user == Process.myUserHandle() }.sortedByDescending { it.postTime }.mapNotNull { sbn ->
             val source = sources.getValue(sbn.packageName)
             SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())?.let { Look.at(it, source.adapter, settings.scope) }
         }
+        return Looked.Found(looks)
+    }
+
+    sealed interface Looked {
+        data object NotConnected : Looked
+
+        /** Slack is missing or not verified. The capture state says which. */
+        data object NoSource : Looked
+        class Found(val looks: List<Look>) : Looked
     }
 
     // User actions

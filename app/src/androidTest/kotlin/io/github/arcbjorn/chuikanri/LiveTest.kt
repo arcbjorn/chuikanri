@@ -127,6 +127,13 @@ class LiveTest {
         shell("input keyevent HOME")
     }
 
+    @Test fun anEmptyScopeIsNotCalledListening() {
+        start(reaches = CaptureState.NOTHING_IN_SCOPE) { it.copy(scope = Scope()) }
+        publish("REVIEW")
+        until("it is dropped and counted") { records.dao.counts(Instant.EPOCH).first().any { it.name == "NOTHING_IN_SCOPE" } }
+        assertTrue(runBlocking { texts() }.isEmpty())
+    }
+
     @Test fun scenariosBehaveAsSpecified() {
         start()
         publish("REVIEW"); publish("ASSIGNED_TO_OTHER"); publish("DRILL"); publish("INJECTION"); publish("GROWING"); publish("TWICE_OK"); publish("HIDDEN"); publish("OTHER_WORKSPACE")

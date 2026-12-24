@@ -61,4 +61,11 @@ data class Scope(
     val rules: List<WorkspaceRule> = emptyList(),
     /** Set only when the user states that this Slack app holds exactly one workspace. */
     val onlyWorkspace: String? = null,
-)
+) {
+    /** False when no notification could ever pass. */
+    val allowsAnything: Boolean get() = when (mode) {
+        ScopeMode.NOTHING -> false
+        ScopeMode.ALL_ON_PROFILE -> true
+        ScopeMode.SELECTED -> rules.any { r -> r.allConversations || r.directMessages || r.channels.any { it.isNotBlank() } }
+    }
+}

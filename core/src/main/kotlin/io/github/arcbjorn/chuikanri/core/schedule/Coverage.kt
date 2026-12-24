@@ -38,7 +38,7 @@ object Coverage {
     }
 }
 
-enum class CaptureState { OFF, NO_ACCESS, PAUSED, DISCONNECTED, STORAGE_UNAVAILABLE, SOURCE_MISSING, SOURCE_UNVERIFIED, LISTENING }
+enum class CaptureState { OFF, NO_ACCESS, PAUSED, DISCONNECTED, STORAGE_UNAVAILABLE, SOURCE_MISSING, SOURCE_UNVERIFIED, NOTHING_IN_SCOPE, LISTENING }
 
 enum class InferenceState { NOT_SET_UP, READY, RUNNING, DEFERRED_BATTERY, DEFERRED_HEAT, DEFERRED_MEMORY, OVERRUN, FAILED }
 
@@ -62,6 +62,7 @@ object StatusText {
         CaptureState.STORAGE_UNAVAILABLE -> "The encrypted store cannot be opened, so nothing is being recorded."
         CaptureState.SOURCE_MISSING -> "Slack is not installed on this profile, so there is nothing to capture."
         CaptureState.SOURCE_UNVERIFIED -> "The installed Slack app could not be verified, so its notifications are ignored."
+        CaptureState.NOTHING_IN_SCOPE -> "Nothing is in scope yet, so every notification is dropped. Choose what may be captured."
         CaptureState.LISTENING -> null
     }
 

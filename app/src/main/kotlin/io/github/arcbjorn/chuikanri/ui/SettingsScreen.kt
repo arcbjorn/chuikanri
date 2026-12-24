@@ -132,7 +132,11 @@ private fun HealthPage(model: AppModel, session: Session, s: AppSettings) {
             Column(Modifier.padding(horizontal = Edge, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (capture == CaptureState.LISTENING) "Listening for Slack notifications" else "Not capturing", style = MaterialTheme.typography.titleMedium)
                 StatusText.headline(facts(capture))?.let { Body(it) }
-                if (s.scope.mode == ScopeMode.NOTHING) Body("Nothing is in scope yet, so every notification is dropped. Choose what may be captured first.")
+                if (!s.scope.allowsAnything) {
+                    // While capture is off the headline speaks about that.
+                    if (capture != CaptureState.NOTHING_IN_SCOPE) Body("Nothing is in scope yet.")
+                    OutlinedButton(onClick = { model.open(Screen.Setting(SettingPage.SCOPE)) }) { Text("Choose what is captured") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
                         s.capture.running -> OutlinedButton(onClick = model::pauseCapture) { Text("Pause") }
@@ -177,7 +181,7 @@ private fun HealthPage(model: AppModel, session: Session, s: AppSettings) {
     }
 }
 
-private fun facts(capture: CaptureState) = io.github.arcbjorn.chuikanri.core.schedule.TodayFacts(capture, 0, 0, 0, 0, InferenceState.NOT_SET_UP, 0)
+fun facts(capture: CaptureState) = io.github.arcbjorn.chuikanri.core.schedule.TodayFacts(capture, 0, 0, 0, 0, InferenceState.NOT_SET_UP, 0)
 
 /** Counts only. Handy for checking that capture works without showing anything that was captured. */
 @Composable
