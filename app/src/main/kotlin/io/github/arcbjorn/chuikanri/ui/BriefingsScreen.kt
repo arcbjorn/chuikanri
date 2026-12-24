@@ -21,7 +21,6 @@ import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.schedule.BriefKind
 import io.github.arcbjorn.chuikanri.core.schedule.LocalSchedule
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
-import io.github.arcbjorn.chuikanri.core.schedule.StatusText
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import java.time.Duration
 import java.time.Instant
@@ -56,7 +55,7 @@ fun BriefingsScreen(model: AppModel, session: Session) {
                 model.open(Screen.Range("Since you last looked", since, now))
             }
             val open = items.count { it.status == Status.OPEN && it.priority <= Priority.P2 }
-            LinkRow("Still open", "${StatusText.plural(open, "item")} that need you or matter to you") { model.open(Screen.Range("Still open", oldest, now, openItems = true)) }
+            LinkRow("Still open", if (open == 1) "1 item that needs you or matters to you" else "$open items that need you or matter to you") { model.open(Screen.Range("Still open", oldest, now, openItems = true)) }
         }
         item {
             Heading("Choose a period")
@@ -64,7 +63,7 @@ fun BriefingsScreen(model: AppModel, session: Session) {
         }
         if (briefs.isNotEmpty()) item { Heading("Prepared for you") }
         items(briefs, key = { "b-${it.id}" }) { b ->
-            LinkRow(briefTitle(b.kind), "${Format.moment(b.from, now, zone)} to ${Format.moment(b.to, now, zone)}" + if (b.viewedAt == null) ", not opened yet" else "") { model.open(Screen.Brief(b.id)) }
+            LinkRow(briefTitle(b.kind), "From ${Format.moment(b.from, now, zone)} to ${Format.moment(b.to, now, zone)}" + if (b.viewedAt == null) ", not opened yet" else "") { model.open(Screen.Brief(b.id)) }
         }
         if (conversations.isNotEmpty()) item { Heading("By conversation") }
         items(conversations.sortedBy { Reader.place(it) }, key = { "c-${it.id}" }) { c ->
@@ -86,7 +85,7 @@ private fun CustomRange(hours: Int, now: Instant, zone: java.time.ZoneId, open: 
     val from = at(range.startValue)
     val to = at(range.endValue)
     Column(Modifier.padding(horizontal = Edge)) {
-        Body("${Format.moment(from, now, zone)} to ${if (range.endValue.roundToInt() == hours) "now" else Format.moment(to, now, zone)}")
+        Body("From ${Format.moment(from, now, zone)} to ${if (range.endValue.roundToInt() == hours) "now" else Format.moment(to, now, zone)}")
         RangeSlider(
             state = range, onValueChange = { range.startValue = it.start; range.endValue = it.endInclusive },
             modifier = Modifier.semantics { contentDescription = "Period" },

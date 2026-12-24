@@ -171,7 +171,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.grouped(
 ) {
     item(key = "period") {
         Column(Modifier.padding(horizontal = Edge)) {
-            Body("${Format.moment(from, now, zone)} to ${Format.moment(to, now, zone)}. Based on captured notifications.")
+            Body("From ${Format.moment(from, now, zone)} to ${Format.moment(to, now, zone)}. Based on captured notifications.")
             Small("Reading this does not mark anything as done.")
         }
     }

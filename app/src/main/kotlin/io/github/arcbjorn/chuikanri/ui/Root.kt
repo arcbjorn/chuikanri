@@ -4,18 +4,20 @@ import android.content.Intent
 import android.provider.Settings
 import android.view.inputmethod.EditorInfo
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -26,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -34,9 +37,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcbjorn.chuikanri.R
@@ -155,7 +160,7 @@ private fun Main(model: AppModel, session: Session) {
                 tabs.forEach { tab ->
                     NavigationBarItem(
                         selected = root == tab.screen, onClick = { model.tab(tab.screen) },
-                        icon = { Icon(painterResource(tab.icon), null) }, label = { Text(tab.label) },
+                        icon = { Icon(painterResource(tab.icon), null) }, label = { NavigationLabel(tab.label) },
                     )
                 }
             }
@@ -195,6 +200,14 @@ private fun DemoBar(model: AppModel) {
             "Invented messages, simulated model", Modifier.weight(1f).padding(start = 12.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
         )
-        OutlinedButton(onClick = model::stopDemo) { Text("Close demo") }
+        val ink = MaterialTheme.colorScheme.onTertiaryContainer
+        OutlinedButton(onClick = model::stopDemo, colors = ButtonDefaults.outlinedButtonColors(contentColor = ink), border = BorderStroke(1.dp, ink)) { Text("Close demo") }
     }
+}
+
+/** Four tabs leave no room for the largest text sizes, and a word broken in the middle is harder to read than a smaller one. */
+@Composable
+private fun NavigationLabel(text: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) { Text(text, maxLines = 1, softWrap = false) }
 }
