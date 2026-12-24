@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -338,6 +339,42 @@ class LiveTest {
                 assertEquals("$days days", consent, graph.store.settingsNow().capture)
                 assertTrue("$days days", item("review #42") != null)
             }
+        }
+    }
+
+    /** The clock of the phone itself, and the time that Android has from the network. */
+    @Test fun aPhoneRecoversFromAWrongClock() {
+        fun network() = runCatching { SystemClock.currentNetworkTimeClock().instant() }.getOrNull()
+        assumeTrue("Android has no time from the network", network() != null)
+        fun wrongBy(time: Duration) {
+            shell("cmd alarm set-time ${(network()!! + time).toEpochMilli()}")
+            until("the clock is set") { Duration.between(network()!! + time, Instant.now()).abs() < Duration.ofSeconds(5) }
+        }
+        suspend fun future() = records.dao.latestTime()!!.isAfter(Instant.now().plusSeconds(60))
+        start()
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        val automatic = shell("settings get global auto_time").trim()
+        shell("settings put global auto_time 0")
+        try {
+            wrongBy(Duration.ofDays(2))
+            publish("DRILL")
+            until("capture goes on") { texts().size == 2 }
+            runBlocking { graph.refresher.maintain() }
+            assertEquals("nothing expires because of a wrong clock", 2, runBlocking { texts().size })
+            wrongBy(Duration.ZERO)
+            until("its times are repaired") { !future() }
+            assertTrue("capture goes on", runBlocking { graph.store.settingsNow().capture.running && records.dao.hasOpenCoverage() })
+            wrongBy(Duration.ofDays(-2))
+            Thread.sleep(1_000)
+            wrongBy(Duration.ZERO)
+            Thread.sleep(1_000)
+            runBlocking { graph.refresher.maintain() }
+            assertEquals("both are still there", 2, runBlocking { texts().size })
+            assertTrue("and still shown", runBlocking { item("review #42") } != null)
+        } finally {
+            wrongBy(Duration.ZERO)
+            shell("settings put global auto_time $automatic")
         }
     }
 
