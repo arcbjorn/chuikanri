@@ -171,7 +171,7 @@ class ModelProcess(private val context: Context, private val service: Class<out 
         }
 
         private fun ApplicationExitInfo.forMemory() = when (reason) {
-            ApplicationExitInfo.REASON_LOW_MEMORY, REASON_MEMORY_LIMITER -> true
+            ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_MEMORY_LIMITER -> true
             // Phones that do not report it. There it looks like any other kill.
             ApplicationExitInfo.REASON_SIGNALED -> status == OsConstants.SIGKILL && !ActivityManager.isLowMemoryKillReportSupported()
             // Before Android 17 QPR2 the memory limit had no reason of its own.
@@ -180,8 +180,6 @@ class ModelProcess(private val context: Context, private val service: Class<out 
     }
 
     private companion object {
-        /** ApplicationExitInfo.REASON_MEMORY_LIMITER, new in Android 17 QPR2. */
-        const val REASON_MEMORY_LIMITER = 17
         const val START_MILLIS = 20_000L
         const val LOAD_MILLIS = 240_000L
         const val GRACE_MILLIS = 10_000L
