@@ -39,6 +39,7 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - `messages/holdout.tsv` is only ever used for totals. Whoever looks at single mistakes in it needs a new set.
 - The rules stay in `Phrases.kt`, English only. A second round of tuning found only two more requests in unseen messages, so further patterns would mostly memorize the examples.
 - Capture settings are read and applied under one lock, so an older refresh cannot reopen capture after a pause.
+  Jobs are planned the same way.
 - Reads go through `Records.watch` and `Records.unlessClosed`, because erasing closes the database under open screens.
 - The model picks the likeliest word every time, so the same question is never asked twice. The second try is smaller.
 - E2B is the recommended model. E4B was not better on unseen messages, see `docs/BENCHMARK.md`.
@@ -50,6 +51,7 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 ## Traps
 
 - Raise the version in `BriefDatabase` together with a migration, and commit the new file in `app/schemas`.
+- Android drops a notification that is cleared right after it was posted. A test that floods the app needs one that stays.
 - The app blocks screenshots outside the demo. A black picture is not a crash.
 - Compose needs compileSdk 37.1 or newer.
 - SQLCipher's `execute` refuses PRAGMAs that return a row. Use `executeForString`.

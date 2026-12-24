@@ -57,6 +57,7 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | Setup from the first screen to a ranked message, in airplane mode | `SetupTest` |
 | Restart with a PIN: nothing runs before the first unlock, then capture continues without opening the app | `scripts/restart_test.sh` |
 | A new time zone moves the next brief | `LiveTest` |
+| A slow background run neither undoes the capture switch nor plans jobs after erasing | `LiveTest`, which fails without the fix |
 | Android refuses every network socket to the app's process | `OfflineTest` |
 | Gemma 4 E2B imported through the system file picker in airplane mode, hash checked, one message read on the CPU | `SetupTest`, emulator only |
 | If the GPU fails, the CPU is used | Happened for real in that run, and `AnalystTest` |
