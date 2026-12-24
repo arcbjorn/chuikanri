@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri.core
 
+import io.github.arcbjorn.chuikanri.core.capture.Look
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.ParseOutcome
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
@@ -149,6 +150,35 @@ class ParserTest {
         assertFalse(Shape.SENDERS_NAMED in shape(snapshot(message("x", sender = null), title = "#payments", group = true)))
         assertTrue(Shape.SENDERS_NAMED in shape(snapshot(message("x", sender = null, self = true), title = "#payments", group = true)))
         assertEquals(setOf(Shape.NOTIFICATION, Shape.SENDERS_NAMED), shape(plain("Sam Rivera", "Can you look?")))
+    }
+
+    @Test fun `a look says what would happen and why`() {
+        val scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme Corp", channels = listOf("payments"), directMessages = false)))
+        fun look(s: NotificationSnapshot, with: Scope = scope) = Look.at(s, adapter, with)
+        val named = scope.copy(rules = scope.rules.map { it.copy(workspace = "acme") })
+        val dm = look(snapshot(message("secret canary"), message("x", minute = 1)))
+        assertEquals("Direct message with Sam Rivera", dm.place)
+        assertEquals("Workspace “Acme”. 2 messages, from Sam Rivera.", dm.details)
+        assertEquals("Dropped, because “Acme” is not one of your workspaces", dm.verdict(scope))
+        assertFalse("canary" in dm.toString())
+        assertEquals("Dropped, because direct messages are switched off for this workspace", look(snapshot(message("x")), named).verdict(named))
+        assertEquals("Dropped, because “#random” is not one of your channels", look(snapshot(message("x"), title = "#random", group = true), named).verdict(named))
+        assertEquals("A new message like this would be stored", look(snapshot(message("x"), title = "#payments", group = true), named).verdict(named))
+        assertTrue(look(snapshot(message("x"), sub = null), named).verdict(named).startsWith("Dropped, because Slack does not name the workspace"))
+        val hidden = look(snapshot(message("You have a new message")), named)
+        assertNull(hidden.details)
+        assertEquals("Skipped, because the text is hidden", hidden.verdict(named))
+        assertEquals("“launch”, type not clear", look(snapshot(message("x"), title = "launch", group = true)).place)
+
+        // Slack writes the only workspace differently: offer its spelling, and keep everything else.
+        val fixed = Look.respelled(scope.copy(onlyWorkspace = "Acme Corp"), listOf(dm))!!
+        assertEquals(listOf(WorkspaceRule("Acme", channels = listOf("payments"), directMessages = false)), fixed.rules)
+        assertEquals("Acme", fixed.onlyWorkspace)
+        assertNull(Look.respelled(named, listOf(dm)))
+        assertNull(Look.respelled(scope, listOf(dm, look(snapshot(message("x"), sub = "Globex")))))
+        assertNull(Look.respelled(scope, listOf(look(snapshot(message("x"), sub = null)))))
+        assertNull(Look.respelled(scope.copy(rules = scope.rules + WorkspaceRule("Globex")), listOf(dm)))
+        assertNull(Look.respelled(Scope(ScopeMode.ALL_ON_PROFILE), listOf(dm)))
     }
 
     @Test fun `bounded text keeps surrogate pairs whole`() {

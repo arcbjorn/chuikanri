@@ -106,6 +106,27 @@ class LiveTest {
     private suspend fun items(): List<ItemView> = reader().items.first()
     private suspend fun item(text: String) = items().firstOrNull { i -> i.evidence.any { text in it.quote } }
 
+    /** The most likely mistake in the setup: the workspace is written differently, and every message is dropped. */
+    @Test fun aMisspelledWorkspaceIsShownAndFixed() {
+        start { s -> s.copy(lock = s.lock.copy(enabled = false), scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Northwind", allConversations = true)))) }
+        publish("REVIEW"); publish("HIDDEN")
+        until("both are dropped") { records.dao.counts(Instant.EPOCH).first().filter { it.name == "OUT_OF_SCOPE" || it.name == "HIDDEN_PREVIEW" }.sumOf { it.total } == 2 }
+        Screen.launch()
+        Screen.tap("Settings")
+        Screen.tap("Capture and coverage")
+        Screen.tap("Look now")
+        Screen.see("Direct message with Mika")
+        Screen.see("Dropped, because “${Corpus.WORKSPACE}” is not one of your workspaces")
+        Screen.see("Skipped, because the text is hidden")
+        assertFalse("no message text on this page", "#42" in Screen.dump())
+        assertTrue("looking stores nothing", runBlocking { texts() }.isEmpty())
+        Screen.tap("Use “${Corpus.WORKSPACE}”")
+        until("the scope is corrected") { graph.store.settingsNow().scope.rules == listOf(WorkspaceRule(Corpus.WORKSPACE, allConversations = true)) }
+        publish("CLEAR"); publish("REVIEW")
+        until("the next message is stored") { texts().size == 1 }
+        shell("input keyevent HOME")
+    }
+
     @Test fun scenariosBehaveAsSpecified() {
         start()
         publish("REVIEW"); publish("ASSIGNED_TO_OTHER"); publish("DRILL"); publish("INJECTION"); publish("GROWING"); publish("TWICE_OK"); publish("HIDDEN"); publish("OTHER_WORKSPACE")

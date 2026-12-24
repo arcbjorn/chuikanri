@@ -11,6 +11,7 @@ import android.os.PatternMatcher
 import android.os.Process
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import io.github.arcbjorn.chuikanri.core.capture.Look
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
@@ -21,6 +22,9 @@ import io.github.arcbjorn.chuikanri.store.CoverageRow
 import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.Store
 import io.github.arcbjorn.chuikanri.store.StoreState
+import java.time.Clock
+import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +35,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Clock
-import java.time.ZoneId
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Decides what may be captured and moves it into the store in order. The gate is a plain in-memory
@@ -206,6 +207,20 @@ class CaptureController(
         val open = gate ?: return
         listener?.active(open.sources.keys)?.sortedBy { it.postTime }?.forEach { sbn ->
             if (sbn.user == Process.myUserHandle()) submit(open, open.sources.getValue(sbn.packageName), sbn)
+        }
+    }
+
+    /**
+     * Reads what Slack shows at this moment, only because the user asked for it. Nothing is stored or counted.
+     * Null when Android has not connected the listener.
+     */
+    suspend fun look(): List<Look>? {
+        val service = listener ?: return null
+        val settings = store.settingsNow()
+        val sources = Sources.all.filter { it.enabled(settings) && Sources.verify(context, it) == SourceCheck.VERIFIED }.associateBy { it.packageName }
+        return service.active(sources.keys, summaries = true).filter { it.user == Process.myUserHandle() }.sortedByDescending { it.postTime }.mapNotNull { sbn ->
+            val source = sources.getValue(sbn.packageName)
+            SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())?.let { Look.at(it, source.adapter, settings.scope) }
         }
     }
 

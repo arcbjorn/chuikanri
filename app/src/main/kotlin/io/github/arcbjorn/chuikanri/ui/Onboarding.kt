@@ -175,6 +175,7 @@ private fun Finish(model: AppModel, s: AppSettings, canUnlock: () -> Boolean, ba
             }
         }
         val live = session
+        if (s.capture.running && capture != CaptureState.NO_ACCESS) item(key = "look") { LookPanel(model, s) }
         if (s.capture.running && live != null) item { HealthCounts(model, live, s) }
     }
 }

@@ -34,8 +34,8 @@ class CaptureListener : NotificationListenerService() {
     }
 
     /** The notifications on screen now, from allowed packages only. */
-    fun active(allowed: Set<String>): List<StatusBarNotification> = try {
-        activeNotifications.orEmpty().filter { it.packageName in allowed && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+    fun active(allowed: Set<String>, summaries: Boolean = false): List<StatusBarNotification> = try {
+        activeNotifications.orEmpty().filter { it.packageName in allowed && (summaries || it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0) }
     } catch (_: RuntimeException) {
         // The binding can disappear between the callback and this call.
         emptyList()
