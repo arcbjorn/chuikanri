@@ -206,7 +206,7 @@ fun HealthCounts(model: AppModel, session: Session, s: AppSettings) {
         Count("Older than allowed", "${n(SkipReason.EXPIRED.name, SkipReason.BEFORE_CAPTURE.name)}")
         Count("Lost under load or unreadable", "${n(SkipReason.QUEUE_FULL.name, SkipReason.MALFORMED.name, Counters.DROPPED_ENTRY)}")
         if (n(SkipReason.WORKSPACE_UNKNOWN.name) > 0 && s.scope.mode == ScopeMode.SELECTED) {
-            Small("Slack only names the workspace when several are signed in. If you use just one, say so under “What is captured”.", Modifier.padding(top = 6.dp))
+            Small("Slack may name the workspace only when several are signed in. If you use just one, say so under “What is captured”.", Modifier.padding(top = 6.dp))
         }
     }
 }
