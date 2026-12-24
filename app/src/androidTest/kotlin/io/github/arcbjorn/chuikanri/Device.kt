@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri
 
+import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.delay
@@ -11,10 +12,14 @@ object Device {
     const val PUBLISHER = "io.github.arcbjorn.chuikanri.publisher"
     val listener = "${target.packageName}/io.github.arcbjorn.chuikanri.capture.CaptureListener"
 
+    /** By default a test switches off all accessibility services, and then the spy could never see anything. */
+    const val KEEP_SERVICES = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+    private val automation get() = InstrumentationRegistry.getInstrumentation().getUiAutomation(KEEP_SERVICES)
+
     fun requireEmulator() = check(android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) { "These tests grant access and set a PIN. Run them on an emulator." }
 
     fun shell(command: String): String {
-        val out = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        val out = automation.executeShellCommand(command)
         return ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }
     }
 

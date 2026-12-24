@@ -3,6 +3,7 @@ package io.github.arcbjorn.chuikanri
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -14,7 +15,10 @@ import org.junit.Assert.assertNull
 
 /** Drives the screen by visible text, like a person would. */
 object Screen {
-    val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    val device: UiDevice by lazy {
+        Configurator.getInstance().uiAutomationFlags = Device.KEEP_SERVICES
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    }
     private const val WAIT = 8_000L
 
     fun launch() = target.startActivity(Intent(target, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

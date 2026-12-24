@@ -15,6 +15,7 @@ import io.github.arcbjorn.chuikanri.Screen.tap
 import io.github.arcbjorn.chuikanri.ui.MainActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -100,6 +101,28 @@ class LockTest {
         until("the demo can be captured") { !secure() }
         tap("Close demo")
         until("it is secure again") { secure() }
+    }
+
+    /** TalkBack declares itself an accessibility tool and still works. So does this test, which reads the same text. */
+    @Test fun otherAccessibilityServicesCannotReadMessages() {
+        val spy = "${target.packageName}.test/io.github.arcbjorn.chuikanri.spy"
+        fun spyOn(word: String) = shell("am broadcast --receiver-foreground -n $spy.SpyReceiver --es word $word").substringAfter("data=\"", "").substringBefore('"')
+        fill()
+        runBlocking { graph.store.update { it.copy(lock = it.lock.copy(enabled = false)) } }
+        try {
+            shell("settings put secure enabled_accessibility_services $spy.SpyService")
+            until("the spy runs") { spyOn("x") != "off" }
+            shell("am start -W -a android.settings.SETTINGS")
+            until("the spy can read another app") { spyOn("Settings") == "visible" || spyOn("Network") == "visible" }
+            launch()
+            see("ZQXLOCK")
+            repeat(5) {
+                assertEquals("hidden", spyOn("ZQXLOCK"))
+                Thread.sleep(200)
+            }
+        } finally {
+            shell("settings delete secure enabled_accessibility_services")
+        }
     }
 
     @Test fun eraseFromSettingsReturnsToTheFirstScreen() {
