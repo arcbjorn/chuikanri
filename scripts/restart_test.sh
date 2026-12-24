@@ -2,6 +2,8 @@
 # Restarts an emulator with a PIN set and checks that data and capture survive.
 # Usage: scripts/restart_test.sh SERIAL, for example emulator-5554. Needs the debug, test and publisher APKs installed.
 set -euo pipefail
+source "$(dirname "$0")/env.sh"
+PATH="$PATH:$ANDROID_HOME/platform-tools"
 serial=${1:?serial of an emulator}
 [[ $serial == emulator-* ]] || { echo "Emulators only. This sets a PIN and restarts the device."; exit 2; }
 app=io.github.arcbjorn.chuikanri.debug; pin=2468
