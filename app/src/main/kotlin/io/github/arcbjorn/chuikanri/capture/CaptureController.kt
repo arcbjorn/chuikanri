@@ -59,7 +59,7 @@ class CaptureController(
 
     private sealed interface Event {
         val generation: Long
-        class Post(override val generation: Long, val source: Source, val snapshot: NotificationSnapshot) : Event
+        class Post(override val generation: Long, val source: Source, val snapshot: NotificationSnapshot, val link: LiveLinks.Link?) : Event
         class Malformed(override val generation: Long) : Event
         class Withdrawn(override val generation: Long, val containerId: String) : Event
     }
@@ -189,9 +189,9 @@ class CaptureController(
 
     private fun submit(open: Gate, source: Source, sbn: StatusBarNotification) {
         val snapshot = SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())
-        val event = if (snapshot == null) Event.Malformed(open.generation) else Event.Post(open.generation, source, snapshot)
+        val link = links.remember(sbn, Records.containerId(source.adapter.sourceId, sbn.key))
+        val event = if (snapshot == null) Event.Malformed(open.generation) else Event.Post(open.generation, source, snapshot, link)
         if (events.trySend(event).isFailure) overflow.incrementAndGet()
-        links.remember(sbn, Records.containerId(source.adapter.sourceId, sbn.key))
     }
 
     // Gate
@@ -374,7 +374,11 @@ class CaptureController(
             emptyList()
         }
         is Event.Withdrawn -> records.withdraw(event.containerId, clock.instant())
-        is Event.Post -> listOfNotNull(records.ingest(event.snapshot, event.source.adapter, settings, clock.instant()).partition)
+        is Event.Post -> {
+            val result = records.ingest(event.snapshot, event.source.adapter, settings, clock.instant())
+            event.link?.conversation = result.conversationId
+            listOfNotNull(result.partition)
+        }
     }
 
     private companion object {

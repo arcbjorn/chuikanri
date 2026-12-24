@@ -264,11 +264,13 @@ class LiveTest {
         start()
         publish("REVIEW")
         until("the message is stored") { texts().size == 1 }
-        val container = runBlocking { records.dao.observations(Instant.EPOCH, 1).single().containerId }
-        assertTrue(graph.capture.links.has(container))
+        val message = runBlocking { records.dao.observations(Instant.EPOCH, 1).single() }
+        fun linked(conversation: String = message.conversationId) = graph.capture.links.has(message.containerId, conversation)
+        assertTrue(linked())
+        assertFalse("not for a message of another conversation", linked("another"))
         publish("CLEAR")
-        until("the link is gone") { !graph.capture.links.has(container) }
-        assertFalse(graph.capture.links.open(target, container))
+        until("the link is gone") { !linked() }
+        assertFalse(graph.capture.links.open(target, message.containerId, message.conversationId))
         // The publisher removed it itself, as Slack does once a message was read somewhere.
         until("the hint is there") { items().single().withdrawn }
         assertEquals(Status.OPEN to Priority.P1, runBlocking { items().single().let { it.status to it.priority } })
@@ -279,10 +281,10 @@ class LiveTest {
         publish("REVIEW"); publish("ASSIGNED_TO_OTHER")
         until("both are stored") { texts().size == 2 }
         // Clearing the shade as a user would. Android reports another reason for that than for the app's own removal.
-        val container = runBlocking { records.dao.observations(Instant.EPOCH, 5).first { "#42" in it.text }.containerId }
+        val message = runBlocking { records.dao.observations(Instant.EPOCH, 5).first { "#42" in it.text } }
         Screen.device.openNotification()
         Screen.tap("Clear all")
-        until("the link is gone") { !graph.capture.links.has(container) }
+        until("the link is gone") { !graph.capture.links.has(message.containerId, message.conversationId) }
         shell("cmd statusbar collapse")
         Thread.sleep(300)
         assertTrue(runBlocking { items().none { it.withdrawn } })
@@ -326,8 +328,8 @@ class LiveTest {
         publish("REVIEW"); publish("ASSIGNED_TO_OTHER")
         until("both are stored") { texts().size == 2 }
         InstrumentationRegistry.getInstrumentation().startActivitySync(Intent(target, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val container = runBlocking { records.dao.observations(Instant.EPOCH, 5).first { "#42" in it.text }.containerId }
-        assertTrue(graph.capture.links.open(target, container))
+        val message = runBlocking { records.dao.observations(Instant.EPOCH, 5).first { "#42" in it.text } }
+        assertTrue(graph.capture.links.open(target, message.containerId, message.conversationId))
         until("the publisher shows the message") { "${Device.PUBLISHER}/.MessageActivity" in shell("dumpsys activity activities").lineSequence().filter { "ResumedActivity" in it }.joinToString() }
         shell("input keyevent HOME")
     }

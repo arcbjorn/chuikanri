@@ -219,10 +219,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun openInSlack(message: MessageView): Boolean {
         val context = getApplication<Application>()
-        return graph.capture.links.open(context, message.containerId) || LiveLinks.launch(context, Sources.SLACK_PACKAGE)
+        return graph.capture.links.open(context, message.containerId, message.conversationId) || LiveLinks.launch(context, Sources.SLACK_PACKAGE)
     }
 
-    fun hasExactLink(message: MessageView) = graph.capture.links.has(message.containerId)
+    fun hasExactLink(message: MessageView) = graph.capture.links.has(message.containerId, message.conversationId)
 
     // Settings
 

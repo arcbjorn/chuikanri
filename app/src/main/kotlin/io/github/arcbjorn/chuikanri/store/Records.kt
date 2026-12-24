@@ -57,7 +57,7 @@ object Counters {
     val EXCLUDED = setOf(SkipReason.WORKSPACE_UNKNOWN.name, SkipReason.OUT_OF_SCOPE.name, SkipReason.NOTHING_IN_SCOPE.name)
 }
 
-data class Ingested(val partition: String?, val stored: Int, val skipped: SkipReason?)
+data class Ingested(val partition: String?, val stored: Int, val skipped: SkipReason?, val conversationId: String? = null)
 
 /**
  * All reading and writing of captured data. The live store and the demo use the same code on different
@@ -145,7 +145,7 @@ class Records(private val db: BriefDatabase, salt: String) {
             count(SkipReason.EXPIRED.name, result.expired, now)
             count(SkipReason.BEFORE_CAPTURE.name, result.unauthorized, now)
             dao.touchCoverage(now)
-            Ingested(outcome.conversation.partition.takeIf { stored > 0 || back > 0 }, stored, null)
+            Ingested(outcome.conversation.partition.takeIf { stored > 0 || back > 0 }, stored, null, outcome.conversation.id)
         }
     }
 

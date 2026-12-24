@@ -14,17 +14,21 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Keeps the tap action of notifications that are on screen right now, in memory only.
  *
- * An entry leaves together with its notification. Slack may reuse the same PendingIntent for another
- * conversation afterwards, so an old one could open the wrong place.
+ * An entry leaves together with its notification. Slack may use the same notification or the same PendingIntent
+ * for another conversation later, so a link only counts for the conversation it was read with.
  */
 class LiveLinks {
-    private class Link(val source: String, val container: String, val intent: PendingIntent)
+    class Link internal constructor(internal val source: String, internal val container: String, internal val intent: PendingIntent) {
+        /** Known once the notification was read. Until then the link leads nowhere. */
+        @Volatile var conversation: String? = null
+    }
 
     private val links = ConcurrentHashMap<String, Link>()
 
-    fun remember(sbn: StatusBarNotification, containerId: String) {
-        val intent = usable(sbn.notification, sbn.packageName)
-        if (intent == null) links.remove(sbn.key) else links[sbn.key] = Link(sbn.packageName, containerId, intent)
+    fun remember(sbn: StatusBarNotification, containerId: String): Link? {
+        val link = usable(sbn.notification, sbn.packageName)?.let { Link(sbn.packageName, containerId, it) }
+        if (link == null) links.remove(sbn.key) else links[sbn.key] = link
+        return link
     }
 
     fun forget(key: String) {
@@ -33,11 +37,13 @@ class LiveLinks {
 
     fun clear() = links.clear()
 
-    fun has(containerId: String): Boolean = links.values.any { it.container == containerId }
+    private fun find(containerId: String, conversationId: String) = links.values.firstOrNull { it.container == containerId && it.conversation == conversationId }
+
+    fun has(containerId: String, conversationId: String): Boolean = find(containerId, conversationId) != null
 
     /** Opens the exact message if its notification is still there. Returns false when it is not. */
-    fun open(context: Context, containerId: String): Boolean {
-        val link = links.values.firstOrNull { it.container == containerId } ?: return false
+    fun open(context: Context, containerId: String, conversationId: String): Boolean {
+        val link = find(containerId, conversationId) ?: return false
         if (link.intent.creatorPackage != link.source) return false
         val options = startOptions()
         return try {

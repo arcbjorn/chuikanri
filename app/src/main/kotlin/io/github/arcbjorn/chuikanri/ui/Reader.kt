@@ -97,7 +97,7 @@ data class Today(
 }
 
 data class MessageView(
-    val id: String, val containerId: String, val sender: String, val place: String, val workspace: String?, val text: String,
+    val id: String, val containerId: String, val conversationId: String, val sender: String, val place: String, val workspace: String?, val text: String,
     val sentAt: Instant?, val capturedAt: Instant, val truncated: Boolean, val ambiguous: Boolean, val edited: Boolean, val source: String,
 )
 
@@ -218,7 +218,7 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
         }
 
         fun message(row: ObservationRow, c: Conversation) = MessageView(
-            id = row.id, containerId = row.containerId, sender = if (row.fromSelf) "You" else row.sender ?: "Unknown sender", place = place(c), workspace = c.workspace,
+            id = row.id, containerId = row.containerId, conversationId = row.conversationId, sender = if (row.fromSelf) "You" else row.sender ?: "Unknown sender", place = place(c), workspace = c.workspace,
             text = row.text, sentAt = row.reportedAt, capturedAt = row.capturedAt, truncated = row.truncated, ambiguous = row.identity == Identity.AMBIGUOUS,
             edited = row.revisionOf != null, source = c.source,
         )
