@@ -10,7 +10,7 @@ was measured with **invented messages in English**. Real Slack messages will do 
 | `messages/dev.tsv`, `messages/dev2.tsv` | 150 and 200 | Every mistake was looked at and used to improve the rules and the prompt |
 | `messages/holdout.tsv` | 150 | Only totals were ever looked at, a handful of times. **This is the honest figure.** |
 | `messages/conversations-dev.tsv`, `messages/followups-dev.tsv` | 80 and 110 conversations | Every mistake was looked at |
-| `messages/conversations-holdout.tsv`, `messages/followups-holdout.tsv` | 60 and 110 conversations | Only totals were ever looked at, the first about 25 times, the second about 15 times. One choice between a careful and a bold reading was made with these totals in view |
+| `messages/conversations-holdout.tsv`, `messages/followups-holdout.tsv` | 60 and 110 conversations | Only totals were ever looked at, the first about 30 times, the second about 20 times. One choice between a careful and a bold reading was made with these totals in view |
 | `Corpus.kt` | 20 and 12 | Short cases inside the app, for the benchmark on the phone |
 
 The files are in `core/src/testShared/resources`. They were written and labeled by separate AI agents that were
@@ -50,6 +50,21 @@ took "sent you the file" or somebody else's "on it" for the end of an open reque
 nothing else was said in between that they could mean. A request that seems settled moves down, says why, and is never
 closed.
 
+**So the item shows the words and leaves the conclusion to you**: "Sam wrote later: caps lock. I'm so sorry". These are the
+last two messages that could belong to the request. They move nothing, close nothing and reopen nothing.
+
+| | `conversations-holdout.tsv` | `followups-holdout.tsv` |
+|---|---|---|
+| Settled requests at the top that show the message that settled them | 6 of 9 | 33 of 41 |
+| Open requests at the top that show something written later | 31 of 37 | 61 of 68 |
+| Open requests that show the end of something else | 1 of 37 | 1 of 68 |
+
+The price is one more line on most requests that somebody wrote after. The last row is the one to watch, because such a
+line could make you think that you are done.
+
+With Gemma 4 E2B on top of the rules, 37 of 39 and 69 of 71 open requests are found, none is taken for settled, and 3 and 1
+entries are no request to Ada. In whole conversations the model adds little to the rules.
+
 In a trial, Gemma 4 E2B was asked about the messages after each request in `followups-dev.tsv`. With fixed checks on its
 answers it recognized 28 of 41 ends, and took 9 of 62 open requests for settled. That is too many to let it move
 anything, so the app does not ask.
@@ -65,14 +80,15 @@ anything, so the app does not ask.
 | Claims rejected for a bad citation | 0 | 0 |
 | Claims corrected by checks | 34 | 19 |
 | False pages | 0 | 0 |
-| Requests to you, rules only | 47 found, 13 missed, 1 wrong | 47 found, 13 missed, 1 wrong |
+| Requests to you, rules only | 48 found, 12 missed, 1 wrong | 47 found, 13 missed, 1 wrong |
 | Requests to you, model only | 50 found, 10 missed, 0 wrong | 43 found, 17 missed, 0 wrong |
 | **Requests to you, rules and model** | 55 found, 5 missed, 1 wrong | 53 found, 7 missed, 1 wrong |
 
 **Use E2B.** The larger model found two fewer, which is too close to call it worse, but it brings nothing for its extra
-gigabyte and needed 3.1 instead of 1.9 seconds per message on the same computer. On its own it often reports nothing.
+gigabyte and needed 3.1 instead of 1.9 seconds per message on the same computer. On its own it often reports nothing. Its
+column was measured with slightly older rules, which found one request fewer.
 
-The model earns its place by finding 8 of the 13 requests that the rules miss. The one wrong entry comes from the rules.
+The model earns its place by finding 7 of the 12 requests that the rules miss. The one wrong entry comes from the rules.
 
 The prompt was chosen on 240 messages from the two development files. Without help from the rules, the current wording
 found 119 instead of 111 of 130 requests with E2B, and 98 instead of 72 with E4B.

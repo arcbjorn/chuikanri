@@ -42,6 +42,8 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - "Settled" is a hint. It lowers a request, says why, and never closes it. An end without a clear sign is ignored: a settled request that
   stays at the top costs a glance, an open one that sinks costs a colleague. Do not add phrases to find more ends. The first version did,
   looked perfect on its own examples and sank open requests in ordinary conversations. See `FollowUpTest` and `docs/BENCHMARK.md`.
+- What no rule can tell is shown instead: "Sam wrote later: …", see `ItemDeriver.afterwards`. The role `LATER` is no source, no news and no
+  identity, so it must stay out of counts, search words and everything that reopens an item. Asking the model for ends was tried and is worse.
 - An answer by somebody else belongs to whatever was said last in that place, request or not. So requests to others are kept in mind too.
 - "jonas can you restart it?" is for Jonas when Jonas wrote in that place before. Otherwise the owner is unclear, and it is not given to the user.
 - A message that ends one matter and says something else as well keeps its own item. Otherwise the news would vanish with the item that the
