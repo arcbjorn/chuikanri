@@ -76,15 +76,24 @@ class ModelProcess(private val context: Context, private val service: Class<out 
 
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             try {
-                service.linkToDeath({ gone.complete(Unit) }, 0)
+                service.linkToDeath({ ended() }, 0)
                 ready.complete(service)
             } catch (_: RemoteException) {
-                gone.complete(Unit)
+                ended()
             }
         }
 
-        override fun onServiceDisconnected(name: ComponentName) {
+        override fun onServiceDisconnected(name: ComponentName) = ended()
+
+        /** Android would start an empty process again for as long as somebody is connected. */
+        private fun ended() {
             gone.complete(Unit)
+            disconnect()
+        }
+
+        /** Fails when it is not connected any more, and that is fine. */
+        private fun disconnect() {
+            runCatching { context.unbindService(this) }
         }
 
         suspend fun open(intent: Intent) = withContext(Dispatchers.IO) {
@@ -155,7 +164,7 @@ class ModelProcess(private val context: Context, private val service: Class<out 
             if (closed) return
             closed = true
             // First, so that Android does not take the end of the process for a crash and start it again.
-            runCatching { context.unbindService(this) }
+            disconnect()
             if (process == null || runCatching { process?.exit() }.isFailure) gone.complete(Unit)
         }
 

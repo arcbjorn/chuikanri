@@ -85,6 +85,20 @@ class ModelProcessTest {
         Unit
     }
 
+    /** The way Android's memory limit ends it. Nothing was being read, so this says nothing about the GPU. */
+    @Test fun aProcessThatIsKilledWhileIdleComesBackOnlyWhenItIsNeeded() = runBlocking {
+        val settings = model()
+        host.use(settings) { }
+        shell("run-as ${target.packageName} kill -9 ${pid()}")
+        until("it is gone") { pid() == "" }
+        repeat(25) {
+            delay(100)
+            assertEquals("Android must not start an empty one", "", pid())
+        }
+        assertEquals(ComputeBackend.GPU, host.use(settings) { engine -> engine.generate(ask("hello")); engine.backend })
+        assertFalse(host.status.value.gpuFailed)
+    }
+
     @Test fun aGpuThatCrashesOrGarblesIsNotUsed() = runBlocking {
         for (name in listOf("gpu-crashes", "gpu-garbles")) {
             host.retryGpu()
