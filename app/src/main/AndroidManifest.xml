@@ -86,6 +86,7 @@
             tools:node="remove" />
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
             tools:node="remove" />
 
         <!-- EmojiCompat would ask Google Play services to fetch a font. The system emoji are good enough. -->

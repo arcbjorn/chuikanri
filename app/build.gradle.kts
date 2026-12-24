@@ -51,6 +51,10 @@ android {
         checkReleaseBuilds = true
         // Version bumps are a decision, not a build failure.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // Built for arm64 phones, see abiFilters.
+        disable += "ChromeOsAbiSupport"
+        // The import counts space that is free now. The suggested call would clear the caches of other apps.
+        disable += "UsableSpace"
     }
 }
 
