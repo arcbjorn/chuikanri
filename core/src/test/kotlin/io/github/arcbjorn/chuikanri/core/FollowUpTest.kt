@@ -86,6 +86,9 @@ class FollowUpTest {
             assertTrue(next, items.of(0).over())
             assertEquals(next, Priority.P2, items.of(1)?.priority)
         }
+        val quiet = items(DM, 0 says "can you send me the number of the caterer?", 60 says "never mind, found it. The new neighbours want to come along on Friday, about ten of them")
+        assertTrue(quiet.of(0).over())
+        assertTrue("it has a place of its own", quiet.of(1) != null)
         val channel = items(CHANNEL, 0.from("Kim", "@ada can you restart the export worker?"), 5.from("Omar", "I'm on it. By the way production is down since noon"))
         assertTrue(channel.of(0).over())
         assertTrue("${channel.of(1)?.priority}", channel.of(1)!!.priority <= Priority.P2)

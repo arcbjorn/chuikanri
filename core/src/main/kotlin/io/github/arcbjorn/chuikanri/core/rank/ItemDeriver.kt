@@ -418,8 +418,10 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                     over.endedAt = d.firstOwn
                     over.cite(d, if (end.how in OFF) EvidenceRole.SUPERSEDES else EvidenceRole.RESOLUTION, news = false)
                     if (!d.action) {
-                        // "Thanks! By the way, the payout job is failing" has more to say.
-                        if (d.kind == ItemKind.FYI || (d.kind != ItemKind.DECISION && d.kind != ItemKind.INCIDENT && d.evidence.first().quote in end.sentence)) gone += d
+                        // "Thanks! By the way, the payout job is failing" has more to say, which must not vanish in an item that the user already closed.
+                        val more = if (d.kind == ItemKind.FYI) (subjects(d, d.text) - subjects(d, end.sentence)).size > FEW_WORDS
+                        else d.kind == ItemKind.DECISION || d.kind == ItemKind.INCIDENT || d.evidence.first().quote !in end.sentence
+                        if (!more) gone += d
                         ask?.let { explain(it, waiting) }
                         waiting.clear()
                         ask = null
