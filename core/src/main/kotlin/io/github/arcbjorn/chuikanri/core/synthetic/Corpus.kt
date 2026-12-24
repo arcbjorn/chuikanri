@@ -41,6 +41,8 @@ object Corpus {
         dm("Priya Nair", "Could you confirm the rollout window for the tax rounding change?" to 131),
         dm("Leo Brandt", "Can you check the ledger export job?" to 210, "never mind, sorted" to 180),
         dm("Dana Fox", "The offsite photos are up" to 95),
+        // One thought in several messages. The last one alone would say nothing.
+        dm("Nora Lind", "hey" to 38, "the refund export only has 3 lines since this morning" to 37, "should be around 900" to 37, "can you have a look?" to 36),
         channel(
             "checkout",
             Triple("Mina Cho", "Checkout latency p95 went from 180 ms to 420 ms after the connection pool change", 150),
