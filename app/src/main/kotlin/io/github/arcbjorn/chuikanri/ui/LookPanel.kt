@@ -52,7 +52,7 @@ fun LookPanel(model: AppModel, s: AppSettings) {
                 Look.respelled(s.scope, found)?.let { changed ->
                     val name = changed.rules.single().workspace
                     Notice(Format.safe("Slack names the workspace “$name”. You entered “${s.scope.rules.single().workspace}”. Change it only if both are the same workspace."), urgent = true)
-                    Button(onClick = { model.update(narrowing = true) { it.copy(scope = changed) } }) { Text(Format.safe("Use “$name”")) }
+                    Button(onClick = { model.respell(changed) }) { Text(Format.safe("Use “$name”")) }
                 }
             }
         }

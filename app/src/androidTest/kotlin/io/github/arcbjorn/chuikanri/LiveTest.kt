@@ -133,6 +133,12 @@ class LiveTest {
         until("the scope is corrected") { graph.store.settingsNow().scope.rules == listOf(WorkspaceRule(Corpus.WORKSPACE, allConversations = true)) }
         publish("CLEAR"); publish("REVIEW")
         until("the next message is stored") { texts().size == 1 }
+        // Slack may also change the name later. What is stored under the old one must not vanish with a tap.
+        runBlocking { graph.store.write(graph.store.currentGeneration) { r -> r.dao.insertConversation(r.dao.allConversations().single().copy(id = "old", partition = "ws:northwind", workspace = "Northwind")) } }
+        runBlocking { graph.store.update { it.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Northwind", allConversations = true)))) } }
+        Screen.tap("Look now")
+        Screen.tap("Use “${Corpus.WORKSPACE}”")
+        until("both names count") { graph.store.settingsNow().scope.rules.map { it.workspace } == listOf(Corpus.WORKSPACE, "Northwind") }
         shell("input keyevent HOME")
     }
 

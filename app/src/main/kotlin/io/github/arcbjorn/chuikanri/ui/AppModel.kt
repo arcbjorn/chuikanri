@@ -15,6 +15,7 @@ import io.github.arcbjorn.chuikanri.core.ask.SearchFilter
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
 import io.github.arcbjorn.chuikanri.core.model.Conversation
 import io.github.arcbjorn.chuikanri.core.model.Priority
+import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.demo.Demo
@@ -257,6 +258,16 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             }
             graph.refresher.reschedule()
             BriefWidget.refresh(getApplication())
+        }
+    }
+
+    /** Messages may already be kept under the old spelling. Then the old rule stays too, or they would be deleted. */
+    fun respell(changed: Scope) {
+        viewModelScope.launch {
+            val old = graph.store.settingsNow().scope.rules.singleOrNull() ?: return@launch
+            val records = graph.store.openRecords() ?: return@launch
+            val kept = records.unlessClosed(true) { records.dao.allConversations().any { it.workspace.equals(old.workspace, ignoreCase = true) } }
+            update { if (it.scope.rules != listOf(old)) it else it.copy(scope = if (kept) changed.copy(rules = changed.rules + old) else changed) }
         }
     }
 
