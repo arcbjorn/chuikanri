@@ -29,7 +29,12 @@ data class AppSettings(
 
 /** Consent as a list of periods. A pause closes the current one, and closed gaps are never filled in. */
 @Serializable
-data class CaptureSettings(val periods: List<Period> = emptyList(), val paused: Boolean = false) {
+data class CaptureSettings(
+    val periods: List<Period> = emptyList(),
+    val paused: Boolean = false,
+    /** Paused by the app, because a change was lost, see [Records.distrust]. */
+    val lost: Boolean = false,
+) {
     val enabled: Boolean get() = periods.isNotEmpty()
     val running: Boolean get() = periods.lastOrNull()?.let { it.to == null } == true
     val since: Instant? get() = periods.firstOrNull()?.let { Instant.ofEpochMilli(it.from) }
@@ -56,7 +61,7 @@ data class CaptureSettings(val periods: List<Period> = emptyList(), val paused: 
     )
 
     /** For consent that may have ended without anybody having saved it. */
-    fun withdrawn() = if (!running) this else CaptureSettings(periods.dropLast(1) + periods.last().let { it.copy(to = it.from) }, true)
+    fun withdrawn() = CaptureSettings(if (running) periods.dropLast(1) + periods.last().let { it.copy(to = it.from) } else periods, paused = true, lost = true)
 
     private fun closed(now: Instant) = periods.dropLast(1) + periods.last().copy(to = now.toEpochMilli())
 

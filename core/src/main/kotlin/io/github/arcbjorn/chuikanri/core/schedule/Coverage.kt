@@ -40,7 +40,7 @@ object Coverage {
     }
 }
 
-enum class CaptureState { OFF, NO_ACCESS, PAUSED, DISCONNECTED, STORAGE_UNAVAILABLE, STORAGE_FULL, NOT_SAVED, SOURCE_MISSING, SOURCE_UNVERIFIED, NOTHING_IN_SCOPE, LISTENING }
+enum class CaptureState { OFF, NO_ACCESS, PAUSED, DISCONNECTED, STORAGE_UNAVAILABLE, STORAGE_FULL, NOT_SAVED, CHANGE_LOST, SOURCE_MISSING, SOURCE_UNVERIFIED, NOTHING_IN_SCOPE, LISTENING }
 
 enum class InferenceState { NOT_SET_UP, READY, RUNNING, DEFERRED_BATTERY, DEFERRED_HEAT, DEFERRED_MEMORY, OVERRUN, STOPPED, FAILED }
 
@@ -64,6 +64,7 @@ object StatusText {
         CaptureState.STORAGE_UNAVAILABLE -> "The encrypted store cannot be opened, so nothing is being recorded."
         CaptureState.STORAGE_FULL -> "This phone ran out of space, so the latest messages could not be stored. Free some space if you have not yet."
         CaptureState.NOT_SAVED -> "This phone ran out of space, so your last change in the settings is not saved. It applies until Android closes this app. Free some space."
+        CaptureState.CHANGE_LOST -> "This phone ran out of space, and your last change to what may be captured was lost. Nothing is captured until you have checked it and resume."
         CaptureState.SOURCE_MISSING -> "Slack is not installed on this profile, so there is nothing to capture."
         CaptureState.SOURCE_UNVERIFIED -> "The installed Slack app could not be verified, so its notifications are ignored."
         CaptureState.NOTHING_IN_SCOPE -> "Nothing is in scope yet, so every notification is dropped. Choose what may be captured."

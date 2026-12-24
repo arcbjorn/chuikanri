@@ -3,6 +3,9 @@ package io.github.arcbjorn.chuikanri
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.arcbjorn.chuikanri.core.model.Scope
+import io.github.arcbjorn.chuikanri.core.model.ScopeMode
+import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefDatabase
 import io.github.arcbjorn.chuikanri.store.CaptureSettings
@@ -148,16 +151,28 @@ class StoreTest {
         store.update { capturing(now) }
         assertTrue("saved settings are trusted", box.store().settingsNow().capture.running)
 
+        // Other changes are lost as well, but they are no reason to stop.
         store.openRecords()!!.limit(pages = 1)
+        store.update { it.copy(profile = it.profile.copy(vips = List(3_000) { n -> "Person $n" })) }
+        assertTrue(store.unsaved.first())
+        assertTrue("nothing about consent was lost", box.store().settingsNow().capture.running)
+
         store.update { it.copy(capture = it.capture.pause(now), profile = it.profile.copy(vips = List(3_000) { n -> "Person $n" })) }
         assertTrue(store.unsaved.first())
         // As after a restart: the memory of the first store is gone.
         val next = box.store()
-        assertEquals(true to false, next.settingsNow().capture.let { it.paused to it.running })
+        assertEquals(listOf(true, true, false), next.settingsNow().capture.let { listOf(it.lost, it.paused, it.running) })
         assertFalse("nothing from the lost pause may come in later", next.settingsNow().capture.start(now.plusSeconds(60)).allows(now.plusSeconds(30)))
         next.update { it.copy(capture = it.capture.start(now.plusSeconds(60))) }
         val last = box.store().settingsNow().capture
-        assertTrue("the user decides again", last.running && last.allows(now.plusSeconds(61)))
+        assertTrue("the user decides again", last.running && !last.lost && last.allows(now.plusSeconds(61)))
+
+        // Here a narrower scope is lost during a pause. Resuming must not bring the old one back without a word.
+        next.update { it.copy(capture = it.capture.pause(now.plusSeconds(70))) }
+        next.openRecords()!!.limit(pages = 1)
+        next.update { it.copy(scope = Scope(ScopeMode.SELECTED, List(3_000) { n -> WorkspaceRule("Workspace $n") })) }
+        assertTrue(next.unsaved.first())
+        assertTrue(box.store().settingsNow().capture.lost)
     }
 
     @Test fun erasingNeedsNoSpace() = runBlocking {

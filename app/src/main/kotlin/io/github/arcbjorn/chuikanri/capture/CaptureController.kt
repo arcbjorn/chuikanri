@@ -96,7 +96,7 @@ class CaptureController(
         when {
             problem == CaptureState.STORAGE_UNAVAILABLE || problem == CaptureState.NOT_SAVED -> problem
             !settings.capture.enabled -> CaptureState.OFF
-            settings.capture.paused -> CaptureState.PAUSED
+            settings.capture.paused -> if (settings.capture.lost) CaptureState.CHANGE_LOST else CaptureState.PAUSED
             problem != null -> problem
             !granted -> CaptureState.NO_ACCESS
             verified.isNotEmpty() && SourceCheck.VERIFIED !in verified.values ->
@@ -227,6 +227,7 @@ class CaptureController(
 
     /** What keeps new messages from being captured, or null when nothing does. */
     private fun obstacle(settings: AppSettings, gate: Gate?): GapReason? = when {
+        settings.capture.lost -> GapReason.NOT_CAPTURING
         settings.capture.enabled && settings.capture.paused -> GapReason.PAUSED
         gate == null -> GapReason.NOT_CAPTURING
         listener == null || !access.value -> GapReason.DISCONNECTED

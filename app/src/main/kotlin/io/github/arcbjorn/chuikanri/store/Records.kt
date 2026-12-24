@@ -197,7 +197,7 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
 
     /** Ranks everything that has changed since it was last ranked, and returns the items of these workspaces. */
     suspend fun settle(now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> {
-        held.value?.let { saveSettings(it) }
+        held.value?.let { saveSettings(it) } ?: vouch()
         // As they are at this moment. An older version could bring back what the user has just excluded.
         val settings = settingsNow()
         if (dao.state(StateNames.NOT_APPLIED) != null) fitScope(settings)
@@ -238,27 +238,28 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
         vouch()
     } catch (_: SQLiteFullException) {
         held.value = new
+        val old = SettingsCodec.decode(dao.settingsNow())
         // Deleting works on a full phone, writing does not.
-        saved?.delete()
+        if (old.capture != new.capture || old.scope != new.scope) saved?.delete()
         Unit
     }
 
+    /** Without the file, a lost change would not be noticed later. So this is tried again until it is there. */
     private suspend fun vouch() {
         val file = saved ?: return
-        val there = file.exists() || runCatching { file.createNewFile() }.getOrDefault(false)
-        val known = dao.state(StateNames.VOUCHED) != null
-        if (there && !known) dao.putState(StateRow(StateNames.VOUCHED, 0))
-        if (!there && known) dao.clearState(StateNames.VOUCHED)
+        if (held.value != null) return
+        if (!file.exists() && !runCatching { file.createNewFile() }.getOrDefault(false)) return
+        if (dao.state(StateNames.VOUCHED) == null) dao.putState(StateRow(StateNames.VOUCHED, 0))
     }
 
     /**
-     * Runs before anybody reads the settings. When the process ended before a change could be saved, that change
-     * may have been a pause or a narrower scope. So capture stays off until the user turns it on again.
+     * Runs before anybody reads the settings. The process ended before a change to what may be captured could be
+     * saved, and nobody knows any more what it was. So capture stays off until the user has looked at it.
      */
     suspend fun distrust() {
         if (saved == null || saved.exists() || dao.state(StateNames.VOUCHED) == null) return
         val settings = settingsNow()
-        if (settings.capture.running) saveSettings(settings.copy(capture = settings.capture.withdrawn()))
+        if (settings.capture.enabled) saveSettings(settings.copy(capture = settings.capture.withdrawn()))
     }
 
     /** Derives one workspace again from what is valid right now and returns the items. */
