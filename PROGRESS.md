@@ -45,6 +45,9 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - E2B is the recommended model. E4B was not better on unseen messages, see `docs/BENCHMARK.md`.
 - Nothing the model says counts for a message that talks to a model, see `Phrases.TO_A_MODEL`. A clearer prompt had made E2B present such a message as a request.
 - The brief is made before the analysis starts, from the rules. A slow model must not delay it.
+- The model has a process of its own, `:model`. Native crashes, hangs and Android's memory limit cannot be caught in code, and they used to end capture as well.
+  `ChuiApp` starts nothing there. The process is killed instead of closed, because closing can hang too.
+- One more message must stay cheap: readings are cached, and `Records.derive` writes only what changed. See `LoadTest`.
 - A model that fails is asked again only in smaller parts, and what stays unread is counted on Today.
 - Similar names count as the same person, but a similar workspace name is only suggested. A wrong guess there would widen the scope.
 - An empty scope is a state of its own. "Listening" while everything is dropped would be a lie.

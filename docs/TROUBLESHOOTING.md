@@ -19,6 +19,7 @@ Settings, Capture and coverage shows counts for each of these cases.
 | "Your data cannot be opened" | The Keystore key is gone, for example after a restore | Try again. If it stays, the data is lost and only erasing helps. Nothing is deleted without asking. |
 | Briefs come late | Android delays background jobs in Doze | Opening the app catches up. Exact alarms are left out on purpose. |
 | The model fails to import | The message names the reason: hash, format, space or test | See [MODEL.md](MODEL.md) |
+| "Last error: crashed" or "out of memory" | The process of the model ended. Capture is not affected. | The app goes on by itself, on the CPU if it was the GPU. If it keeps happening, use E2B instead of E4B, or remove the model. |
 | "The GPU did not work with this model" | Driver or memory limits | The CPU is used. Try the GPU again after a system update. |
 | "The model gave no usable answer" with a number | The model failed on these messages, or they are too long for it | Nothing is lost, the rules have read them. If the number keeps growing, note the last error under Local model. |
 | Answers are cut or slow | Heat, low memory | Refresh later, or use E2B instead of E4B |

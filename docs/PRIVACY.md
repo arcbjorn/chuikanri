@@ -27,13 +27,13 @@ Captured text cannot be selected or copied.
 | Autofill and Android's content capture | Turned off for the whole window | Nothing known |
 | Keyboards | Asked not to learn | A keyboard may ignore that |
 | Lock screen | Alerts have fixed text. The widget asks not to be shown there. | Launchers and older versions that ignore the wish. Without counts it only says "Brief ready". |
-| Crash reports | Only the type of an error and its place in the code are handed over, never its text | Android writes the full error of a crash to the system log first, which bug reports contain. A crash in native code can include pieces of memory. |
+| Crash reports | Only the type of an error and its place in the code are handed over, never its text | Android writes the full error of a crash to the system log first, which bug reports contain. A crash in native code can include pieces of memory. The model runs in a separate process, which holds the current prompt, never the database or its key. |
 | A computer with USB debugging | A release build does not open its files to it | It can list the notifications that are on the phone at that moment, from every app. **A debug build gives it everything**, so use one only with invented messages. |
 
 ## No network
 
 The app does not request `INTERNET` or any other network permission. Android enforces this for Kotlin code and for
-native libraries: `OfflineTest` runs inside the app's process and gets `EPERM` for every IPv4 and IPv6 socket.
+native libraries, in both processes of the app, because the permission belongs to the app and not to a process: `OfflineTest` runs inside the app's process and gets `EPERM` for every IPv4 and IPv6 socket.
 `scripts/check_apk.py` checks the packaged APK, including what dependencies add.
 
 LiteRT-LM contains an optional updater (`ModelSync`) that can fetch model files over HTTP. The app never calls it, the

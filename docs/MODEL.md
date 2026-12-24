@@ -39,4 +39,6 @@ A different `.litertlm` file needs the SHA-256 that its publisher lists. A hash 
 - An answer that can no longer become valid JSON is stopped at once. The messages are then asked about once more, in two halves. What still has no usable answer keeps its result from the rules, and Today says how many messages that are.
 - A message that makes the model fail does not hold up the other conversations. It is tried again last, then left to the rules.
 - The model is loaded when there is something to read and released after a minute without work, or when Android asks for memory.
+- It runs in a process of its own. If the runtime crashes, hangs or takes more memory than Android allows an app, only that process ends. Messages are still captured, the CPU gets the next try when it was the GPU, and a message that ends the process twice is left to the rules.
+- The first time after a start of the app, the GPU has to copy an invented sentence without a mistake. Some drivers do not fail but garble letters and digits, and then the CPU is used.
 - It waits while the battery is at 20 percent or less, in battery saver, when the phone is warm or when less than 1.5 GB of memory is free. A manual refresh goes on down to 5 percent and in battery saver, and only stops when the phone is hot.

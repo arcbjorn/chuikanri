@@ -6,7 +6,7 @@ State of 2026-12-24. "Emulator" means Android 17 (API 37), arm64, 16 KB memory p
 ## How to repeat it
 
 ```sh
-./gradlew :core:test                                                   # 100 tests, no device
+./gradlew :core:test                                                   # 101 tests, no device
 ./gradlew :app:lintDebug :app:lintRelease :publisher:lintDebug
 ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :publisher:assembleDebug
 scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk
@@ -56,6 +56,8 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | A workspace that Slack spells differently is shown and can be taken over without losing stored messages | `LiveTest` |
 | Text that Android or Slack hides is recognized in the language of the phone | `SnapshotReaderTest` |
 | The brief is made on time while the model is still working, and never a second time | `LiveTest`, `RecordsTest` |
+| The model runs in its own process, without access to the database. A native crash, a call that never returns and a driver that garbles text end or replace only the model, and the other messages are read in the same run. | `ModelProcessTest`, with real crashes of a real process and a stand-in for the model |
+| Three busy days: with 6,000 messages stored, one more is ranked in under a second and search reaches the oldest | `LoadTest`. Before, 3,000 messages meant 4 seconds for each new one. |
 | Messages the model could not read are counted. One conversation that makes it fail does not block the others. | `AnalystTest` |
 | A failed or cancelled model import leaves no file behind | `ImporterTest` |
 | An open answer loses what expired or left the scope, and is forgotten after leaving the app | `LiveTest` |
@@ -70,7 +72,7 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | A new time zone moves the next brief | `LiveTest` |
 | A slow background run neither undoes the capture switch nor plans jobs after erasing | `LiveTest`, which fails without the fix |
 | Android refuses every network socket to the app's process | `OfflineTest` |
-| Gemma 4 E2B imported through the system file picker in airplane mode, hash checked, one message read on the CPU | `SetupTest`, emulator only |
+| Gemma 4 E2B imported through the system file picker in airplane mode, hash checked, one message read on the CPU, nothing of it in the log | `SetupTest`, emulator only |
 | If the GPU fails, the CPU is used | Happened for real in that run, and `AnalystTest` |
 | Accessibility services without a disability purpose cannot read messages, from Android 14 on | `LockTest`, with a spy that reads another app at the same time. On Android 13 the same spy can read them. |
 | Android 13, the oldest supported version | The whole device suite and the restart on an API 33 emulator with 4 KB pages, without the accessibility test above and the real model. Not repeated since then, and much has changed: database versions 2 and 3, late arrivals, gaps, the widget. |
@@ -89,6 +91,7 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | The fields Slack really fills in | Needs a signed-in Slack app. The parser follows Android's documentation. | Field test, step 5 |
 | Slack's certificate on a phone | The four digests come from Slack's own site. They were not compared with an installed app. | Setup shows an error if they do not match |
 | Model on the phone's GPU, speed, memory, heat, battery | Needs the phone | [BENCHMARK.md](BENCHMARK.md) |
+| Android's memory limit for apps | Android 17 [limits the memory of each app](https://developer.android.com/about/versions/17/behavior-changes-all), not yet on every phone, and publishes no numbers. The emulator has it turned off. The app reads the reason Android gives and then uses the CPU. | Field test, step 4 |
 | Gemma 4 E4B in the app | It was only loaded on a Mac, by the same engine code | Import it |
 | Fingerprint and face | Only the PIN path was driven by a test | Field test, step 3 |
 | Android 14 to 16 | Only 13 and 17 were used | Run the device tests there |

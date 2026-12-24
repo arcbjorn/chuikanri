@@ -34,7 +34,8 @@ Do step 5 only after you have confirmed that your employer allows it.
 - [ ] Import E2B as described in [MODEL.md](MODEL.md)
 - [ ] Turn on airplane mode, Wi-Fi and Bluetooth off
 - [ ] Post "Direct request" and refresh. The item shows a model interpretation.
-- [ ] Settings, Local model shows GPU or CPU. Note which.
+- [ ] Settings, Local model shows GPU or CPU. Note which, and the last error if there is one.
+- [ ] `adb shell am memory-limiter status` shows the memory limits of this phone. `adb shell dumpsys activity exit-info io.github.arcbjorn.chuikanri.debug` shows whether Android ended the process of the model, and why.
 - [ ] Run the benchmark, see [BENCHMARK.md](BENCHMARK.md). Repeat for E4B if there is room.
 - [ ] Watch the battery page of Android for a day with the default schedule
 
