@@ -14,10 +14,12 @@ import io.github.arcbjorn.chuikanri.core.capture.bounded
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 
 /** Copies a few bounded text fields out of a notification. Images, links, actions and the Bundle stay behind. */
 object SnapshotReader {
     private const val REDACTED = "redacted_notification_message"
+    private const val JUST_NOW = 120_000L
     private val EARLIEST = Instant.parse("2015-01-01T00:00:00Z")
 
     /** Returns null when the extras cannot be read. They come from another process and may be malformed. */
@@ -32,17 +34,23 @@ object SnapshotReader {
         }
 
         val all = messages(extras)
+        // The phone notes the time of a post, and an app may use the same clock for its messages. Slack may also
+        // send the time of its servers. The newest message tells which it is, because it has just arrived.
+        val error = TrueClock.correction(clock).toMillis()
+        fun corrected(millis: Long, newest: Long) = if (error != 0L && abs(newest - sbn.postTime) < JUST_NOW) millis + error else millis
+        val newest = all.maxOfOrNull { it.timestamp } ?: 0
         val self = extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON, android.app.Person::class.java)
         val kept = all.takeLast(Limits.MESSAGES).mapNotNull { m ->
             val body = visible(m.text)?.bounded(Limits.TEXT) ?: return@mapNotNull null
             val person = m.senderPerson
+            val at = corrected(m.timestamp, newest)
             SnapshotMessage(
                 sender = person?.name?.bounded(Limits.TITLE)?.value,
                 text = body.value,
-                at = plausible(m.timestamp, now),
+                at = plausible(at, now),
                 fromSelf = person == null || (self?.key != null && person.key == self.key),
                 truncated = body.truncated,
-                claimedAt = Instant.ofEpochMilli(m.timestamp).takeIf { it.isAfter(now) },
+                claimedAt = Instant.ofEpochMilli(at).takeIf { it.isAfter(now) },
             )
         }
         val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty()
@@ -51,9 +59,8 @@ object SnapshotReader {
             key = sbn.key,
             groupKey = sbn.groupKey,
             shortcutId = n.shortcutId?.bounded(Limits.TITLE)?.value,
-            // This one comes from the phone itself, so it is as wrong as its clock.
-            postTime = plausible(sbn.postTime + TrueClock.correction(clock).toMillis(), now) ?: now,
-            whenTime = plausible(n.`when`, now),
+            postTime = plausible(sbn.postTime + error, now) ?: now,
+            whenTime = plausible(corrected(n.`when`, n.`when`), now),
             isGroupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             isOngoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,
             conversationTitle = text(Notification.EXTRA_CONVERSATION_TITLE, Limits.TITLE),

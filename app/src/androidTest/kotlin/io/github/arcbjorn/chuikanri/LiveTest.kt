@@ -384,6 +384,9 @@ class LiveTest {
             assertEquals("nothing expires because of a wrong clock", 2, runBlocking { texts().size })
             assertTrue("and all times are right", runBlocking { records.dao.observations(Instant.EPOCH, 9).all { right(it.capturedAt) && right(it.eventAt) } })
             wrongBy(Duration.ofDays(-2))
+            publish("ASSIGNED_TO_OTHER")
+            until("nor does it look old") { texts().size == 3 }
+            assertTrue("and all times are right", runBlocking { records.dao.observations(Instant.EPOCH, 9).all { right(it.capturedAt) && right(it.eventAt) } })
             runBlocking {
                 graph.capture.pause()
                 graph.capture.enable()
@@ -393,10 +396,14 @@ class LiveTest {
             wrongBy(Duration.ZERO)
             Thread.sleep(500)
             runBlocking { graph.refresher.maintain() }
-            assertEquals("both are still there", 2, runBlocking { texts().size })
             assertTrue("and still shown", runBlocking { item("review #42") } != null)
+            // Everything on the screen is read again, with the times that were noted by the wrong clock.
+            Device.revokeListener(); Device.allowListener()
+            until("the listener is back") { graph.capture.state.first() == CaptureState.LISTENING }
+            Thread.sleep(500)
+            assertEquals("nothing is lost and nothing is there twice", 3, runBlocking { texts().size })
             publish("GROWING")
-            until("capture goes on") { texts().size > 2 }
+            until("capture goes on") { texts().size > 3 }
         } finally {
             wrongBy(Duration.ZERO)
             shell("settings put global auto_time $automatic")
