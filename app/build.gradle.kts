@@ -48,6 +48,7 @@ android {
         getByName("androidTest").apply {
             assets.directories.add("schemas")
             kotlin.directories.add("../core/src/testShared/kotlin")
+            kotlin.directories.add("../core/src/measure/kotlin")
             resources.directories.add("../core/src/testShared/resources")
         }
     }

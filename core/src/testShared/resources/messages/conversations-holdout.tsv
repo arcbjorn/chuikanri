@@ -1,0 +1,400 @@
+# thread incident-212
+14:20	Eero	-	db failover done, app is back
+14:22	Dana	-	support is getting fewer calls now
+14:25	Eero	-	writing the timeline. @Dana when did the first call come in
+14:26	Dana	-	13:41
+14:28	Eero	ask1	@Ada and you restarted the workers at what time?
+14:29	Eero	about1	log says 13:55 and 13:58, was one of them you or both
+14:31	Dana	-	we also had two calls about the invoice page but thats old
+14:33	Eero	-	separate ticket pls
+
+# dm Noor
+10:10	Noor	over1	hey, what's the wifi password for guests again?
+10:11	Noor	ask2	and could you put me on the invite for the roadmap meeting
+10:12	Noor	about2	i only heard about it from Felix
+10:19	Noor	end1	found it, it's on the sticker at the door :facepalm:
+
+# dm Bruno
+10:05	Bruno	about1	draft of the customer story is in the shared folder
+10:06	Bruno	ask1	ok to publish from your side?
+12:40	Bruno	ask1	bump
+12:41	Bruno	about1	they want to post it on their page at 2
+
+# dm Dana
+16:30	Dana	over1	can you bring the keys for the van down?
+16:31	Dana	about1	theyre waiting with the engine on
+16:33	Dana	end1	omg wrong chat, that was for Adam. sorry!!
+16:33	Dana	-	we dont even have a van up there
+
+# thread website
+14:05	Ada	ada	The old press page can go, nobody links to it
+14:11	Rosa	-	Great, then I'll take it offline this afternoon.
+14:12	Bruno	-	finally
+14:30	Rosa	-	It's gone, redirect is in place.
+
+# dm Kenji
+14:02	Kenji	-	Hello Ada, sorry for disturbing
+14:04	Kenji	about1	I try to install the test build but it say the certificate is expired.
+14:05	Kenji	about1	Yesterday was no problem.
+14:06	Kenji	ask1	Is it possible that you make a new one for me?
+14:06	Kenji	about1	The demo is at 16:00
+14:20	Ada	ada	building a new one, 10 min
+
+# dm Greta
+14:20	Greta	about1	I have just finished the second call with Samuel, the backend applicant. He was strong on the practical side, a little quiet on teamwork.
+14:22	Greta	about1	He has another offer and has to answer them by tomorrow noon.
+14:23	Greta	ask1	Could you send me your notes from the first round, and a clear yes or no from your side?
+14:24	Greta	-	I know this is short notice, sorry.
+
+# thread hiring
+11:22	Greta	over1	@ada what was the salary range we put in the designer ad?
+11:23	Greta	about1	An applicant is asking and I don't want to say something wrong.
+11:29	Siobhan	end1	It's in the ad template, second page. Same as last time, we didn't touch it.
+11:30	Greta	-	Perfect, thanks Siobhan
+
+# dm Chloe
+13:05	Chloe	over1	do you have the link to the customer survey results
+13:06	Chloe	about1	the one from spring, with the pie charts
+13:11	Chloe	end1	nvm found it in my mails
+
+# dm Lucia
+15:40	Lucia	-	Hi Ada! The pictures from the fair are great :)
+15:52	Lucia	ask1	Do you have five minutes for me today?
+
+# channel ops
+13:11	Eero	-	maintenance window tonight 22:00-23:00, short downtime on the api
+13:12	Eero	ask1	@ada can you put the banner up before that?
+13:14	Dana	-	is the status page included
+13:14	Eero	-	no stays up
+13:15	Ada	ada	will do @Eero
+13:16	Dana	ask2	@ada also the support mailbox still says we close at 17, would be nice if you change this to 18
+13:17	Dana	about2	since monday we are there until 6
+13:20	Hugo	-	i'll bring pizza for the window
+13:21	Eero	-	now we're talking
+
+# dm Jonas
+10:03	Jonas	ask1	Hi Ada, would you be able to read through the refund policy draft before it goes to legal?
+10:05	Jonas	about1	It is about four pages. The part I am least sure about is section 3, where we promise a reply within two working days.
+10:05	Jonas	about1	https://example.com/docs/refund-policy-v4
+10:07	Jonas	about1	Legal would like to have it on Thursday morning, so Wednesday evening would be ideal.
+10:07	Jonas	-	Thank you in advance!
+10:26	Ada	ada	Will do, probably tomorrow after lunch
+
+# dm Wen
+09:40	Wen	ask1	quick q, which env var turns off the mail sending?
+09:40	Wen	about1	`MAIL_DRY_RUN` does nothing for me
+09:41	Wen	about1	i just sent 30 test mails to real addresses lol
+09:41	Wen	-	:see_no_evil:
+09:52	Ada	ada	oh dear. its `SMTP_OFF=1`
+
+# dm Yuki
+09:14	Yuki	ask1	Could you check the numbers on page 7, please?
+09:15	Yuki	about1	I mean the quarterly report, the version I mailed yesterday evening.
+09:16	Yuki	about1	The churn looks too good. I think I divided by the wrong month.
+
+# dm Arjun
+11:45	Arjun	ask1	can you show me how the feature flags work at some point
+11:47	Ada	ada	sure, maybe tomorrow
+11:47	Arjun	-	ok cool, no rush
+11:48	Arjun	about1	i need it for the search rollout, thats end of the month
+
+# dm Noor
+13:25	Noor	-	i updated the numbers in your slides, page 3 had last years
+13:26	Noor	-	the rest looked good
+13:26	Noor	-	you owe me nothing. maybe a cookie
+
+# thread mobile-app
+13:05	Sam	-	crash on start is fixed in build 77
+13:06	Nadia	-	@Mateo can you test it on the old tablet? you have the only one
+13:09	Mateo	-	charging it, gimme 10
+13:25	Mateo	-	works
+13:26	Nadia	-	then lets ship
+
+# dm Tomasz
+13:00	Tomasz	-	Hi Ada
+13:01	Tomasz	ask1	I wanted to ask if you had already time for my document.
+13:01	Tomasz	-	No stress
+13:20	Ada	ada	not yet, sorry!!
+15:30	Tomasz	ask1	Sorry to ask again, but my manager wants it tomorrow and without your part I can't finish it.
+
+# dm Linh
+09:20	Linh	about1	hi ada, the new laptop for Viktor arrived
+09:21	Linh	about1	but it has the wrong keyboard layout
+09:34	Ada	ada	ah no. can you ask the shop what they offer?
+11:47	Linh	about1	shop says swap takes 2 weeks, or we keep it and get 60 back
+11:48	Linh	ask1	what should i tell them?
+
+# dm Fatima
+11:15	Fatima	over1	Ada, would you have time to show the new colleague around on Monday at 9?
+11:16	Fatima	ask2	I would also need to know from you who orders his screen and chair.
+11:40	Fatima	about1	Change of plan: Erik starts one week later.
+11:41	Fatima	end1	So forget Monday please, I will do the tour myself when he comes.
+11:42	Fatima	about2	The screen is still needed though, delivery takes ten days.
+
+# group Ines, Ravi
+14:01	Ines	-	@Ravi can you export the icons as svg again, the last ones were blurry
+14:02	Ravi	-	on it
+14:03	Ines	ask1	@Ada and from you i need the final text for the error page
+14:03	Ines	about1	max 90 characters, otherwise it breaks into 3 lines
+14:05	Ravi	-	icons are in the folder
+14:06	Ines	-	super
+14:06	Ravi	ask2	ada while you're here, is the 404 also supposed to have the search box?
+14:08	Ines	about2	it's in the design but we never really discussed it
+
+# dm Maja
+08:31	Maja	ask1	Can I move our 1:1 from 14:00 to 16:30?
+08:32	Maja	about1	The dentist squeezed me in after all :tooth:
+08:32	Maja	-	finally
+08:33	Maja	-	also the heating is off again on our side, wear a scarf
+
+# dm Sam
+13:33	Sam	-	got a sec?
+13:36	Ada	ada	in a call, write me
+13:37	Sam	about1	ok so git says my branch is 412 commits behind
+13:37	Sam	about1	and when i rebase everything conflicts, even files i never touched
+13:38	Sam	ask1	is it ok to just throw it away and copy my 3 files over by hand? or is there a smarter way
+13:39	Sam	-	i hate computers
+
+# dm Mateo
+11:05	Mateo	about1	i dont get why the tests pass locally but not in ci
+11:06	Mateo	over1	can you look over my shoulder for 5 min?
+11:08	Ada	ada	sure, 11:30?
+11:19	Mateo	end1	omg. timezone. my machine is +1, ci runs in utc. solved
+11:20	Mateo	-	sorry for the noise
+
+# dm Emeka
+13:02	Emeka	about1	ticket 5521, customer says her account got merged with her husband's
+13:03	Emeka	about1	she sees his orders and vice versa
+13:04	Emeka	about1	i checked the admin and both have the same customer number :grimacing:
+13:06	Emeka	ask1	can you split them again or is that a bigger thing?
+13:06	Emeka	about1	shes pretty upset, would like to tell her something today
+13:20	Ada	ada	looking
+13:21	Emeka	-	and the day started so quiet
+
+# dm Zara
+09:05	Zara	ask1	the printer on 3 wants a new code, can you type it in? you have admin
+09:20	Zara	-	it prints again, thanks!
+13:47	Zara	ask1	aaand its asking for the code again. could you come by once more?
+13:48	Zara	about1	contracts have to go out with the 15:00 post
+
+# thread search
+11:12	Noor	-	@Ada nice work on the synonyms, "sofa" finally finds couches :heart:
+11:14	Noor	ask1	did you also think of plural forms?
+11:15	Noor	about1	"chairs" gives me 12 results, "chair" 340
+11:20	Oskar	-	lol
+
+# dm Kofi
+11:38	Kofi	about1	two questions from the security audit landed on my desk and one is clearly for you
+11:39	Kofi	ask1	"How are access rights removed when an employee leaves?"
+11:39	Kofi	about1	3-4 lines are enough, they want to see that there is a process
+11:41	Kofi	about1	deadline is the 12th but i'd love to send it all together this week
+11:55	Ada	ada	I'll write something tonight
+11:56	Kofi	-	cool cool
+
+# channel general
+09:00	Fatima	-	Dear all, please remember to hand in your holiday requests for the summer by the end of the month.
+09:01	Fatima	-	The form is on the intranet: https://example.com/intranet/holidays
+09:14	Tariq	-	already did :sunglasses:
+
+# group Priya, Theo
+09:45	Priya	over1	@Ada could you cover the front desk at lunch today
+09:46	Theo	end1	i can do it, im here anyway
+09:46	Priya	-	you're a star theo
+09:48	Priya	ask2	ada then only the other thing: did the insurance people ever call back about the broken window
+09:50	Theo	about2	they wanted photos from you i think
+
+# dm Olu
+15:20	Olu	over1	whats the max file size for uploads? customer asks
+15:24	Ada	ada	25 mb
+15:25	Olu	end1	ah ok, told him
+15:25	Olu	-	he has a 2 gb video :sweat_smile:
+
+# channel backend
+15:15	Carlos	-	who's on call end of december?
+15:17	Nadia	-	should be me, then Pavel
+15:18	Pavel	about1	I can not on the 24th, I have family visit
+15:20	Nadia	ask1	ada could you swap the 24th with him?
+15:21	Pavel	about1	I would take your 2nd of January
+15:22	Pavel	-	:pray:
+
+# thread releases
+17:01	Nadia	about1	4.2 is tagged, waiting for one more sign off
+17:02	Nadia	over1	@Ada that would be you :)
+17:19	Nadia	end1	sign off is there, rolling out now
+17:35	Nadia	-	50%
+17:58	Nadia	-	100%, no errors, going home
+
+# group Elif, Theo, Ines
+17:15	Theo	-	who is in for drinks
+17:16	Ines	-	me!
+17:16	Elif	-	not today, kid has fever
+17:17	Ines	-	oh no, get well soon little one
+17:20	Theo	-	ok corner bar at 6, table is on my name
+
+# group Oskar, Petra
+12:30	Oskar	over1	ada did you ever get the quote for the new chairs
+12:31	Petra	-	the blue ones? please not the blue ones
+12:33	Oskar	about1	finance wants to see one before friday
+12:40	Petra	end1	the quote came to me, just forwarded it to finance
+12:41	Oskar	-	ah perfect
+
+# dm Sofie
+12:01	Sofie	-	yes, the 14th works for me too
+12:02	Sofie	ask1	should I bring the samples or do you have some there?
+12:03	Sofie	ask2	and completely different topic, would you be a reference for me? for the evening course
+12:04	Sofie	about2	they'd send you one short form, nothing else
+12:09	Ada	ada	of course!
+
+# channel support
+16:01	Dmitri	-	customer from the morning is back online
+16:04	Zara	over1	@ada the macro for refunds has the old address in it, can you correct it?
+16:06	Zara	about1	it says floor 2, we're on 5 now
+16:20	Dmitri	end1	i had edit rights, changed it
+16:22	Zara	-	oh nice one
+
+# dm Luca
+15:02	Luca	ask1	hey can we drop support for the old csv format
+15:03	Luca	about1	its 600 lines just for that and only 4 customers still use it
+15:03	Luca	about1	i looked it up, last upload was in june
+15:04	Luca	-	brb door
+15:05	Luca	ask1	would say we mail them and remove it in january, what do you think
+
+# dm Ida
+14:31	Ida	-	The ribbon for the opening came, it is enormous.
+14:33	Ada	ada	I want to see it!
+14:48	Ida	about1	The florist can't deliver the big plants until the week after the opening.
+14:49	Ida	about1	I found another one, same price, but they only have the tall ones in white pots.
+14:50	Ida	ask1	Shall I order there? You had strong feelings about the pots if I remember well :)
+
+# channel releases
+16:00	Nadia	-	4.3 is out. highlights:\n- saved filters\n- faster exports\n- the login bug on old tablets is gone
+16:01	Nadia	-	full list: https://example.com/releases/4-3
+16:04	Chloe	-	saved filters!!! :heart_eyes:
+16:07	Emeka	-	telling customers right now
+
+# channel support
+11:05	Dana	-	customer asks if we ship to islands
+11:07	Zara	-	yes but it costs extra
+11:08	Dana	-	how much?
+11:10	Zara	-	depends on weight, table is in the handbook page 12
+11:11	Dana	-	:pray:
+
+# dm Siobhan
+11:00	Siobhan	-	Short update from the board meeting, nothing you need to do:\n- budget is approved as planned\n- the second office is postponed\n- they liked the new report format a lot
+11:02	Siobhan	-	I'll write it up properly for everyone tomorrow.
+
+# dm Pavel
+10:12	Pavel	ask1	Can you please explain me the retry logic in the `sync` service? I want to write the test for it.
+10:20	Pavel	-	Also thank you for the cake yesterday, it was very good!
+10:21	Pavel	-	I ate three pieces :)
+10:40	Ada	ada	haha, you're welcome! later today ok?
+
+# dm Carlos
+16:00	Carlos	ask1	did you get to it?
+16:02	Carlos	about1	the survey thing i mean
+16:45	Carlos	ask1	just tell me yes or no so i can plan tomorrow
+
+# dm Ben
+12:15	Ben	ask1	call me when youre back from lunch pls
+12:15	Ben	about1	its about the contract with the printing company
+12:16	Ben	about1	they want 12% more and i have to answer today
+12:16	Ben	-	had the soup btw. dont
+
+# dm Yuki
+10:10	Yuki	-	The maintenance of the elevator is finished.
+10:11	Yuki	-	The report is here if you are interested, but it is only for the archive: https://example.com/files/elevator-report
+10:12	Yuki	-	No need to sign anything this time.
+
+# thread contracts
+13:10	Jonas	about1	The supplier accepted all changes except the one in 7.2.
+13:12	Tariq	about1	7.2 is the thing with the 60 days notice period
+13:15	Jonas	about1	They offer 45 days instead.
+13:16	Jonas	ask1	Ada, this was your point. Can we accept 45?
+13:18	Tariq	-	im fine w it fwiw
+13:31	Ada	ada	let me ask our lawyer first
+
+# group Marco, Elif
+11:40	Marco	over1	Ada can you book a table for tonight? 7 people
+11:41	Elif	about1	the place with the long tables
+11:52	Elif	-	i was just walking past
+11:52	Elif	end1	and booked it, 19:30, name Elif
+11:53	Marco	-	:raised_hands:
+
+# channel team
+09:10	Dmitri	-	is ada in today?
+09:11	Sofie	-	she's at the supplier until noon
+09:12	Dmitri	-	ok then i'll put the box on her desk
+
+# channel alerts
+06:12	Monitor	-	[FIRING] disk usage above 90% on worker-3
+06:27	Monitor	-	[RESOLVED] disk usage above 90% on worker-3
+08:02	Eero	-	that was the log rotation, nothing to worry about
+
+# group Kenji, Lucia
+10:40	Lucia	-	All texts for the app are translated, 214 lines.
+10:41	Kenji	-	Thank you, I will put them in this afternoon.
+10:43	Lucia	about1	Only the word "workspace" I left as it is, I was not sure.
+10:44	Lucia	ask1	Ada, do we have an official word for it?
+10:45	Kenji	about1	In the old version it was "room"
+
+# dm Pavel
+10:48	Pavel	about1	I found why the import is slow. It makes one query for every row.
+10:49	Pavel	about1	I can fix it in two ways: quick way with cache, or proper way with join but then I must change the model which you wrote.
+10:50	Pavel	ask1	What do you prefer?
+10:52	Pavel	about1	Proper way will take maybe 2 days more.
+10:53	Pavel	-	I make a coffee now and wait :)
+
+# dm Ben
+14:10	Ada	ada	which box has the spare docking station?
+14:14	Ben	-	its the grey one, third shelf
+14:14	Ben	-	behind the monitors
+14:15	Ben	-	dont let the cable confuse you, that one belongs to something else
+
+# channel events
+09:50	Gwen	-	we have 64 registrations for the open day
+09:51	Bruno	-	the room is for 50...
+09:52	Gwen	-	not everybody will come, it's always like this
+09:55	Gwen	ask1	@Bruno you do the door, @Ada can you do the welcome at 10?
+09:56	Bruno	-	ok
+09:57	Gwen	about1	5 minutes max, just who we are and where the toilets are
+
+# dm Priya
+15:05	Ada	ada	is the client ok with the new date
+15:20	Priya	-	yes all good
+15:20	Priya	-	she even sounded relieved haha
+15:21	Priya	-	sending the new contract tonight
+
+# dm Oskar
+13:20	Oskar	about1	login page on staging
+13:20	Oskar	about1	button is half under the footer on small screens
+13:20	Oskar	ask1	yours?
+13:21	Oskar	about1	https://example.com/img/8841.png
+13:40	Ada	ada	oh no. yes, mine
+
+# dm Marco
+12:50	Marco	-	just saw a guy on the tram with the exact same mug as you
+12:51	Marco	-	the one with the goose
+12:51	Marco	-	he looked very powerful
+12:55	Ada	ada	goose people recognize each other
+12:56	Marco	-	:joy: :joy:
+
+# dm Hugo
+17:05	Hugo	about1	disk on the backup machine is at 94%
+17:05	Hugo	about1	i can delete everything older than 90 days, gives us ~400 gb
+17:06	Hugo	ask1	ok for you?
+17:06	Hugo	about1	wont touch the yearly ones
+
+# channel random
+12:00	Theo	-	there is cake in the kitchen
+12:00	Theo	-	chocolate and something with carrots
+12:02	Sofie	-	is it vegan?
+12:03	Theo	-	the carrot one i think
+12:20	Bruno	-	it's gone
+12:21	Theo	-	i said there WAS cake
+12:22	Sofie	-	:broken_heart:
+
+# dm Tariq
+17:42	Tariq	about1	releas notes are almsot done
+17:42	Tariq	about1	only the part about the new api limts is missing bc i dont undrstand it myself
+17:43	Tariq	ask1	can u write 2-3 sentneces for taht
+17:43	Tariq	about1	goes out tmrw 10am

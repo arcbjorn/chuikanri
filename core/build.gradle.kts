@@ -20,6 +20,7 @@ kotlin {
 // Also part of the app's device tests, because Android has a regular expression engine of its own.
 sourceSets.test {
     kotlin.srcDir("src/testShared/kotlin")
+    kotlin.srcDir("src/measure/kotlin")
     resources.srcDir("src/testShared/resources")
 }
 

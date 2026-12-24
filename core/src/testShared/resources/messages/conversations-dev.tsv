@@ -1,0 +1,541 @@
+# dm Jonas
+10:30	Ada	ada	When does the contract with the lift company end?
+10:41	Jonas	-	It ends on 31 March, with three months notice.
+10:42	Jonas	-	I have already put the date in the shared calendar, so we will not miss it.
+
+# thread onboarding
+09:25	Fatima	over1	@Ada could you please add Linh to the mentoring list?
+09:26	Fatima	about1	She starts today and has nobody assigned yet.
+09:41	Ada	ada	sure, right after my call
+09:50	Linh	-	hi all! happy to be here :wave:
+10:12	Fatima	end1	I see her on the list now, thank you Ada.
+
+# channel frontend
+10:12	Maja	-	can someone review https://example.com/pr/88? small one
+10:15	Felix	-	taking it
+10:21	Felix	-	approved
+
+# dm Petra
+13:12	Petra	about1	the landlord wrote
+13:12	Petra	about1	they will close the parking deck from the 5th to the 9th
+13:14	Petra	-	again!!
+13:15	Petra	about1	you're the only one from your floor on my list who comes by car
+13:15	Petra	ask1	is it enough if i get you a spot across the street?
+
+# dm Ines
+10:05	Ines	-	the new chairs are so good for my back
+10:06	Ada	ada	right??
+10:22	Ines	about1	I put two versions of the empty state in the design file, A with the illustration and B only with text
+10:23	Ines	about1	Tomasz prefers A but he always prefers illustrations :)
+10:24	Ines	ask1	which one would you take?
+10:30	Ines	about1	ah and B would be less work for you, there's no dark version of the picture yet
+
+# channel frontend
+10:02	Maja	about1	the build is red on master since 9:40
+10:03	Maja	over1	@Ada looks like your commit? can you check
+10:05	Felix	-	its the lint step
+10:06	Felix	end1	i'm on it, it was mine actually, forgot a file
+10:15	Felix	-	green again
+
+# dm Kenji
+17:40	Kenji	-	Thank you for your help today, the demo was success!
+17:41	Kenji	-	The customer asked many questions and I could answer all.
+17:42	Kenji	-	Have a good evening
+
+# channel infra
+14:00	Eero	about1	we're turning off the old load balancer at 16:00
+14:01	Eero	ask1	@Elif @Ada anything from your side still pointing to it?
+14:09	Elif	-	all good on my side, moved last week
+14:12	Eero	-	thx elif
+
+# group Linh, Petra, Zara
+08:10	Petra	-	The meeting room plan for next week is out.
+08:12	Linh	-	can we have the big one on tuesday? 14 people
+08:15	Petra	-	Yes, I switched it with the yoga group
+08:16	Zara	-	the yoga group will remember this
+08:17	Linh	-	:grimacing:
+
+# thread shipping-labels
+11:01	Emeka	-	new labels are printing fine now
+11:03	Dmitri	-	barcode too?
+11:03	Emeka	-	yep scanned 20 of them
+11:10	Dmitri	about1	ada your template is so much better than the old one
+11:11	Dmitri	ask1	could you make the same for the return labels?
+11:13	Emeka	about1	+1, returns are a mess, people stick them upside down
+
+# thread invoices
+12:20	Leila	-	@Arjun, the invoice for the workshop has no order number. Could you add it? cc @Ada
+12:25	Arjun	-	whats the number
+12:26	Leila	-	It is on the offer, top right.
+12:31	Arjun	-	added
+
+# dm Rosa
+09:00	Rosa	-	guess who forgot her laptop at home
+09:00	Rosa	-	yes
+09:01	Rosa	-	on the train back now, online around 10
+
+# dm Kenji
+15:12	Kenji	over1	Could you restart the test server please?
+15:13	Kenji	about1	It does not answer since 10 minutes.
+15:16	Ada	ada	one moment, walking back to my laptop
+15:21	Kenji	end1	Now it is working again, I don't know why. No need to do anything.
+
+# dm Bruno
+08:40	Bruno	over1	did the parcel for me arrive?
+08:41	Bruno	ask2	also pls send me the login for the photo archive
+08:49	Ada	ada	try reception for the parcel
+08:55	Bruno	end1	parcel is here, reception had it
+08:56	Bruno	about2	the archive one is urgent, i need 3 pictures for the newsletter by 10
+08:58	Bruno	ask3	oh and are you joining on thursday? burgers
+
+# group Chloe, Felix, Mirela
+15:00	Chloe	about1	landing page: I'd go with the green one
+15:01	Felix	-	green +1
+15:01	Mirela	-	blue, but i can live with green
+15:03	Chloe	ask1	ada? you have the last word
+15:04	Chloe	about1	dev wants to start at 4
+
+# dm Viktor
+08:20	Viktor	-	hey im sick, staying in bed today :face_with_thermometer:
+08:21	Viktor	-	Wen takes my customer call, already talked to her
+08:21	Viktor	-	the rest can wait
+08:35	Ada	ada	get well soon!
+
+# dm Marco
+09:02	Marco	over1	can you approve my vacation for the 22nd-26th?
+09:02	Marco	about1	its in the hr tool since last week
+09:04	Marco	-	also hi, good morning :)
+09:05	Marco	ask2	and do you know who has the projector?
+09:05	Marco	about2	need it for the workshop at 11
+09:21	Marco	end1	ah just saw the approval, yay
+
+# dm Eero
+07:58	Eero	about1	cert for the status page expires tonight
+07:58	Eero	about1	auto renew is broken
+07:59	Eero	ask1	you have the dns login right? need the txt record set
+08:00	Eero	about1	`_verify.status`, value is in the ticket
+
+# dm Elif
+09:12	Elif	-	morning
+09:12	Elif	about1	so the export job died again last night
+09:13	Elif	about1	same timeout as on tuesday, around 2:40
+09:13	Elif	about1	i restarted it by hand but it will just happen again
+09:14	Elif	ask1	can you have a look at the page size? you know that part better than me
+09:31	Ada	ada	yes, after standup
+09:32	Elif	-	btw your plant looked really sad, gave it some water
+
+# group Rosa, Ida, Marco
+14:00	Rosa	-	So the party: music is done, food is done
+14:02	Marco	-	i bring the speaker
+14:03	Ida	over1	@Ada could you pick up the balloons on the way?
+14:05	Marco	end1	im driving past there, ill get them
+14:06	Rosa	ask2	Then Ada would only have to keep Hugo busy until 6. Can you do that?
+14:07	Rosa	about2	He must not go near the kitchen!
+
+# channel payments
+10:01	Ravi	about1	webhook retries are at 3x normal
+10:02	Arjun	-	since the deploy?
+10:02	Ravi	about1	no, since 8ish. looks like the partner sends everything twice
+10:04	Ravi	ask1	@ada did they tell you about any change on their side?
+10:05	Arjun	-	i'll mute the alert for an hour
+10:07	Ravi	-	good idea
+10:08	Arjun	-	lunch at 12 or 12:30 btw?
+10:09	Ravi	-	12:30
+
+# channel data-protection
+11:45	Tomasz	-	New rule from today: customer lists only in the protected folder, not in mails.
+11:50	Olu	-	what about the print outs for the fair?
+11:52	Tomasz	-	Printing is ok, but they must go in the grey bin after.
+11:53	Olu	-	alright
+
+# channel design
+09:35	Hana	-	ines, which font is in the new banner? looks off
+09:37	Ines	-	the old one, i forgot to update the file
+09:37	Ines	-	fixing it
+09:50	Ines	-	done, reload pls
+
+# channel ops
+07:45	Hugo	-	backup ran through tonight, first time without warnings
+07:46	Hugo	-	thanks to @ada who cleaned up the config yesterday :clap:
+07:50	Eero	-	:clap:
+
+# dm Kofi
+10:58	Kofi	-	that fire drill lol
+10:59	Kofi	-	i was in socks
+11:31	Kofi	ask1	hey ada, you around?
+
+# dm Ida
+08:50	Ida	over1	Could you pick up the visitors at the entrance at 10? I'm stuck in traffic.
+08:51	Ida	about1	Three people, the older lady walks slowly, so better take the lift.
+08:53	Ada	ada	no problem
+09:48	Ida	end1	I made it! I'm downstairs already and will take them up myself.
+
+# dm Ravi
+09:31	Ravi	over1	hey can you review 1422 real quick
+09:31	Ravi	about1	only the null check in `parseOrder`
+09:40	Ada	ada	done, one nit
+09:44	Ravi	end1	fixed the nit and merged, thanks!
+
+# dm Amara
+09:10	Amara	over1	Gentle reminder about the photo release form.
+09:22	Ada	ada	ah yes, on my list!
+11:05	Amara	over1	Still need this before lunch please, the designer leaves at 12.
+11:50	Amara	end1	Received, just in time!
+
+# dm Tomasz
+11:00	Tomasz	-	Hello Ada, two things from my side.
+11:02	Tomasz	ask1	First, please tell me if the meeting room for Thursday is reserved, because the visitors are eight persons.
+11:04	Tomasz	ask2	Second, the contract with the cleaning company is ending. Do we prolong it or do we search a new one?
+11:05	Tomasz	about2	They did a good work but the price will go up by 8 percent.
+11:06	Tomasz	-	Have a nice day
+
+# dm Anika
+15:10	Anika	over1	can you merge 882 when its green
+15:10	Anika	about1	just the typo in the footer
+15:31	Anika	end1	merged, ty!
+15:32	Anika	about2	next one is less fun. customers on the old plan get the wrong tax on the invoice since the rate change
+15:33	Anika	ask2	can we talk it through tomorrow morning?
+15:33	Anika	-	with coffee pls
+
+# channel backend
+10:20	Pavel	-	Does anybody know why we have two config files?
+10:24	Carlos	-	history
+10:24	Carlos	-	one is from before the split
+10:26	Pavel	-	So I can remove `config.old.yml`?
+10:28	Carlos	-	let me check... yes nothing reads it
+10:29	Pavel	-	Good, I remove it
+10:31	Nadia	-	wait, doesnt the nightly job use it?
+10:33	Carlos	-	no that one has its own
+10:34	Nadia	-	ok good, carry on
+
+# channel office
+08:30	Petra	-	The coffee machine is being repaired today, please use the one on floor 4
+08:33	Theo	-	nooooo
+08:41	Petra	about1	The technician needs the warranty papers.
+08:42	Petra	ask1	Ada, you bought the machine back then, do you know where they are?
+08:44	Ada	ada	blue folder maybe, I'll check
+08:45	Theo	-	floor 4 has a queue already
+
+# dm Elif
+09:08	Elif	-	fyi the meeting at 10 is in the big room now
+09:08	Elif	-	projector in the small one is broken
+09:10	Ada	ada	thx!
+
+# dm Felix
+11:11	Felix	about1	"Your trial has ended. Upgrade to keep your data."
+11:12	Felix	about1	that's the text in the mail that goes out to everybody whose trial ends
+11:12	Felix	about1	sounds like a threat imo
+11:13	Felix	ask1	you got something friendlier?
+
+# dm Olu
+12:05	Olu	ask1	can you resend the invite for the retro to the new people
+12:06	Olu	about1	Mirela and Kofi
+12:06	Olu	about1	*Mirela and Kojo sorry
+12:07	Olu	-	kofi left in spring :upside_down_face:
+
+# dm Amara
+09:41	Amara	-	Good morning! The meeting yesterday went better than I feared.
+09:43	Ada	ada	same feeling here!
+09:50	Amara	ask1	Can you give me a rough number for next year's hosting?
+09:51	Amara	about1	Rough is really fine, plus minus 20 percent.
+09:52	Amara	about1	The board pack closes on Monday and right now I've just copied this year's amount, which is certainly too low.
+
+# dm Oskar
+16:20	Oskar	-	why is it always the last test that fails
+16:21	Oskar	-	ALWAYS
+16:34	Oskar	-	ok it passed. never mind me
+
+# dm Siobhan
+10:15	Siobhan	-	Hey Ada, how's the new desk?
+10:17	Ada	ada	love it! bit wobbly
+10:18	Siobhan	-	ha, everything here is
+10:19	Siobhan	about1	So I talked with the agency and they can start either on the 3rd or on the 17th. The 3rd only works if the contract is signed by tomorrow.
+10:20	Siobhan	ask1	Are you comfortable signing that quickly or should we take the later date?
+10:21	Siobhan	about1	I'd lean towards the 3rd, but you have read the small print and I haven't.
+
+# dm Zara
+16:12	Zara	ask1	do you still have the key for the small meeting room?
+16:12	Zara	about1	the fire inspection guy is coming tmrw at 8 and he needs to get in everywhere
+16:13	Zara	-	never a boring day here
+16:20	Ada	ada	should be in my drawer, will look
+
+# dm Fatima
+11:02	Fatima	-	Good morning Ada, I hope you had a nice weekend!
+11:03	Fatima	about1	We are updating the emergency contacts, and in your file there is still a number from 2019 that does not exist anymore.
+11:04	Fatima	ask1	It would be very kind if you filled in the short form when you have two minutes.
+11:04	Fatima	about1	https://example.com/forms/emergency-contact
+11:05	Fatima	-	Otherwise everything is fine with your papers.
+
+# channel data
+09:15	Wen	-	weekly numbers: 4,210 signups, 312 cancellations
+09:18	Amara	-	cancellations down again, great
+09:21	Amara	-	@Wen could you split signups by channel next week?
+09:22	Wen	-	sure
+09:25	Amara	ask1	What I don't get is the spike on Wednesday, Ada was that your campaign?
+09:26	Wen	about1	it's +900 within two hours, all from the same link
+
+# thread infra
+15:40	Eero	-	@Hugo can you bump the memory on the worker to 8 gb?
+15:44	Hugo	-	done
+15:45	Eero	-	and pls write it in the change log
+15:46	Hugo	-	yes boss
+
+# thread hiring
+16:00	Greta	-	Leon has accepted! He starts on the 1st.
+16:02	Siobhan	-	Wonderful news
+16:03	Greta	-	Ada's questions in the first round really impressed him by the way.
+16:05	Siobhan	-	@Greta could you tell the other two candidates today? They've been waiting long enough.
+16:06	Greta	-	Will do.
+
+# dm Gwen
+14:30	Gwen	-	that all hands was long, wow
+14:31	Gwen	-	my legs are asleep
+14:33	Gwen	about1	anyway. the slides for the partner day
+14:33	Gwen	ask1	could you do the two pages about security?
+14:34	Gwen	about1	nothing deep, what we encrypt and where the data sits
+14:35	Gwen	about1	i'm putting everything together on wednesday night
+
+# thread billing
+10:20	Arjun	about1	root cause: rounding in the discount step, fix is in review
+10:24	Leila	ask1	@Ada how many invoices are affected? I have to tell the auditors a number
+10:26	Arjun	over2	and ada can you review the fix pls, https://example.com/pr/540
+10:41	Wen	end2	reviewed and approved, was quick
+10:42	Arjun	-	thx wen, deploying
+10:44	Leila	about1	An estimate is fine for now, but I have the call at 12.
+
+# dm Mirela
+16:50	Mirela	-	Ada!
+16:50	Mirela	about1	Do you remember the animation on the old onboarding, with the little boat?
+16:51	Mirela	about1	A customer wrote that she misses it, and now Theo wants to bring it back for the anniversary.
+16:52	Mirela	ask1	I can't find the source file anywhere, do you maybe still have it?
+17:03	Ada	ada	I loved that boat! let me dig
+
+# group Theo, Sofie
+15:30	Theo	ask1	i need the hours for november from both of you, Sofie and Ada
+15:31	Theo	about1	payroll runs tonight
+15:36	Sofie	-	done :white_check_mark:
+15:37	Theo	-	great thanks
+
+# dm Theo
+16:41	Theo	-	sooo
+16:41	Theo	about1	i may have promised the sales people that the filter ships this week
+16:42	Theo	about1	the one with saved views
+16:43	Theo	-	dont kill me
+16:44	Theo	ask1	how realistic is that, honestly
+16:46	Theo	about1	they told the customer already btw
+
+# dm Carlos
+12:40	Carlos	about1	i wrote the migration script
+12:41	Carlos	about1	ran it on a copy, 14 min, no errors
+12:41	Carlos	-	but im scared haha
+12:42	Carlos	ask1	would you sit with me when i run it for real?
+12:43	Carlos	about1	thinking 18:30 today when everybody is gone
+12:50	Ada	ada	I have to leave at 6 today, tomorrow?
+
+# thread checkout
+16:10	Wen	ask1	@ada does the voucher field also accept lower case codes?
+16:15	Kofi	-	i think so? not sure though, ada built it
+16:16	Wen	-	thanks kofi
+16:18	Wen	ask1	ada can you confirm? want to write it in the help text
+
+# dm Hana
+11:20	Hana	about1	https://example.com/board/card/778
+11:20	Hana	ask1	thoughts?
+11:24	Hana	about1	mostly the second option, where the user picks the warehouse himself
+11:25	Hana	-	(ignore the ugly arrows)
+
+# dm Lucia
+10:31	Lucia	over1	Could you send me the brand colours as hex codes?
+10:32	Lucia	over2	And is the logo allowed on a dark background?
+10:50	Ada	ada	sent you the guide, page 4 and page 9
+10:54	Lucia	end1	Got the colours, thank you!
+10:55	Lucia	end2	And page 9 answers the logo question too, great.
+11:20	Lucia	ask3	One more: the print shop asks if we want matt or glossy. No idea, you decide?
+
+# dm Luca
+11:33	Luca	-	talked to Felix about the icons
+11:34	Luca	-	he will send them to Ines directly, so you're out of the loop :)
+11:35	Luca	-	lucky you
+
+# thread api-docs
+12:00	Mateo	-	docs for the new endpoints are live
+12:05	Sam	about1	the example for `/v2/orders` returns 400 for me
+12:06	Sam	over1	@Ada you wrote that one? can you fix the example
+12:15	Mateo	end1	fixed, there was a comma too much
+12:16	Sam	-	confirmed, 200 now
+
+# channel accounting
+10:30	Leila	-	The tax return is submitted :tada:
+10:32	Ben	-	whoop
+10:35	Leila	ask1	@ada still waiting for your mileage sheet for october btw
+10:36	Leila	about1	after today it goes into next year's budget
+
+# dm Mateo
+09:05	Mateo	about1	the PR for the date picker is up
+09:05	Mateo	about1	https://example.com/pr/1207
+09:06	Mateo	about1	it looks big but 80% is the snapshot files
+09:09	Mateo	ask1	could you take it? Nadia is out till monday
+09:10	Mateo	-	coffee on me :coffee:
+
+# dm Leila
+15:10	Leila	about1	I'm closing the books for November and there is one card payment of 218.40 in your name without a receipt.
+15:11	Leila	about1	It is from the 14th, the description only says "workshop mat."
+15:12	Leila	ask1	Do you still have the receipt, or should I book it as a private expense?
+15:12	Leila	about1	Both is fine for me, I only need to know before I close on Friday.
+
+# dm Luca
+09:15	Luca	over1	can you unlock my account, typed the pw wrong too often
+09:32	Luca	over1	??
+09:33	Luca	about1	standup in 10 and my board is in there
+09:41	Luca	end1	ok im in. ty
+
+# dm Viktor
+10:44	Viktor	about1	im getting 403 on the wiki since the move
+10:45	Viktor	over1	can you give me access again?
+10:58	Viktor	end1	works now, thank you!!
+11:00	Viktor	-	wow, so much stuff in there
+
+# dm Gwen
+09:55	Gwen	about1	the agency is still waiting for the signed nda
+09:56	Gwen	ask1	could you upload it here before noon? https://example.com/upload/nda
+09:56	Gwen	-	thanks a lot in advance!!
+10:02	Gwen	-	you're the best
+
+# thread design-system
+14:12	Hana	over1	Ada, should the danger button be red or orange in high contrast mode?
+14:13	Hana	about1	The red one fails the contrast check on the grey background.
+14:20	Ines	-	which grey? the light one?
+14:21	Hana	-	yes, light
+14:26	Ines	end1	then dark red, we decided that in the last review. its in the notes
+14:27	Hana	-	Ah I was on holiday then. Taking dark red.
+
+# dm Dana
+10:55	Dana	about1	ordering the team shirts now
+10:56	Dana	ask1	size?
+10:56	Dana	about1	they run small btw
+10:57	Dana	about1	shop closes the order at noon
+11:01	Ada	ada	M then
+
+# dm Chloe
+09:33	Chloe	about1	Hi! For the pricing page test we now have 3 headlines:\n1. Pay for what you use\n2. One price, no surprises\n3. Start free, grow later
+09:34	Chloe	ask1	could you tell me which two you'd test first
+09:34	Chloe	about1	we only have traffic for two
+
+# channel marketing
+09:10	Rosa	about1	The newsletter goes out at 11 and I'm missing a picture for the second story
+09:11	Rosa	over1	@Ada do you have one of the new warehouse?
+09:14	Ada	ada	I think so, checking my phone
+09:30	Rosa	end1	We're dropping the second story, the text wasn't approved in time. So no picture needed.
+09:31	Bruno	-	pity, it was the nice one
+
+# dm Arjun
+16:58	Arjun	-	WE GOT IT
+16:58	Arjun	-	the big customer signed :tada::tada:
+16:59	Arjun	-	your demo did it, i swear
+17:02	Ada	ada	no way
+17:03	Arjun	-	way
+17:03	Arjun	-	bell rings at half past, the whole floor is coming
+
+# dm Nadia
+10:01	Nadia	-	hi hi
+10:02	Nadia	about1	train booking for the offsite is due today
+10:02	Nadia	ask1	i still need your date of birth and if you want a window seat
+10:03	Nadia	about1	its the 8:12 on the 21st, back on the 23rd evening
+10:04	Nadia	-	Marco snores, just saying
+
+# channel design
+16:05	Ines	-	new icons are in the library, please update your files
+16:07	Hana	about1	the trash one looks like a cup :joy:
+16:08	Ines	-	nooo
+16:10	Hana	-	now i cant unsee it
+16:12	Ines	ask1	@ada can you live with it or should i redraw it before the release?
+
+# dm Rosa
+08:55	Rosa	-	heyyy
+08:55	Rosa	-	you there?
+08:57	Ada	ada	yep whats up
+08:58	Rosa	about1	the candidate for the support role can only do today or next thursday
+08:58	Rosa	about1	and next thursday i'm off
+08:59	Rosa	ask1	could you take the interview today at 15?
+08:59	Rosa	about1	its 40 min, i have the questions ready, youd only need to show up :sweat_smile:
+
+# dm Jonas
+16:12	Jonas	ask1	Before I forget: the door code changes tomorrow, please tell your team.
+16:13	Jonas	ask2	The ladder is still in your office I believe. Could someone bring it down?
+16:20	Jonas	-	The heating will be checked on Friday, nothing to do for you.
+16:21	Jonas	about2	The ladder is for the light bulbs in the stairs, the electrician comes at 8.
+
+# dm Priya
+11:31	Priya	about1	client called, they cant see the invoice from march
+11:31	Priya	ask1	do u know where those live now??
+11:32	Priya	about1	old folder is empty
+11:32	Priya	about1	shes on hold rn
+
+# group Ravi, Kofi
+08:50	Ravi	-	penalty in the 93rd minute. i'm not ok
+08:51	Kofi	-	i told you. i TOLD you
+08:52	Ravi	-	please delete this group
+08:52	Kofi	-	never
+
+# dm Emeka
+14:10	Emeka	about1	customer wants an export of all his data as pdf
+14:11	Emeka	over1	is that something you could run for me?
+14:15	Ada	ada	pdf?? let me see if thats even possible
+14:38	Emeka	end1	he changed his mind, csv from the settings page is fine for him. so scrap that
+
+# group Chloe, Wen
+14:40	Chloe	-	wen did the tracking go live?
+14:42	Wen	-	yes since noon
+14:43	Chloe	-	and the old one is off?
+14:44	Wen	-	will turn it off tomorrow, want to compare the numbers for a day
+14:45	Chloe	-	smart
+
+# dm Amara
+10:00	Amara	over1	Would you mind looking over my talk for Thursday? Mostly whether the order makes sense.
+10:01	Amara	about1	https://example.com/slides/amara-talk
+12:33	Ada	ada	left comments, I'd move the demo to the front
+12:50	Amara	end1	Your comments were so helpful, I moved the demo to the beginning and it flows much better now.
+12:51	Amara	-	See you Thursday!
+
+# channel finance
+10:00	Amara	-	The numbers for Q3 are final. Revenue is 4% above plan, costs are on plan.
+10:03	Ben	-	nice
+10:04	Leila	-	Travel costs are over though, by 11%.
+10:06	Amara	-	Yes, that's the fair in September. Expected.
+
+# thread offsite
+08:45	Siobhan	ask1	Reminder: I am still missing the food preferences of Ada and Marco.
+08:52	Marco	-	veggie, sorry!!
+12:10	Siobhan	ask1	@Ada? The hotel wants the list before lunch.
+
+# dm Ravi
+17:31	Ravi	about1	payments deploy is through
+17:32	Ravi	about1	but i see `card_declined` going from 2% to 5% since then
+17:32	Ravi	about1	could be random, its only 10 min
+17:33	Ravi	ask1	roll back or wait? your call
+17:34	Ravi	-	staring at the graph
+17:36	Ada	ada	give it ten more minutes
+17:41	Ravi	about1	3.9% now
+
+# dm Hugo
+16:02	Hugo	-	ok so
+16:02	Hugo	-	jumping between topics sorry
+16:03	Hugo	about1	1) the dns change for the shop needs a second pair of eyes
+16:04	Hugo	ask1	https://example.com/changes/311 can you?
+16:05	Hugo	ask2	2) what was the name of that backup tool you showed me in summer
+16:06	Hugo	about1	first one blocks me, second is for my weekend
+16:09	Hugo	-	oh and the new coffee is terrible
+16:10	Ada	ada	hard disagree
+
+# group Leila, Tariq, Ben
+13:40	Leila	about1	The bank rejected the payment to the caterer, two signatures needed above 5000.
+13:41	Leila	over1	@Ada, can you sign as the second person?
+13:43	Ben	-	didnt they raise that to 10k?
+13:44	Leila	-	No, that was for the other account.
+14:05	Leila	end1	Tariq has signed in the meantime, the money is on its way.
+
+# dm Elif
+09:00	Elif	ask1	any news on the scanner order?
+11:30	Elif	ask1	?
+11:41	Ada	ada	asked them, no reply yet
+14:15	Elif	ask1	ada the warehouse is calling me every hour :sob: did it ship or not
