@@ -17,12 +17,14 @@ import io.github.arcbjorn.chuikanri.store.ErasableFiles
 import io.github.arcbjorn.chuikanri.store.ModelSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 
@@ -123,7 +125,7 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
 
     /**
      * Copies, checks and tests a model before it replaces the current one. Any failure leaves the current
-     * model in place.
+     * model in place. The files of the one before stay until the caller has saved the new choice.
      */
     suspend fun import(uri: Uri, expected: String?, current: ModelSettings, progress: (Float?) -> Unit): ModelSettings {
         val resolver = context.contentResolver
@@ -135,20 +137,20 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
         }
         progress(null)
         val candidate = ModelSettings(staged.file.name, staged.known?.name ?: "Custom model", staged.sha256, current.preferCpu)
-        val passed = try {
+        var passed = false
+        try {
             retryGpu()
-            use(candidate) { selfTest(it) }
+            passed = use(candidate) { selfTest(it) }
         } catch (_: EngineException) {
-            false
-        }
-        if (!passed) {
-            if (candidate.file != current.file) {
+            // Says the same as a wrong answer: this file is of no use here.
+        } finally {
+            // Also when the user cancels. Gigabytes that nobody can see or remove must not stay behind.
+            if (!passed && candidate.file != current.file) withContext(NonCancellable) {
                 close()
                 staged.file.delete()
             }
-            throw ImportException(ImportProblem.TEST_FAILED)
         }
-        importer.clean(candidate.file)
+        if (!passed) throw ImportException(ImportProblem.TEST_FAILED)
         return candidate
     }
 

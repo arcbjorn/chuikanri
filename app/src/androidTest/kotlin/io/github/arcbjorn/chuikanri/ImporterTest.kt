@@ -1,5 +1,11 @@
 package io.github.arcbjorn.chuikanri
 
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
+import io.github.arcbjorn.chuikanri.store.ModelSettings
+import io.github.arcbjorn.chuikanri.model.ModelHost
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.arcbjorn.chuikanri.model.ImportException
 import io.github.arcbjorn.chuikanri.model.ImportProblem
@@ -46,6 +52,31 @@ class ImporterTest {
         assertEquals(ImportProblem.READ_FAILED, problem(size = bytes.size + 5L))
         assertEquals(ImportProblem.READ_FAILED, problem(open = { throw IOException("gone") }))
         assertTrue(dir.list().orEmpty().isEmpty())
+    }
+
+    /** Imports the file while another model is in use. [answer] is what the new one says in its test. */
+    private suspend fun import(started: () -> Unit = {}, answer: suspend () -> String) {
+        val chosen = File(box.cacheDir, "chosen").apply { writeBytes(bytes) }
+        File(dir.apply { mkdirs() }, "old.litertlm").writeText("in use")
+        val host = ModelHost(box, CoroutineScope(Dispatchers.Default)) { _, _, _, _ -> ScriptedEngine { request -> if (request.jsonSchema == null) "ready" else { started(); answer() } } }
+        host.import(Uri.fromFile(chosen), hash, ModelSettings("old.litertlm", "Old", "00")) { }
+    }
+
+    @Test fun aModelIsOnlyKeptWhenItPassesItsTest() = runBlocking {
+        val failure = runCatching { import { "no idea" } }.exceptionOrNull() as ImportException
+        assertEquals(ImportProblem.TEST_FAILED, failure.problem)
+        assertEquals(listOf("old.litertlm"), dir.list()!!.toList())
+        import { """{"items":[{"kind":"request","summary":"Review PR 7","owner":"self","deadline_text":"today","evidence":[{"id":"n1","quote":"please review PR 7 today"}]}]}""" }
+        assertEquals("the old one stays until the choice is saved", 2, dir.list()!!.size)
+    }
+
+    @Test fun cancellingTheTestRemovesTheModel() = runBlocking {
+        val testing = CompletableDeferred<Unit>()
+        val job = async(Dispatchers.Default) { import({ testing.complete(Unit) }) { awaitCancellation() } }
+        testing.await()
+        assertEquals(2, dir.list()!!.size)
+        job.cancelAndJoin()
+        assertEquals(listOf("old.litertlm"), dir.list()!!.toList())
     }
 
     @Test fun cancellingRemovesThePartialFile() = runBlocking {

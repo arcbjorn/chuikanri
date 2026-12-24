@@ -11,6 +11,7 @@ import io.github.arcbjorn.chuikanri.model.DeviceLimits
 import io.github.arcbjorn.chuikanri.model.EngineLoader
 import io.github.arcbjorn.chuikanri.model.ModelHost
 import io.github.arcbjorn.chuikanri.store.Store
+import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.work.Alerts
 import io.github.arcbjorn.chuikanri.work.Jobs
 import io.github.arcbjorn.chuikanri.work.Refresher
@@ -70,6 +71,8 @@ class Graph(
         capture.start()
         scope.launch {
             store.openRecords()
+            // What an interrupted import left behind. Without a readable store nobody knows which file is in use.
+            if (store.state.value !is StoreState.Unavailable) host.importer.clean(store.settingsNow().model.file)
             refresher.maintain()
         }
         // The user took the access away in Android's settings, so nothing of this app should stay on the screen.

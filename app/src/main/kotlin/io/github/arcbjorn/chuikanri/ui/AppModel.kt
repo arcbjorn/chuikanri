@@ -411,7 +411,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 val model = graph.host.import(uri, expected, current) { import.value = ImportState.Running(it) }
                 // An erase during the copy wins. The generation moved on, so this is refused.
                 val saved = graph.store.update(generation) { it.copy(model = model) }
-                if (saved != null) import.value = ImportState.Done else graph.host.importer.clean(null)
+                if (saved != null) import.value = ImportState.Done
+                graph.host.importer.clean(graph.store.settingsNow().model.file)
             } catch (e: ImportException) {
                 import.value = ImportState.Failed(e.problem.text)
             } finally {
