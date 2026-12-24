@@ -125,6 +125,7 @@ fun Basis(t: Today, now: Instant, zone: ZoneId) {
         Small("From ${Format.moment(t.from, now, zone)} until now, ${StatusText.plural(t.observations, "message")}")
         Small("Last message: ${t.lastEvent?.let { Format.moment(it, now, zone) } ?: "none"}")
         Small("Last model analysis: ${t.lastAnalysis?.let { Format.moment(it, now, zone) } ?: "none"}")
+        if (t.unread > 0) Small("Read by the rules only, because the model gave no usable answer: ${t.unread}")
         if (t.hidden > 0) Small("Without a preview: ${t.hidden}")
         if (t.excluded > 0) Small("Outside your scope and not stored: ${t.excluded}")
         t.gaps.takeLast(3).forEach { GapLine(it, now, zone) }

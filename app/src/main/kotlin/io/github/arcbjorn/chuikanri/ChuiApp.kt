@@ -89,8 +89,8 @@ class Graph(
 
     /** Ends any analysis, including one that a job or opening the app started. */
     suspend fun stopAnalysis() {
-        manual?.cancel()
         analyst.stop()
+        manual?.cancel()
     }
 
     fun releaseModelIfIdle() {

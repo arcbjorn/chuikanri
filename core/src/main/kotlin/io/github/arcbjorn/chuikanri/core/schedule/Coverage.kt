@@ -42,7 +42,7 @@ object Coverage {
 
 enum class CaptureState { OFF, NO_ACCESS, PAUSED, DISCONNECTED, STORAGE_UNAVAILABLE, STORAGE_FULL, SOURCE_MISSING, SOURCE_UNVERIFIED, NOTHING_IN_SCOPE, LISTENING }
 
-enum class InferenceState { NOT_SET_UP, READY, RUNNING, DEFERRED_BATTERY, DEFERRED_HEAT, DEFERRED_MEMORY, OVERRUN, FAILED }
+enum class InferenceState { NOT_SET_UP, READY, RUNNING, DEFERRED_BATTERY, DEFERRED_HEAT, DEFERRED_MEMORY, OVERRUN, STOPPED, FAILED }
 
 data class TodayFacts(
     val capture: CaptureState,
@@ -84,6 +84,7 @@ object StatusText {
         InferenceState.DEFERRED_HEAT -> "Model analysis is waiting for the phone to cool down. Showing rules only for ${plural(f.pendingAnalysis, "message")}."
         InferenceState.DEFERRED_MEMORY -> "Not enough free memory for the model. Showing rules only for ${plural(f.pendingAnalysis, "message")}."
         InferenceState.OVERRUN -> "Analysis ran out of time. ${plural(f.pendingAnalysis, "message")} left, showing rules only for those."
+        InferenceState.STOPPED -> "The analysis was stopped. ${plural(f.pendingAnalysis, "message")} left, showing rules only for those."
         InferenceState.FAILED -> "The model failed on the last run. Showing rules only."
         InferenceState.RUNNING -> "The local model is reading ${plural(f.pendingAnalysis, "message")}."
         InferenceState.NOT_SET_UP, InferenceState.READY -> null

@@ -108,10 +108,12 @@ class ModelHost(private val context: Context, private val scope: CoroutineScope,
         mutable.value = mutable.value.copy(gpuFailed = false, lastError = null)
     }
 
-    private fun fail(e: EngineException): EngineException {
-        mutable.value = mutable.value.copy(lastError = e.error)
-        return e
+    /** For errors that did not end the whole run, so that they are not hidden either. */
+    fun note(error: EngineError) {
+        mutable.value = mutable.value.copy(lastError = error)
     }
+
+    private fun fail(e: EngineException): EngineException = e.also { note(it.error) }
 
     private fun hasMemory(): Boolean {
         val info = ActivityManager.MemoryInfo()

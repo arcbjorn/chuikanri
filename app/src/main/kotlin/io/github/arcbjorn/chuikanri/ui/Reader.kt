@@ -92,6 +92,8 @@ data class Today(
     val observations: Int,
     val hidden: Int,
     val excluded: Int,
+    /** The model gave no usable answer for them, so they only have the result of the rules. */
+    val unread: Int,
     val from: Instant,
     val lastEvent: Instant?,
     val lastAnalysis: Instant?,
@@ -166,6 +168,7 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             observations = f.observations,
             hidden = total(setOf(Counters.HIDDEN, Counters.HIDDEN_ENTRY)),
             excluded = total(Counters.EXCLUDED),
+            unread = total(setOf(Counters.UNREAD)),
             from = from, lastEvent = f.last, lastAnalysis = f.analysis, gaps = f.gaps,
         )
     }

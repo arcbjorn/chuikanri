@@ -55,6 +55,8 @@ object Counters {
     const val HIDDEN_ENTRY = "HIDDEN_ENTRY"
     const val DROPPED_ENTRY = "DROPPED_ENTRY"
     const val HIDDEN = "HIDDEN_PREVIEW"
+    /** The model was asked about them and gave no usable answer, or they were too long to ask. */
+    const val UNREAD = "MODEL_UNREAD"
     val EXCLUDED = setOf(SkipReason.WORKSPACE_UNKNOWN.name, SkipReason.OUT_OF_SCOPE.name, SkipReason.NOTHING_IN_SCOPE.name)
 }
 

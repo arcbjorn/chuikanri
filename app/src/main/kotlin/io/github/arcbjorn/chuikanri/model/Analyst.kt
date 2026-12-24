@@ -24,6 +24,7 @@ import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.Records.Companion.model
 import io.github.arcbjorn.chuikanri.store.StateRow
+import io.github.arcbjorn.chuikanri.store.Counters
 import io.github.arcbjorn.chuikanri.store.Store
 import io.github.arcbjorn.chuikanri.store.StoreState
 import kotlinx.coroutines.CancellationException
@@ -69,10 +70,29 @@ class Analyst(
     private fun fingerprint(s: AppSettings) = Ids.hash(s.model.sha256, Prompts.VERSION.toString(), s.profile.aliases.toString())
 
     @Volatile private var current: Job? = null
+    @Volatile private var stopped = false
+
+    /** Conversations that made the model fail, and in how many runs. Only used by the active run. */
+    private val failures = HashMap<String, Int>()
+
+    /** What one run needs at every step, and what came of it. */
+    private class Run(
+        val engine: LocalInferenceEngine, val open: StoreState.Open, val settings: AppSettings, val print: String, val deadline: Instant,
+    ) {
+        val validator = ClaimValidator(settings.profile.aliases)
+        var asked = 0
+        var usable = 0
+
+        /** The model already failed on this conversation. Now it is read around the message that causes it. */
+        var tolerant = false
+    }
+
+    private class Extracted(val claims: List<Claim>, val unread: Int)
 
     /** Does nothing when another run is active. Returns false when work is left. */
     suspend fun run(manual: Boolean, budget: Duration): Boolean = coroutineScope {
         if (!running.tryLock()) return@coroutineScope true
+        stopped = false
         try {
             val work = async { store.openRecords()?.unlessClosed(true) { analyze(manual, budget) } ?: true }
             current = work
@@ -89,6 +109,7 @@ class Analyst(
 
     /** Ends the active run, whoever started it. Used when capture pauses and before erasing. */
     suspend fun stop() {
+        stopped = true
         current?.cancelAndJoin()
     }
 
@@ -120,30 +141,50 @@ class Analyst(
         mutable.value = AnalysisStatus(InferenceState.RUNNING, left())
         val deadline = clock.instant().plus(budget)
         val conversations = dao.allConversations().associate { it.id to it.model() }
-        val validator = ClaimValidator(settings.profile.aliases)
-        try {
-            host.use(settings.model) { engine ->
-                for (p in pending) {
-                    val conversation = conversations[p.conversationId] ?: continue
-                    if (!clock.instant().isBefore(deadline)) break
-                    if (limits.check(manual) == Hold.HEAT) throw Deferred(InferenceState.DEFERRED_HEAT)
-                    if (!conversation(engine, validator, open, conversation, settings, print, deadline)) break
-                    mutable.value = AnalysisStatus(InferenceState.RUNNING, left())
-                }
-            }
+        val run = try {
+            host.use(settings.model) { engine -> Run(engine, open, settings, print, deadline).also { read(it, pending.mapNotNull { p -> conversations[p.conversationId] }, manual) { left() } } }
         } catch (d: Deferred) {
             return deferred(d.state, left())
         } catch (e: EngineException) {
             return deferred(if (e.error == EngineError.OUT_OF_MEMORY) InferenceState.DEFERRED_MEMORY else InferenceState.FAILED, left())
         } catch (e: CancellationException) {
-            withContext(NonCancellable) { mutable.value = AnalysisStatus(InferenceState.OVERRUN, runCatching { left() }.getOrDefault(0)) }
+            val state = if (stopped) InferenceState.STOPPED else InferenceState.OVERRUN
+            withContext(NonCancellable) { mutable.value = AnalysisStatus(state, runCatching { left() }.getOrDefault(0)) }
             throw e
         }
         val rest = left()
-        if (rest > 0) return deferred(InferenceState.OVERRUN, rest)
-        mutable.value = AnalysisStatus(InferenceState.READY, 0)
-        succeeded(open.generation)
+        val useless = run.asked > 0 && run.usable == 0
+        if (rest > 0) return deferred(if (useless) InferenceState.FAILED else InferenceState.OVERRUN, rest)
+        // Everything was tried and nothing came of it. That is no successful analysis, and trying again would not help.
+        mutable.value = AnalysisStatus(if (useless) InferenceState.FAILED else InferenceState.READY, 0)
+        if (!useless) succeeded(open.generation)
         return true
+    }
+
+    /**
+     * Reads one conversation after the other. One that makes the model fail comes last and must not keep it from
+     * the others. When it fails again, or the others worked, the message that causes it is left to the rules.
+     */
+    private suspend fun read(run: Run, conversations: List<Conversation>, manual: Boolean, left: suspend () -> Int) {
+        val failing = ArrayList<Conversation>()
+        for (c in conversations.sortedBy { failures[it.id] ?: 0 }) {
+            if (!clock.instant().isBefore(run.deadline)) return
+            if (limits.check(manual) == Hold.HEAT) throw Deferred(InferenceState.DEFERRED_HEAT)
+            try {
+                if (!conversation(run, c)) return
+            } catch (e: EngineException) {
+                if (e.error != EngineError.GENERATION_FAILED) throw e
+                host.note(e.error)
+                failing += c
+                if (run.usable == 0 && failing.size == MOST_FAILURES) throw e
+            }
+            mutable.value = AnalysisStatus(InferenceState.RUNNING, left())
+        }
+        run.tolerant = true
+        for (c in failing) {
+            val again = failures.merge(c.id, 1, Int::plus)!! > 1
+            if ((again || run.usable > 0) && !conversation(run, c)) return
+        }
     }
 
     private class Deferred(val state: InferenceState) : Exception()
@@ -158,25 +199,27 @@ class Analyst(
     }
 
     /** Returns false when the run should stop because its result is no longer wanted. */
-    private suspend fun conversation(
-        engine: LocalInferenceEngine, validator: ClaimValidator, open: StoreState.Open, conversation: Conversation,
-        settings: AppSettings, print: String, deadline: Instant,
-    ): Boolean {
-        val rows = open.records.dao.conversationObservations(conversation.id, cutoff(settings))
-        val cursor = open.records.dao.cursor(conversation.id)?.takeIf { it.fingerprint == print }
+    private suspend fun conversation(run: Run, conversation: Conversation): Boolean {
+        val dao = run.open.records.dao
+        val aliases = run.settings.profile.aliases
+        val rows = dao.conversationObservations(conversation.id, cutoff(run.settings))
+        val cursor = dao.cursor(conversation.id)?.takeIf { it.fingerprint == run.print }
         val fresh = rows.filter { it.seq > (cursor?.lastSeq ?: 0) }
         if (fresh.isEmpty()) return true
+        val news = fresh.mapTo(HashSet()) { it.id }
         val context = rows.filter { it.seq <= (cursor?.lastSeq ?: 0) }.takeLast(CONTEXT)
         val sequence = rows.associate { it.id to it.seq }
-        val plan = BatchPlanner().plan(conversation, (context + fresh).map { it.model() }, settings.profile.aliases)
-        // Messages too long for the model keep their rule-based result. They count as read, not as pending forever.
+        val plan = BatchPlanner().plan(conversation, (context + fresh).map { it.model() }, aliases)
+        // Messages too long for the model keep their rule-based result. They are counted, not pending forever.
         val last = fresh.maxOf { it.seq }
-        if (plan.batches.isEmpty()) return commit(open, settings, conversation, emptyList(), last, print)
+        val tooLong = plan.oversized.count { it.id in news }
+        if (plan.batches.isEmpty()) return commit(run, conversation, Extracted(emptyList(), tooLong), last)
         plan.batches.forEachIndexed { i, batch ->
-            if (!clock.instant().isBefore(deadline)) return false
-            val claims = extract(engine, validator, batch, settings.profile.aliases)
-            val upTo = if (i == plan.batches.lastIndex) last else batch.records.values.maxOf { sequence.getValue(it.id) }
-            if (!commit(open, settings, conversation, claims, upTo, print)) return false
+            if (!clock.instant().isBefore(run.deadline)) return false
+            val result = extract(run, batch, news)
+            val final = i == plan.batches.lastIndex
+            val upTo = if (final) last else batch.records.values.maxOf { sequence.getValue(it.id) }
+            if (!commit(run, conversation, if (final) Extracted(result.claims, result.unread + tooLong) else result, upTo)) return false
         }
         return true
     }
@@ -184,28 +227,40 @@ class Analyst(
     /**
      * One second try, in two halves. The same input would give the same answer again, because the model always
      * picks the likeliest word, and one odd message should not cost the others their reading. A message without
-     * a usable answer keeps its rule-based result.
+     * a usable answer keeps its rule-based result and is counted.
      */
-    private suspend fun extract(engine: LocalInferenceEngine, validator: ClaimValidator, batch: Batch, aliases: List<String>): List<Claim> =
-        ask(engine, validator, batch, aliases) ?: batch.halves().flatMap { ask(engine, validator, it, aliases).orEmpty() }
+    private suspend fun extract(run: Run, batch: Batch, news: Set<String>): Extracted {
+        ask(run, batch)?.let { return Extracted(it, 0) }
+        fun new(b: Batch) = b.records.values.filter { it.id in news }.mapTo(HashSet()) { it.id }
+        val unread = new(batch)
+        val claims = ArrayList<Claim>()
+        for (half in batch.halves()) ask(run, half)?.let { claims += it; unread -= new(half) }
+        return Extracted(claims, unread.size)
+    }
 
-    private suspend fun ask(engine: LocalInferenceEngine, validator: ClaimValidator, batch: Batch, aliases: List<String>): List<Claim>? {
+    private suspend fun ask(run: Run, batch: Batch): List<Claim>? {
+        run.asked++
         val result = try {
-            engine.generate(GenerationRequest(Prompts.EXTRACTION_SYSTEM, Prompts.extraction(batch, aliases), Schemas.EXTRACTION, MAX_OUTPUT, TIMEOUT_MILLIS))
+            run.engine.generate(
+                GenerationRequest(Prompts.EXTRACTION_SYSTEM, Prompts.extraction(batch, run.settings.profile.aliases), Schemas.EXTRACTION, MAX_OUTPUT, TIMEOUT_MILLIS),
+            )
         } catch (e: EngineException) {
-            if (e.error == EngineError.INPUT_TOO_LONG || e.error == EngineError.TIMEOUT) return null
-            throw e
+            val skip = e.error == EngineError.INPUT_TOO_LONG || e.error == EngineError.TIMEOUT || (run.tolerant && e.error == EngineError.GENERATION_FAILED)
+            if (!skip) throw e
+            host.note(e.error)
+            return null
         }
-        return validator.extraction(result.text, batch, engine.modelName).takeIf { it.usable }?.claims
+        return run.validator.extraction(result.text, batch, run.engine.modelName).takeIf { it.usable }?.claims?.also { run.usable++ }
     }
 
     /** The last check before anything is stored: same store, same permissions, evidence still there. */
-    private suspend fun commit(open: StoreState.Open, asked: AppSettings, c: Conversation, claims: List<Claim>, lastSeq: Long, print: String): Boolean {
-        val committed = store.write(open.generation) { records ->
+    private suspend fun commit(run: Run, c: Conversation, result: Extracted, lastSeq: Long): Boolean {
+        val committed = store.write(run.open.generation) { records ->
             val now = clock.instant()
             val current = io.github.arcbjorn.chuikanri.store.SettingsCodec.decode(records.dao.settingsNow())
-            if (permit(current) != permit(asked) || !current.capture.running) return@write false
-            if (!records.commitClaims(c.id, claims, lastSeq, print, now, cutoff(current))) return@write true
+            if (permit(current) != permit(run.settings) || !current.capture.running) return@write false
+            if (!records.commitClaims(c.id, result.claims, lastSeq, run.print, now, cutoff(current))) return@write true
+            records.count(Counters.UNREAD, result.unread, now)
             records.derive(c.partition, current, now, zone())
             true
         }
@@ -249,6 +304,8 @@ class Analyst(
 
     companion object {
         private const val CONTEXT = 2
+        /** After this many different conversations without a single answer, it is the model and not the messages. */
+        private const val MOST_FAILURES = 3
         private const val MAX_OUTPUT = 900
         private const val ANSWER_INPUT = 1_800
         private const val TIMEOUT_MILLIS = 120_000L

@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri
 
+import kotlinx.coroutines.awaitCancellation
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.arcbjorn.chuikanri.core.inference.EngineError
 import io.github.arcbjorn.chuikanri.core.inference.EngineException
@@ -125,6 +126,55 @@ class AnalystTest {
             assertEquals(before.map { it.priority to it.captured }, items().map { it.priority to it.captured })
             store.erase { }
         }
+    }
+
+    private suspend fun unread() = Reader((store.state.value as StoreState.Open).records, flowOf(store.settingsNow()), clock, { ZoneOffset.UTC }).today.first().let { it.unread to it.lastAnalysis }
+
+    @Test fun whatTheModelCouldNotReadIsCounted() = limited {
+        prepare()
+        val (analyst, _) = with { "not json" }
+        assertTrue("trying again would give the same", analyst.run(true, budget))
+        assertEquals(InferenceState.FAILED to 0, analyst.status.value.let { it.state to it.pending })
+        assertEquals("one message, and no analysis that worked", 1 to null, unread())
+    }
+
+    @Test fun aMessageThatBreaksTheModelDoesNotBlockTheOthers() = limited {
+        val settings = prepare()
+        store.write(store.currentGeneration) { r ->
+            r.ingest(dm("poison", clock.now.minusSeconds(90), "Kim"), ADAPTER, settings, clock.now)
+            r.ingest(dm("harmless", clock.now.minusSeconds(80), "Kim", key = "k-Kim-2"), ADAPTER, settings, clock.now)
+            r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        }
+        val engine = ScriptedEngine { request -> if ("poison" in request.user) throw EngineException(EngineError.GENERATION_FAILED) else if (text in request.user) good() else """{"items":[]}""" }
+        val analyst = analyst(host { _, _, _, _ -> engine })
+        assertTrue(analyst.run(true, budget))
+        assertEquals("Restart the nightly ledger job", items().single { it.sender == "Mika" }.reading)
+        assertEquals(InferenceState.READY, analyst.status.value.state)
+        assertEquals("only the message that causes it", 1, unread().first)
+    }
+
+    @Test fun aModelThatAlwaysFailsIsNotAskedForever() = limited {
+        prepare()
+        val engine = ScriptedEngine { throw EngineException(EngineError.GENERATION_FAILED) }
+        val analyst = analyst(host { _, _, _, _ -> engine })
+        assertFalse("worth another try", analyst.run(true, budget))
+        assertEquals(InferenceState.FAILED to 1, analyst.status.value.let { it.state to it.pending })
+        assertTrue(analyst.run(true, budget))
+        assertEquals(1 to null, unread())
+        val asked = engine.requests.size
+        assertTrue(analyst.run(true, budget))
+        assertEquals(asked, engine.requests.size)
+    }
+
+    @Test fun stoppingIsNotRunningOutOfTime() = limited {
+        prepare()
+        val reading = CompletableDeferred<Unit>()
+        val (analyst, _) = with { reading.complete(Unit); awaitCancellation() }
+        val run = async { analyst.run(true, budget) }
+        reading.await()
+        analyst.stop()
+        assertFalse(run.await())
+        assertEquals(InferenceState.STOPPED to 1, analyst.status.value.let { it.state to it.pending })
     }
 
     @Test fun oneOddMessageDoesNotCostTheOthersTheirReading() = limited {
