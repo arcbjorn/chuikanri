@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import io.github.arcbjorn.chuikanri.model.StateNames
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -24,6 +25,9 @@ interface BriefDao {
     @Query("SELECT value FROM state WHERE name = :name") suspend fun state(name: String): Long?
     @Query("SELECT * FROM state") fun states(): Flow<List<StateRow>>
     @Upsert suspend fun putState(row: StateRow)
+    @Query("DELETE FROM state WHERE name = :name") suspend fun clearState(name: String)
+    /** Workspaces whose messages have changed since they were ranked, see [Records.settle]. */
+    @Query("SELECT * FROM state WHERE substr(name, 1, length(:prefix)) = :prefix") suspend fun owed(prefix: String = StateNames.OWED): List<StateRow>
 
     // Capture
 
@@ -118,6 +122,7 @@ interface BriefDao {
 
     @Query("SELECT * FROM cursor WHERE conversationId = :conversationId") suspend fun cursor(conversationId: String): CursorRow?
     @Upsert suspend fun putCursor(row: CursorRow)
+    @Query("SELECT partition FROM conversation WHERE id = :conversationId") suspend fun partitionOf(conversationId: String): String?
     @Upsert suspend fun putClaims(rows: List<ClaimRow>)
     @Upsert suspend fun putClaimEvidence(rows: List<ClaimEvidenceRow>)
     @Query("DELETE FROM claim WHERE conversationId = :conversationId") suspend fun deleteClaims(conversationId: String)

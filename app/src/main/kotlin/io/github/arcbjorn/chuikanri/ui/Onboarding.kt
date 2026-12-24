@@ -57,7 +57,7 @@ fun Onboarding(model: AppModel, canUnlock: () -> Boolean) {
             2 -> Page("What may be captured?", { go(1) }) {
                 item { Step(2) }
                 item { Body("Everything else is dropped before it is stored. Only a count remains.", Modifier.padding(horizontal = Edge, vertical = 4.dp)) }
-                item { ScopeForm(s.scope, "Continue") { scope -> model.update(narrowing = true) { it.copy(scope = scope) }; go(3) } }
+                item { ScopeForm(s.scope, "Continue") { scope -> model.update { it.copy(scope = scope) }; go(3) } }
             }
             3 -> Policy(model, s, { go(2) }) { go(4) }
             4 -> Access(model, { go(3) }) { go(5) }

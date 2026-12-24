@@ -104,7 +104,7 @@ fun SettingScreen(model: AppModel, session: Session, page: SettingPage) {
         s == null || session.demo -> Page(page.title, model::back) { }
         else -> when (page) {
             SettingPage.HEALTH -> HealthPage(model, session, s)
-            SettingPage.SCOPE -> Page(page.title, model::back) { item { ScopeForm(s.scope) { scope -> model.update(narrowing = true) { it.copy(scope = scope) }; model.back() } } }
+            SettingPage.SCOPE -> Page(page.title, model::back) { item { ScopeForm(s.scope) { scope -> model.update { it.copy(scope = scope) }; model.back() } } }
             SettingPage.YOU -> YouPage(model, s)
             SettingPage.INCIDENTS -> IncidentsPage(model, s)
             SettingPage.SCHEDULE -> SchedulePage(model, s)
@@ -311,7 +311,7 @@ private fun YouPage(model: AppModel, s: AppSettings) {
             Field("Critical channels", channels, "Everything said here is always listed on Today.") { channels = it }
             Button(
                 onClick = {
-                    model.update(rederive = true) {
+                    model.update {
                         it.copy(profile = it.profile.copy(aliases = split(aliases), vips = split(vips), criticalChannels = split(channels).map(ScopeFilter::normalizeChannel)))
                     }
                     model.back()
@@ -330,7 +330,7 @@ private fun IncidentsPage(model: AppModel, s: AppSettings) {
     val rule = editing
     if (rule != null) {
         RuleForm(rule, back = { editing = null }) { saved ->
-            model.update(rederive = true) { it.copy(profile = it.profile.copy(incidentRules = it.profile.incidentRules.filter { r -> r.id != saved.id } + saved)) }
+            model.update { it.copy(profile = it.profile.copy(incidentRules = it.profile.incidentRules.filter { r -> r.id != saved.id } + saved)) }
             editing = null
         }
         return
@@ -346,11 +346,11 @@ private fun IncidentsPage(model: AppModel, s: AppSettings) {
         s.profile.incidentRules.forEach { r ->
             item(key = r.id) {
                 Toggle(r.name, "From ${r.trustedSenders.joinToString(", ")} for ${r.rotationTerms.joinToString(", ")}", r.enabled) { on ->
-                    model.update(rederive = true) { it.copy(profile = it.profile.copy(incidentRules = it.profile.incidentRules.map { x -> if (x.id == r.id) x.copy(enabled = on) else x })) }
+                    model.update { it.copy(profile = it.profile.copy(incidentRules = it.profile.incidentRules.map { x -> if (x.id == r.id) x.copy(enabled = on) else x })) }
                 }
                 Row(Modifier.padding(horizontal = 8.dp)) {
                     TextButton(onClick = { editing = r }) { Text("Edit") }
-                    TextButton(onClick = { model.update(rederive = true) { it.copy(profile = it.profile.copy(incidentRules = it.profile.incidentRules.filter { x -> x.id != r.id })) } }) { Text("Delete") }
+                    TextButton(onClick = { model.update { it.copy(profile = it.profile.copy(incidentRules = it.profile.incidentRules.filter { x -> x.id != r.id })) } }) { Text("Delete") }
                 }
             }
         }
@@ -446,7 +446,7 @@ private fun RetentionPage(model: AppModel, s: AppSettings) {
     Page("How long data is kept", model::back) {
         item {
             Body("Messages, items, briefs and model results all disappear after this time, counted from when a message was sent.", Modifier.padding(horizontal = Edge, vertical = 8.dp))
-            Retention.CHOICES.forEach { h -> Choice("$h hours", if (h == Retention.DEFAULT) "Default" else null, s.retentionHours == h) { model.update(rederive = true) { it.copy(retentionHours = h) } } }
+            Retention.CHOICES.forEach { h -> Choice("$h hours", if (h == Retention.DEFAULT) "Default" else null, s.retentionHours == h) { model.update { it.copy(retentionHours = h) } } }
             Small("A shorter time deletes older data right away. Flash storage may keep encrypted remains for a while.", Modifier.padding(horizontal = Edge, vertical = 8.dp))
         }
     }

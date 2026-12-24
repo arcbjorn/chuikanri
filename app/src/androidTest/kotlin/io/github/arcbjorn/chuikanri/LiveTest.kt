@@ -276,6 +276,20 @@ class LiveTest {
         assertEquals("counted once, however often it was tried", 1, runBlocking { late() })
     }
 
+    /** The page was stored, but the process ended before anybody looked at it. */
+    @Test fun anIncidentThatWasOnlyStoredStillAlerts() {
+        start { it.copy(alerts = AlertSettings(incidents = true)) }
+        val page = dm("INC-17 triggered for checkout-oncall: p95 latency above 4 s", graph.clock.instant(), "PagerBot", workspace = Corpus.WORKSPACE)
+            .copy(conversationTitle = "#incidents", isGroupConversation = true)
+        runBlocking {
+            graph.store.write(graph.store.currentGeneration) { r -> r.ingest(page, ADAPTER, r.settingsNow(), graph.clock.instant()) }
+            assertEquals(1, texts().size)
+            assertEquals(0, items().size)
+            graph.refresher.maintain()
+        }
+        until("the alert is there") { manager.activeNotifications.size == 1 }
+    }
+
     @Test fun aNewMessageFindsTheSpaceAsWell() {
         whileFull { }
         publish("REVIEW")
@@ -337,8 +351,10 @@ class LiveTest {
         Screen.tap("Search")
         Screen.see("Kim in #random, Side Project")
         Screen.see("Mika in Direct message, ${Corpus.WORKSPACE}")
-        val narrow = runBlocking { graph.store.update { it.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule(Corpus.WORKSPACE, allConversations = true)))) }!! }
-        runBlocking { graph.store.write(graph.store.currentGeneration) { it.applyScope(narrow, graph.clock.instant(), graph.zone()) } }
+        runBlocking {
+            graph.store.update { it.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule(Corpus.WORKSPACE, allConversations = true)))) }
+            graph.store.write(graph.store.currentGeneration) { it.settle(graph.clock.instant(), graph.zone()) }
+        }
         Screen.see("Some results are gone")
         Screen.gone("Kim in #random")
         Screen.see("Mika in Direct message")

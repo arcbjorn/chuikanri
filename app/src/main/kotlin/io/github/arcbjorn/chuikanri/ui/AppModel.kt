@@ -248,15 +248,14 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     // Settings
 
-    /** [narrowing] changes also remove or rebuild what is already stored. */
-    fun update(rederive: Boolean = false, narrowing: Boolean = false, change: (AppSettings) -> AppSettings) {
+    /** The change also reaches what is already stored. */
+    fun update(change: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
-            val updated = graph.store.update(change = change) ?: return@launch
+            graph.store.update(change = change) ?: return@launch
             graph.store.write(graph.store.currentGeneration) { r ->
                 val now = graph.clock.instant()
-                if (narrowing) r.applyScope(updated, now, graph.zone())
-                r.purge(updated, now, graph.zone())
-                if (rederive) r.deriveAll(updated, now, graph.zone())
+                r.settle(now, graph.zone())
+                r.purge(r.settingsNow(), now, graph.zone())
             }
             graph.refresher.reschedule()
             BriefWidget.refresh(getApplication())
@@ -443,9 +442,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             graph.store.update { it.copy(model = io.github.arcbjorn.chuikanri.store.ModelSettings()) }
             graph.host.importer.clean(null)
             graph.store.write(graph.store.currentGeneration) { r ->
-                r.dao.deleteAllClaims()
-                r.dao.deleteAllCursors()
-                r.deriveAll(graph.store.settingsNow(), graph.clock.instant(), graph.zone())
+                r.forgetClaims()
+                r.settle(graph.clock.instant(), graph.zone())
             }
         }
     }

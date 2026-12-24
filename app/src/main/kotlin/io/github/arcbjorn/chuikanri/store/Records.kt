@@ -60,7 +60,7 @@ object Counters {
     val EXCLUDED = setOf(SkipReason.WORKSPACE_UNKNOWN.name, SkipReason.OUT_OF_SCOPE.name, SkipReason.NOTHING_IN_SCOPE.name)
 }
 
-data class Ingested(val partition: String?, val stored: Int, val skipped: SkipReason?, val conversationId: String? = null)
+data class Ingested(val stored: Int, val skipped: SkipReason?, val conversationId: String? = null)
 
 /**
  * All reading and writing of captured data. The live store and the demo use the same code on different
@@ -70,6 +70,8 @@ class Records(private val db: BriefDatabase, salt: String) {
     val dao: BriefDao = db.dao()
     private val reconciler = Reconciler(salt)
     private var deriver: Pair<Pair<Profile, ZoneId>, ItemDeriver>? = null
+
+    private val attempted = HashSet<String>()
 
     @Volatile private var closed = false
 
@@ -148,20 +150,21 @@ class Records(private val db: BriefDatabase, salt: String) {
             count(SkipReason.EXPIRED.name, result.expired, now)
             count(SkipReason.BEFORE_CAPTURE.name, result.unauthorized, now)
             dao.touchCoverage(now)
-            Ingested(outcome.conversation.partition.takeIf { stored > 0 || back > 0 }, stored, null, outcome.conversation.id)
+            if (stored > 0 || back > 0) owe(listOf(outcome.conversation.partition))
+            Ingested(stored, null, outcome.conversation.id)
         }
     }
 
-    /** Remembers that the app itself removed its notification. Returns the workspaces whose items have to follow. */
-    suspend fun withdraw(containerId: String, now: Instant): List<String> = transaction {
+    /** Remembers that the app itself removed its notification. */
+    suspend fun withdraw(containerId: String, now: Instant) = transaction {
         dao.touchCoverage(now)
-        if (dao.withdraw(containerId, now) == 0) emptyList() else dao.partitionsOf(containerId)
+        if (dao.withdraw(containerId, now) > 0) owe(dao.partitionsOf(containerId))
     }
 
     private suspend fun skip(reason: SkipReason, now: Instant): Ingested {
         count(reason.name, 1, now)
         dao.touchCoverage(now)
-        return Ingested(null, 0, reason)
+        return Ingested(0, reason)
     }
 
     suspend fun count(name: String, by: Int, now: Instant) {
@@ -169,6 +172,40 @@ class Records(private val db: BriefDatabase, salt: String) {
     }
 
     // Derivation
+
+    /**
+     * Messages are stored in one step and ranked in the next. The first leaves a note and the second removes it.
+     * Without the note, a message would stay out of every list when the process ends or the phone is full in between.
+     * The number in it counts attempts that never came to an end.
+     */
+    private suspend fun owe(partitions: Collection<String>) = partitions.forEach { dao.putState(StateRow(StateNames.OWED + it, 0)) }
+
+    /** Ranks everything that has changed since it was last ranked, and returns the items of these workspaces. */
+    suspend fun settle(now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> {
+        // As they are at this moment. An older version could bring back what the user has just excluded.
+        val settings = settingsNow()
+        if (dao.state(StateNames.NOT_APPLIED) != null) fitScope(settings)
+        return dao.owed().flatMap { row ->
+            if (row.value >= MOST_ATTEMPTS && row.name !in attempted) {
+                // Should a message ever end the process while it is ranked, it must not do so at every start.
+                dao.clearState(row.name)
+                emptyList()
+            } else {
+                // An attempt that failed but left the process alive, for example on a full phone, does not count.
+                val ended = if (attempted.add(row.name)) row.value else maxOf(0, row.value - 1)
+                dao.putState(row.copy(value = ended + 1))
+                derive(row.name.removePrefix(StateNames.OWED), settings, now, zone).also { attempted -= row.name }
+            }
+        }
+    }
+
+    suspend fun settingsNow(): AppSettings = SettingsCodec.decode(dao.settingsNow())
+
+    /** A new scope or profile also has to reach what is already stored, see [settle]. */
+    suspend fun saveSettings(old: AppSettings, new: AppSettings) = transaction {
+        dao.putSettings(SettingsRow(json = SettingsCodec.encode(new)))
+        if (old.scope != new.scope || old.profile != new.profile) dao.putState(StateRow(StateNames.NOT_APPLIED, 0))
+    }
 
     /** Derives one workspace again from what is valid right now and returns the items. */
     suspend fun derive(partition: String, settings: AppSettings, now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> = transaction {
@@ -202,6 +239,7 @@ class Records(private val db: BriefDatabase, salt: String) {
         dao.putItems(changed.map { it.first })
         changed.map { it.first.id }.chunked(CHUNK).forEach { dao.clearEvidence(it) }
         dao.insertEvidence(changed.flatMap { it.second })
+        dao.clearState(StateNames.OWED + partition)
         named
     }
 
@@ -232,6 +270,7 @@ class Records(private val db: BriefDatabase, salt: String) {
             val hashes = cutoff.minus(Duration.ofHours(72))
             dao.deleteOldContainers(hashes)
             dao.deleteOldAlerts(hashes)
+            owe(partitions)
             partitions
         }
         affected.forEach { derive(it, settings, now, zone) }
@@ -239,14 +278,20 @@ class Records(private val db: BriefDatabase, salt: String) {
     }
 
     /** Applies a narrower scope to what is already stored. */
-    suspend fun applyScope(settings: AppSettings, now: Instant, zone: ZoneId) {
-        transaction {
-            val out = dao.allConversations().filter { ScopeFilter.reject(settings.scope, it.model()) != null }.map { it.id }
-            out.chunked(CHUNK).forEach { dao.deleteConversations(it) }
-            deriver = null
-            dao.deleteUnsupportedItems()
-        }
-        deriveAll(settings, now, zone)
+    private suspend fun fitScope(settings: AppSettings) = transaction {
+        val (out, kept) = dao.allConversations().partition { ScopeFilter.reject(settings.scope, it.model()) != null }
+        out.map { it.id }.chunked(CHUNK).forEach { dao.deleteConversations(it) }
+        deriver = null
+        dao.deleteUnsupportedItems()
+        owe(kept.map { it.partition }.distinct())
+        dao.clearState(StateNames.NOT_APPLIED)
+    }
+
+    /** Takes back everything the model has said. */
+    suspend fun forgetClaims() = transaction {
+        dao.deleteAllClaims()
+        dao.deleteAllCursors()
+        owe(dao.allConversations().map { it.partition }.distinct())
     }
 
     // Decisions
@@ -327,12 +372,14 @@ class Records(private val db: BriefDatabase, salt: String) {
         dao.putClaims(valid.map { ClaimRow(it.id, it.conversationId, it.kind, it.summary, it.owner, it.model, Prompts.VERSION, it.evidence.size, it.deadline) })
         dao.putClaimEvidence(valid.flatMap { c -> c.evidence.map { ClaimEvidenceRow(c.id, it.observationId, it.role, it.quote) } })
         dao.putCursor(CursorRow(conversationId, lastSeq, fingerprint, now))
+        owe(listOfNotNull(dao.partitionOf(conversationId)))
         true
     }
 
     companion object {
         private const val CHUNK = 500
         private const val PAGE = 1_000
+        private const val MOST_ATTEMPTS = 3
         private val json = Json { encodeDefaults = false }
 
         fun containerId(sourceId: String, notificationKey: String) = Ids.hash("container", sourceId, notificationKey)

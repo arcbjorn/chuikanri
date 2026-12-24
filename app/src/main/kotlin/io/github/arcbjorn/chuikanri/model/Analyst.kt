@@ -49,6 +49,10 @@ data class AnalysisStatus(val state: InferenceState, val pending: Int)
 object StateNames {
     const val LAST_ANALYSIS = "last_analysis"
     const val LAST_VIEWED = "last_viewed"
+    /** Followed by a workspace: its messages were stored or removed, but not ranked since. */
+    const val OWED = "rank:"
+    /** A new scope or profile was saved, but not applied to what is stored. */
+    const val NOT_APPLIED = "settings_not_applied"
 }
 
 /** Runs the model over conversations with new messages and stores only what survives validation. */

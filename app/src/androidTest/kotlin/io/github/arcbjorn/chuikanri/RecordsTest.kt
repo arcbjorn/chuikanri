@@ -161,20 +161,23 @@ class RecordsTest {
 
     @Test fun aWithdrawnNotificationIsAHintUntilItComesBack() = run { r ->
         val snapshot = dm("Ada, please review #42", clock.now)
+        suspend fun changed() = r.settle(clock.now, ZoneOffset.UTC).isNotEmpty()
         r.ingest(snapshot, ADAPTER, settings, clock.now)
         val container = Records.containerId(snapshot.sourceId, snapshot.key)
-        assertEquals(listOf("ws:acme"), r.withdraw(container, clock.now))
-        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        r.withdraw(container, clock.now)
+        assertTrue(changed())
         reader(r).items.first().single().let {
             assertTrue(it.withdrawn)
             assertEquals(Status.OPEN to Priority.P1, it.status to it.priority)
             assertFalse("a hint is no contradiction", it.conflicting)
         }
-        assertEquals("nothing left to change", emptyList<String>(), r.withdraw(container, clock.now))
-        assertEquals("ws:acme", r.ingest(snapshot, ADAPTER, settings, clock.now).partition)
-        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        r.withdraw(container, clock.now)
+        assertFalse("nothing left to change", changed())
+        r.ingest(snapshot, ADAPTER, settings, clock.now)
+        assertTrue(changed())
         assertFalse(reader(r).items.first().single().withdrawn)
-        assertNull("a repost changes nothing", r.ingest(snapshot, ADAPTER, settings, clock.now).partition)
+        r.ingest(snapshot, ADAPTER, settings, clock.now)
+        assertFalse("a repost changes nothing", changed())
     }
 
     @Test fun expiredMessagesDisappearEvenWhenCleanupIsLate() = run { r ->
@@ -213,9 +216,42 @@ class RecordsTest {
         r.put("Ada, please pay the bill", 5, "Kim", workspace = "Side Project")
         r.deriveAll(settings, clock.now, ZoneOffset.UTC)
         val narrow = settings.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", allConversations = true))))
-        r.applyScope(narrow, clock.now, ZoneOffset.UTC)
+        r.saveSettings(settings, narrow)
+        r.settle(clock.now, ZoneOffset.UTC)
         assertEquals(listOf("Mika"), r.dao.observations(Instant.EPOCH, 10).map { it.sender })
         assertEquals(listOf("Mika"), reader(r).items.first().map { it.sender })
+    }
+
+    /** Android ends a process whenever it likes, also between storing a message and ranking it. */
+    @Test fun nothingStaysUnrankedWhenTheProcessEndedTooEarly() = run { r ->
+        suspend fun shown() = reader(r).items.first().map { it.sender }.sortedBy { it }
+        r.put("Ada, please review #42", 5)
+        assertEquals("only stored so far", emptyList<String>(), shown())
+        assertEquals(listOf(Priority.P1), r.settle(clock.now, ZoneOffset.UTC).map { it.second.priority })
+        assertEquals(listOf("Mika"), shown())
+        assertEquals("nothing is owed any more", 0, r.settle(clock.now, ZoneOffset.UTC).size)
+
+        r.put("Ada, please pay the bill", 4, "Kim", workspace = "Side Project")
+        r.derive(r.dao.allConversations().first { it.workspace == "Side Project" }.partition, settings, clock.now, ZoneOffset.UTC)
+        assertEquals("ranked in the normal way", 0, r.settle(clock.now, ZoneOffset.UTC).size)
+
+        // The new scope was saved, and then the process ended.
+        r.saveSettings(settings, settings.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", allConversations = true)))))
+        r.settle(clock.now, ZoneOffset.UTC)
+        assertEquals(listOf("Mika"), r.dao.observations(Instant.EPOCH, 10).map { it.sender })
+        assertEquals(listOf("Mika"), shown())
+    }
+
+    /** Should a message ever end the process while it is ranked, it must not do so at every start. */
+    @Test fun rankingIsNotTriedForever() = run { r ->
+        r.put("Ada, please review #42", 5)
+        val owed = r.dao.owed().single()
+        // As if the process had ended before the result was saved, so that only the count is there.
+        suspend fun after(attempts: Long) = r.dao.putState(owed.copy(value = attempts)).let { r.settle(clock.now, ZoneOffset.UTC).size }
+        assertEquals(listOf(1, 1, 0), listOf(after(1), after(2), after(3)))
+        assertEquals(0, r.dao.owed().size)
+        r.put("Ada, please pay the bill", 4)
+        assertEquals("a new message is a new reason", 2, r.settle(clock.now, ZoneOffset.UTC).size)
     }
 
     @Test fun messagesFromAPauseAreNotFilledIn() = run { r ->

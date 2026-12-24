@@ -38,14 +38,14 @@ class LoadTest {
                 patterns[n % PLACES].copy(seq = 0, id = "copy-$n", text = if (n == 0) "The zebra crossing is painted" else "${texts[n % texts.size]} ($n)", reportedAt = at, eventAt = at, anchorAt = at)
             }
             r.dao.insertObservations((0 until MESSAGES).map(::copy))
-            r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+            r.settle(clock.now, ZoneOffset.UTC)
 
             var items = 0
             val list = measureTimeMillis { items = Reader(r, flowOf(settings), clock, { ZoneOffset.UTC }).items.first().size }
             assertTrue("$items items", items > MESSAGES / 2)
             val one = measureTimeMillis {
-                val stored = r.ingest(dm("Ada, can you look at build 7?", clock.now), ADAPTER, settings, clock.now)
-                r.derive(stored.partition!!, settings, clock.now, ZoneOffset.UTC)
+                r.ingest(dm("Ada, can you look at build 7?", clock.now), ADAPTER, settings, clock.now)
+                assertTrue(r.settle(clock.now, ZoneOffset.UTC).size > MESSAGES / 2)
             }
             var total = 0
             val search = measureTimeMillis {

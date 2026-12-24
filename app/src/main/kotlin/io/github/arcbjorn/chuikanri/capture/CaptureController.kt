@@ -341,12 +341,11 @@ class CaptureController(
             records.count(SkipReason.QUEUE_FULL.name, lost, now)
             // This is saved even when a message after it does not fit.
             lost = 0
-            val touched = LinkedHashSet<String>()
             for (event in batch) {
-                if (event.generation == generation) touched += ingestTwice(records, event, settings)
+                if (event.generation == generation) ingestTwice(records, event, settings)
                 done++
             }
-            settings to touched.flatMap { records.derive(it, settings, now, zone()) }
+            settings to records.settle(now, zone())
         } ?: run {
             if (store.outOfSpace.value) {
                 // Counted with the next batch that can be written. What stays on the screen until then is read again.
@@ -363,7 +362,7 @@ class CaptureController(
     }
 
     /** A failed write leaves its transaction untouched and message IDs are stable, so trying once more is safe. */
-    private suspend fun ingestTwice(records: Records, event: Event, settings: AppSettings): List<String> {
+    private suspend fun ingestTwice(records: Records, event: Event, settings: AppSettings) {
         repeat(2) {
             try {
                 return ingest(records, event, settings)
@@ -374,20 +373,14 @@ class CaptureController(
             }
         }
         if (event !is Event.Withdrawn) records.count(SkipReason.MALFORMED.name, 1, clock.instant())
-        return emptyList()
     }
 
-    /** Returns the workspaces whose items have to be derived again. */
-    private suspend fun ingest(records: Records, event: Event, settings: AppSettings): List<String> = when (event) {
-        is Event.Malformed -> {
-            records.count(SkipReason.MALFORMED.name, 1, clock.instant())
-            emptyList()
-        }
+    private suspend fun ingest(records: Records, event: Event, settings: AppSettings) = when (event) {
+        is Event.Malformed -> records.count(SkipReason.MALFORMED.name, 1, clock.instant())
         is Event.Withdrawn -> records.withdraw(event.containerId, clock.instant())
         is Event.Post -> {
             val result = records.ingest(event.snapshot, event.source.adapter, settings, clock.instant())
             event.link?.conversation = result.conversationId
-            listOfNotNull(result.partition)
         }
     }
 

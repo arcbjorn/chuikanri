@@ -142,7 +142,8 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
         if (expected != currentGeneration) return null
         createRecords() ?: return null
         return write(expected) { records ->
-            change(SettingsCodec.decode(records.dao.settingsNow())).also { records.dao.putSettings(SettingsRow(json = SettingsCodec.encode(it))) }
+            val old = records.settingsNow()
+            change(old).also { records.saveSettings(old, it) }
         }
     }
 

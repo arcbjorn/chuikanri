@@ -72,12 +72,14 @@ class Refresher(
         val settings = store.settingsNow()
         val now = clock.instant()
         capture.recheckAccess()
-        val purged = store.write(store.currentGeneration) { r ->
+        val generation = store.currentGeneration
+        val (purged, late) = store.write(generation) { r ->
             capture.alive(r, now)
-            r.purge(settings, now, zone())
-        }
-        if (purged == true) BriefWidget.refresh(context)
+            r.purge(settings, now, zone()) to r.settle(now, zone())
+        } ?: (false to emptyList())
+        if (late.isNotEmpty()) alert(late, settings, generation)
         if (settings.capture.running) brief()
+        if (purged || late.isNotEmpty()) BriefWidget.refresh(context)
         return settings
     }
 
@@ -104,17 +106,21 @@ class Refresher(
         val settings = store.settingsNow()
         val now = clock.instant()
         val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return@withContext
-        BriefWidget.refresh(context)
-        if (inFront) return@withContext
         // The fixed briefs remind of everything open. A digest in between only interrupts for something new.
         val material = if (created.due.kind == BriefKind.DIGEST) created.fresh else created.relevant
-        if (AlertPolicy.brief(settings.alerts, settings.schedule.quiet, material > 0, now, zone())) {
+        if (!inFront && AlertPolicy.brief(settings.alerts, settings.schedule.quiet, material > 0, now, zone())) {
             alerts.brief(created.relevant.takeIf { settings.alerts.showCounts }, Duration.ofHours(settings.retentionHours.toLong()))
         }
+        BriefWidget.refresh(context)
     }
 
     /** Runs after every captured batch. Rules only, the model is never started from here. */
     suspend fun afterCapture(items: List<Pair<String, DerivedItem>>, settings: AppSettings, generation: Long) {
+        alert(items, settings, generation)
+        if (settings.alerts.showCounts && items.isNotEmpty()) BriefWidget.refresh(context)
+    }
+
+    private suspend fun alert(items: List<Pair<String, DerivedItem>>, settings: AppSettings, generation: Long) {
         val now = clock.instant()
         for ((id, item) in items) {
             fun verdict(sent: Boolean) = AlertPolicy.incident(item, settings.alerts, settings.schedule.quiet, settings.capture.running, sent, now, zone())
@@ -123,7 +129,6 @@ class Refresher(
             val first = store.write(generation) { it.dao.insertAlert(AlertRow(AlertPolicy.key(id, item), now)) != -1L } ?: return
             if (verdict(sent = !first) == AlertVerdict.SEND) alerts.incident(Duration.ofHours(settings.retentionHours.toLong()))
         }
-        if (settings.alerts.showCounts && items.isNotEmpty()) BriefWidget.refresh(context)
     }
 
     suspend fun clearSurfaces() {
