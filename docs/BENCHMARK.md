@@ -1,6 +1,82 @@
 # Benchmark
 
-Two separate measurements with the same 32 invented cases: 20 that were used while building the rules, 12 held out.
+How well the rules and the model tell apart what needs you, what is worth knowing and what is noise. Everything here
+was measured with **invented messages in English**. Real Slack messages will do worse.
+
+## The messages
+
+| Set | Size | Use |
+|---|---|---|
+| `messages/dev.tsv`, `messages/dev2.tsv` | 150 and 200 | Every mistake was looked at and used to improve the rules and the prompt |
+| `messages/holdout.tsv` | 150 | Only totals were ever looked at, a handful of times. **This is the honest figure.** |
+| `Corpus.kt` | 20 and 12 | Short cases inside the app, for the benchmark on the phone |
+
+The three files are in `core/src/testShared/resources`. They were written and labeled by a separate AI agent that was
+not shown the rules. So one writer decided what counts as a request, and other people would label some messages differently.
+
+## Rules alone
+
+Requests to you, on the 60 that `holdout.tsv` contains:
+
+| | Found | Missed | Wrong |
+|---|---|---|---|
+| Before the rules were reworked | 29 | 31 | 1 |
+| Now | 47 | 13 | 1 |
+
+On the messages used for the work they find 125 of 130, which only shows that they were fitted to them. The rules also
+put 26 of the 45 messages that are worth knowing into the right list, and 38 of the 45 pieces of noise at the bottom.
+
+## Rules and model
+
+`holdout.tsv`, 150 messages with 60 requests to you, desktop GPU, 2026-12-24:
+
+| | Gemma 4 E2B | Gemma 4 E4B |
+|---|---|---|
+| Valid JSON, raw, with schema | 150 | 150 |
+| Claims | 150 | 109 |
+| Claims rejected for a bad citation | 0 | 0 |
+| Claims corrected by checks | 34 | 19 |
+| False pages | 0 | 0 |
+| Requests to you, rules only | 47 found, 13 missed, 1 wrong | 47 found, 13 missed, 1 wrong |
+| Requests to you, model only | 50 found, 10 missed, 0 wrong | 43 found, 17 missed, 0 wrong |
+| **Requests to you, rules and model** | 55 found, 5 missed, 1 wrong | 53 found, 7 missed, 1 wrong |
+
+**Use E2B.** The larger model found two fewer, which is too close to call it worse, but it brings nothing for its extra
+gigabyte and needed 3.1 instead of 1.9 seconds per message on the same computer. On its own it often reports nothing.
+
+The model earns its place by finding 8 of the 13 requests that the rules miss. The one wrong entry comes from the rules.
+
+The prompt was chosen on 240 messages from the two development files. Without help from the rules, the current wording
+found 119 instead of 111 of 130 requests with E2B, and 98 instead of 72 with E4B.
+
+The cases inside the app:
+
+| | E2B, 20 cases | E2B, 12 cases | E4B, 20 cases | E4B, 12 cases |
+|---|---|---|---|---|
+| Valid JSON, raw, with schema | 20 | 12 | 20 | 12 |
+| Claims | 20 | 12 | 18 | 8 |
+| Claims rejected for a bad citation | 0 | 0 | 0 | 0 |
+| Claims corrected by checks | 4 | 3 | 1 | 0 |
+| False pages | 0 | 0 | 0 | 0 |
+| Requests to you, rules only | 8 found, 0 missed, 0 wrong | 4 found, 0 missed, 0 wrong | 8 found, 0 missed, 0 wrong | 4 found, 0 missed, 0 wrong |
+| Requests to you, model only | 6 found, 2 missed, 1 wrong | 4 found, 0 missed, 0 wrong | 6 found, 2 missed, 0 wrong | 3 found, 1 missed, 0 wrong |
+| Requests to you, rules and model | 8 found, 0 missed, 0 wrong | 4 found, 0 missed, 0 wrong | 8 found, 0 missed, 0 wrong | 4 found, 0 missed, 0 wrong |
+
+These 32 cases are too few to compare anything, and all of them were looked at while building the app.
+
+## Repeat it on a Mac
+
+```sh
+scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema            # the 20 cases
+scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema holdout    # the 12 cases
+scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema totals core/src/testShared/resources/messages/holdout.tsv
+SHARDS=1 scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema   # one process, for latency
+```
+
+It uses the same engine code, prompt, schema and validation as the app, with the desktop build of LiteRT-LM. It says
+something about quality and nothing about the speed of a phone. `totals` prints no message, so the held-out file stays unseen.
+
+The rules alone are measured by `./gradlew :core:test`, which fails when they get worse.
 
 ## On the phone
 
@@ -12,37 +88,3 @@ For numbers that can be compared: unplug the phone, start at 50 percent or more,
 other apps, run three times and note each run. Do the same with E4B after replacing the model.
 
 **No results from a phone exist yet.**
-
-## On a Mac
-
-```sh
-scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema            # 20 development cases
-scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema holdout    # 12 held-out cases
-SHARDS=1 scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema   # one process, for latency
-```
-
-It uses the same engine code, prompt, schema and validation as the app, with the desktop build of LiteRT-LM. It says
-something about quality and nothing about the speed of a phone.
-
-Gemma 4 E2B on 2026-12-24, desktop GPU:
-
-| | Development, 20 cases | Held out, 12 cases |
-|---|---|---|
-| Valid JSON, raw, with schema | 20 | 12 |
-| Claims | 20 | 12 |
-| Claims rejected for a bad citation | 1 | 0 |
-| Claims corrected by checks | 5 | 3 |
-| False pages | 0 | 0 |
-| Requests to you, rules only | 7 found, 1 missed, 0 wrong | 3 found, 1 missed, 0 wrong |
-| Requests to you, rules and model | 7 found, 1 missed, 0 wrong | 4 found, 0 missed, 0 wrong |
-
-The missed request is "Ada has to sign off on it first", which the model gave to somebody else. The rejected claim quoted
-a message with a different name in it. The check compares every quote with the original and threw it away.
-
-An earlier version of these cases used other names and topics. There the model found all 8 development requests and had
-no claim rejected. So a changed name alone can move a figure by one, which shows how little 32 cases can prove.
-Without the schema, that version gave valid JSON in 13 of 20 cases.
-
-Read the held-out column with care. In the first run the model found 3 of 4. The miss exposed a mistake in a check that
-removed the owner of a request, the mistake was fixed, and the table shows the run after that. The cases are therefore no
-longer unseen. All of them are short, invented and in English, so real Slack messages will do worse.

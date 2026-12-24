@@ -5,7 +5,8 @@ requests that the rules miss and answers questions with sources.
 
 ## Get the file
 
-Download on a computer. The app itself has no network access.
+Download on a computer. The app itself has no network access. E4B is larger and slower and was not better in the
+[benchmark](BENCHMARK.md), so take E2B.
 
 | Model | File | Size | SHA-256 |
 |---|---|---|---|
@@ -35,5 +36,6 @@ A different `.litertlm` file needs the SHA-256 that its publisher lists. A hash 
 
 - LiteRT-LM 0.21.0, on the GPU first. If the GPU cannot load the model or fails a short test, the CPU is used. The NPU is not used.
 - One conversation per context, greedy decoding, output limited by a JSON schema and then checked again by the app.
+- An answer that can no longer become valid JSON is stopped at once. The messages are then asked about once more, in two halves. What still has no usable answer keeps its result from the rules.
 - The model is loaded when there is something to read and released after a minute without work, or when Android asks for memory.
 - It waits while the battery is at 20 percent or less, in battery saver, when the phone is warm or when less than 1.5 GB of memory is free. A manual refresh ignores the battery limits down to 5 percent, but not heat.
