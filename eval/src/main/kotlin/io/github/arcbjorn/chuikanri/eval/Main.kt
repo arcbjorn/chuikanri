@@ -33,7 +33,7 @@ import kotlin.math.ceil
  * Runs the real model over synthetic cases on a desktop. It measures wording and judgement, not phone speed.
  * Usage: eval MODEL [gpu|cpu] [schema|free] [holdout|FILE.tsv] [shard/shards] [-v|totals]
  * A file holds one message per line, see core/src/testShared/resources/messages. With "totals" no message is printed.
- * Files named "conversations-..." hold whole conversations.
+ * Files named "conversations-..." and "followups-..." hold whole conversations.
  */
 fun main(args: Array<String>) = runBlocking {
     val model = File(args.first())
@@ -42,7 +42,7 @@ fun main(args: Array<String>) = runBlocking {
     val (shard, shards) = args.firstOrNull { it.matches(Regex("\\d+/\\d+")) }?.split("/")?.map { it.toInt() } ?: listOf(1, 1)
     val verbose = "-v" in args
     val file = args.firstOrNull { it.endsWith(".tsv") }
-    if (file != null && File(file).name.startsWith("conversations")) {
+    if (file != null && File(file).name.substringBefore('-') in setOf("conversations", "followups")) {
         conversations(model, backend, File(file), shard, shards, "totals" !in args)
         System.out.flush()
         Runtime.getRuntime().halt(0)

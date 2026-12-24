@@ -78,6 +78,9 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | The state Android saves for a screen is empty | `LiveTest` |
 | Counts of the fields Slack fills in contain no content and leave out rejected messages | `RecordsTest`, `:core:test` |
 | Requests, questions, notes and noise are told apart in 500 invented messages, with the same result on Android's regular expression engine | `MessageSetTest`, on the computer and on the emulator, see [BENCHMARK.md](BENCHMARK.md) |
+| One thought in several messages, reminders, and requests that are settled later are understood in 140 invented conversations | `ConversationSetTest`, on the computer and on the emulator, see [BENCHMARK.md](BENCHMARK.md) |
+| A request that brings its subject from another message loses it when that message expires. A choice about a remark does not pass to the request after it. What seems settled comes last and stays open. | `RecordsTest` |
+| Every captured message is behind some item, whatever the order of arrival, also when messages are joined | `ConversationTest` |
 | A 4,000-character message built to slow the rules down is read in under a second and does not exhaust a small stack | `MessageSetTest`. `:core:test` runs with a 320 KB stack, because this failed on GitHub's Linux and not on a Mac. |
 | A broken model answer is stopped early and does not cost the other messages their reading | `:core:test`, `AnalystTest`, and with Gemma 4 E2B on a Mac: 35 s became 3 to 4 s |
 | Setup from the first screen to a ranked message, in airplane mode | `SetupTest` |
