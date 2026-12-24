@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Synthetic publisher</string>
+    <string name="note">Posts invented messages that look like Slack notifications. Chūi kanri only reads them in a debug build with the synthetic source turned on.</string>
+    <string name="allow">Allow notifications</string>
+    <string name="clear">Remove all notifications</string>
+    <string name="opened">Synthetic message: %1$s</string>
+</resources>
