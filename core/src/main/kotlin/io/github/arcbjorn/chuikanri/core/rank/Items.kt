@@ -122,9 +122,11 @@ object ItemIdentity {
         return derived.sortedBy { it.firstAt }.map { item ->
             if (item.incidentKey != null) return@map item.incidentKey to item
             val ids = item.evidence.map { it.observationId }.toSet()
-            val best = free.maxByOrNull { e -> e.evidence.count { it in ids } }?.takeIf { e -> e.evidence.any { it in ids } }
+            val own = Ids.hash("item", item.evidence.first().observationId)
+            // One message can support two items. The one it started keeps its name, and with it the user's decision.
+            val best = free.maxWithOrNull(compareBy({ e -> e.evidence.count { it in ids } }, { it.id == own }))?.takeIf { e -> e.evidence.any { it in ids } }
             if (best != null) free.remove(best)
-            (best?.id ?: Ids.hash("item", item.evidence.first().observationId)) to item
+            (best?.id ?: own) to item
         }
     }
 }

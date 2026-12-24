@@ -269,6 +269,40 @@ class RankingTest {
         assertEquals(listOf("unseen", "seen"), listOf(Row("seen", true, 60), Row("unseen", false, 0)).sortedWith(order).map { it.name })
     }
 
+    @Test fun `a request that names an incident stays a request`() {
+        val page = obs("Triggered: INC-17 payments-oncall API latency", PAGES, "PagerBot", 0)
+        fun with(o: io.github.arcbjorn.chuikanri.core.model.Observation, c: io.github.arcbjorn.chuikanri.core.model.Conversation = DM) =
+            ItemDeriver(PROFILE, PARIS).derive(mapOf(PAGES to listOf(page), c to listOf(o)))
+        val asked = with(obs("Can you send the customer list for INC-17?", minute = 3)).single { it.kind == ItemKind.REQUEST }
+        assertEquals(Priority.P1 to Owner.SELF, asked.priority to asked.owner)
+        assertEquals("only talk about it", 1, with(obs("INC-17 looks bad", minute = 3)).size)
+        assertEquals("nobody in particular", 1, with(obs("Can you look at INC-17?", CHANNEL, minute = 3), CHANNEL).size)
+        val direct = conversation(ConversationKind.DM, "PagerBot")
+        val profile = PROFILE.copy(incidentRules = listOf(PAGER.copy(channel = null)))
+        val own = ItemDeriver(profile, PARIS).derive(mapOf(direct to listOf(obs("Triggered: INC-17 payments-oncall API latency. Please acknowledge", direct, "PagerBot"))))
+        assertEquals("a page is one item", listOf(ItemKind.INCIDENT), own.map { it.kind })
+    }
+
+    @Test fun `a changed decision does not swallow a request`() {
+        val both = derive(DM, obs("We decided to ship on Friday.", id = "a1"), obs("We changed our minds. Ada, can you pull the release branch?", minute = 5, id = "a2"))
+        val decision = both.single { it.kind == ItemKind.DECISION }
+        assertTrue(decision.notes.any { it.code == NoteCode.MAY_BE_SUPERSEDED })
+        val request = both.single { it.kind == ItemKind.REQUEST }
+        assertEquals(Priority.P1, request.priority)
+        // Both rest on the same message. Without the first one, the request still is the request.
+        val names = ItemIdentity.assign(both, emptyList()).associate { (id, item) -> item.kind to id }
+        val old = both.map { ItemIdentity.Existing(names.getValue(it.kind), setOf("a2")) }
+        for (existing in listOf(old, old.reversed())) {
+            assertEquals(names[ItemKind.REQUEST], ItemIdentity.assign(listOf(request), existing).single().first)
+        }
+    }
+
+    @Test fun `a blocker about something else is not part of an earlier request`() {
+        val items = derive(DM, obs("Can you review #42?", minute = 0), obs("PR #99 is blocked, CI is red.", minute = 5))
+        assertEquals(setOf(ItemKind.REQUEST, ItemKind.BLOCKER), items.map { it.kind }.toSet())
+        assertEquals(1, derive(DM, obs("Can you review #42?", minute = 0), obs("#42 is blocked, CI is red.", minute = 5)).size)
+    }
+
     @Test fun `identity survives losing the first evidence`() {
         val second = obs("Can you review #42 again?", minute = 30, id = "s2")
         val left = derive(DM, second)

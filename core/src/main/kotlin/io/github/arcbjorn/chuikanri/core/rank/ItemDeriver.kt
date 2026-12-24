@@ -83,22 +83,24 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             .sortedWith(compareBy({ it.o.eventAt }, { it.o.capturedAt }, { it.o.id }))
         val (incidentItems, consumed) = incidents(all)
         val drafts = all.groupBy { it.c.id }.values.flatMap { group ->
-            conversation(group.filter { it.o.id !in consumed || asksMe(it) }, group)
+            conversation(group.filter { s -> consumed[s.o.id]?.let { byRule -> asksMe(s, byRule) } ?: true }, group)
         }
         claims.forEach { merge(it, drafts, all) }
         return incidentItems + drafts.map { it.finish() }
     }
 
-    private fun asksMe(s: Seen): Boolean {
+    /** A person who writes about an incident may want something as well. A page that says "acknowledge" is only a page. */
+    private fun asksMe(s: Seen, byRule: Boolean): Boolean {
         val request = read(s.o, s.c).request ?: return false
-        return !s.o.fromSelf && request.addressing == Addressing.SELF
+        return !s.o.fromSelf && if (byRule) request.addressing == Addressing.SELF else owner(request, s.c) == Owner.SELF
     }
 
     // Incidents
 
-    private fun incidents(all: List<Seen>): Pair<List<DerivedItem>, Set<String>> {
+    /** Also returns the messages that belong to an incident, and whether one of the user's rules matched them. */
+    private fun incidents(all: List<Seen>): Pair<List<DerivedItem>, Map<String, Boolean>> {
         val read = all.flatMap { s -> incidents.read(s.o, s.c).map { s to it } }
-        val consumed = HashSet<String>()
+        val consumed = HashMap<String, Boolean>()
         val items = read.groupBy { it.second.incidentId }.mapNotNull { (id, reports) ->
             val pages = reports.filter { it.second.isPage }
             if (pages.isEmpty()) return@mapNotNull null
@@ -133,7 +135,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 }
                 Evidence(s.o.id, role, quote(s.o.text, signal.sentence))
             }.sortedBy { if (it.role == EvidenceRole.PRIMARY) 0 else 1 }
-            consumed += evidence.map { it.observationId }
+            for ((s, signal) in reports) consumed.merge(s.o.id, signal.rule != null, Boolean::or)
             val first = pages.first()
             // Repeated updates belong to the same page. Only a page after a resolution is news.
             val news = if (resolution != null && !resolved) pages.first { it.first.o.eventAt.isAfter(resolution.first.o.eventAt) } else first
@@ -235,7 +237,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             if (target != null) {
                 target.add(o, EvidenceRole.CONFLICT, quote(o.text, read.reversal))
                 target.notes += Note(NoteCode.MAY_BE_SUPERSEDED)
-                return true
+                // "We changed our minds. Ada, can you pull the branch?" is a request of its own as well.
+                if (read.request == null) return true
             }
         }
         val request = read.request
@@ -252,7 +255,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         }
         val blocker = read.blocker
         if (request == null && blocker != null && blocker.addressing != Addressing.OTHER) {
-            val target = mine.lastOrNull { it.owner == Owner.SELF && within(it.lastAt, o.eventAt, Duration.ofMinutes(15)) }
+            val target = mine.lastOrNull { it.owner == Owner.SELF && related(it, read) && within(it.lastAt, o.eventAt, Duration.ofMinutes(15)) }
             if (target != null) {
                 target.add(o, EvidenceRole.SUPPORTING, quote(o.text, blocker.sentence))
                 if (target.reasons.none { it.code == ReasonCode.BLOCKED }) target.reasons += Reason(ReasonCode.BLOCKED)
