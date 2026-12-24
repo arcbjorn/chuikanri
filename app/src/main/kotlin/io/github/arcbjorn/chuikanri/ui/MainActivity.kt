@@ -1,5 +1,7 @@
 package io.github.arcbjorn.chuikanri.ui
 
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -43,16 +45,33 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        // Rotating or coming back through Recents delivers the old intent again, and the user has moved on since.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) show(intent)
         setContent { ChuiTheme { PrivateInput { Root(model, ::unlock, ::canUnlock) } } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        show(intent)
+    }
+
+    /** The action only names a screen of this app. The lock still comes first. */
+    private fun show(intent: Intent) {
+        when (intent.action) {
+            SHOW_BRIEF -> model.showLatestBrief()
+            SHOW_TODAY -> model.showToday()
+        }
     }
 
     override fun onStart() {
         super.onStart()
+        graph.refresher.inFront = true
         graph.opened()
     }
 
     override fun onStop() {
         super.onStop()
+        graph.refresher.inFront = false
         if (!isChangingConfigurations) model.lock()
     }
 
@@ -82,7 +101,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private companion object {
-        const val ALLOWED = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+    companion object {
+        const val SHOW_BRIEF = "io.github.arcbjorn.chuikanri.SHOW_BRIEF"
+        const val SHOW_TODAY = "io.github.arcbjorn.chuikanri.SHOW_TODAY"
+        private const val ALLOWED = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+
+        fun intent(context: Context, action: String): Intent =
+            Intent(context, MainActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }

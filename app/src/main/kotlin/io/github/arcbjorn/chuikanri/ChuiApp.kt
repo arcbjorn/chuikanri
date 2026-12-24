@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
@@ -70,6 +72,8 @@ class Graph(
             store.openRecords()
             refresher.maintain()
         }
+        // The user took the access away in Android's settings, so nothing of this app should stay on the screen.
+        scope.launch { capture.accessGranted.drop(1).filter { !it }.collect { refresher.clearSurfaces() } }
     }
 
     /** A refresh the user asked for. A second tap while one is running changes nothing. */

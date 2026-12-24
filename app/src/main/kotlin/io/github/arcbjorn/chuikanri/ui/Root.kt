@@ -43,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcbjorn.chuikanri.R
 import io.github.arcbjorn.chuikanri.store.StoreProblem
@@ -151,6 +152,11 @@ private val tabs = listOf(
 private fun Main(model: AppModel, session: Session) {
     val stack by model.screens.collectAsStateWithLifecycle()
     val screen = stack.last()
+    // Whoever reads this screen has seen what the notifications were about.
+    if (!session.demo) LifecycleStartEffect(Unit) {
+        model.graph.alerts.cancelAll()
+        onStopOrDispose { }
+    }
     BackHandler(stack.size > 1, model::back)
     Scaffold(
         topBar = { if (session.demo) DemoBar(model) },

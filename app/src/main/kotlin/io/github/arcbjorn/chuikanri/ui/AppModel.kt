@@ -133,6 +133,21 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         if (stack.value.size > 1) stack.value = stack.value.dropLast(1)
     }
 
+    /** Where a tap on the widget or on an incident alert leads, whatever was open before. */
+    fun showToday() {
+        stopDemo()
+        tab(Screen.Today)
+    }
+
+    fun showLatestBrief() {
+        showToday()
+        viewModelScope.launch {
+            val records = graph.store.openRecords() ?: return@launch
+            val latest = records.unlessClosed(null) { records.dao.briefsNow().firstOrNull { !it.replaced } } ?: return@launch
+            stack.value = listOf(Screen.Today, Screen.Briefings, Screen.Brief(latest.id))
+        }
+    }
+
     // Demo
 
     fun startDemo() {

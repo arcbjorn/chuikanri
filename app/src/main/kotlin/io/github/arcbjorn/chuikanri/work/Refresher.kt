@@ -5,6 +5,7 @@ import io.github.arcbjorn.chuikanri.capture.CaptureController
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import io.github.arcbjorn.chuikanri.core.schedule.AlertVerdict
+import io.github.arcbjorn.chuikanri.core.schedule.BriefKind
 import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.StateNames
@@ -27,6 +28,9 @@ class Refresher(
     private val clock: Clock,
     private val zone: () -> ZoneId,
 ) {
+    /** The app is on the screen. A brief that is made now needs no notification. */
+    @Volatile var inFront = false
+
     /** Returns false when work is left that a later run should pick up. */
     suspend fun run(manual: Boolean): Boolean {
         val settings = maintain() ?: return true
@@ -69,8 +73,11 @@ class Refresher(
         val settings = store.settingsNow()
         val now = clock.instant()
         val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return
-        if (AlertPolicy.brief(settings.alerts, settings.schedule.quiet, created.relevant > 0, now, zone())) {
-            alerts.brief(created.relevant.takeIf { settings.alerts.showCounts })
+        if (inFront) return
+        // The fixed briefs remind of everything open. A digest in between only interrupts for something new.
+        val material = if (created.due.kind == BriefKind.DIGEST) created.fresh else created.relevant
+        if (AlertPolicy.brief(settings.alerts, settings.schedule.quiet, material > 0, now, zone())) {
+            alerts.brief(created.relevant.takeIf { settings.alerts.showCounts }, Duration.ofHours(settings.retentionHours.toLong()))
         }
     }
 
@@ -82,7 +89,7 @@ class Refresher(
             if (verdict(sent = false) != AlertVerdict.SEND) continue
             // The insert decides who sends, so two batches can never alert for the same incident.
             val first = store.write(generation) { it.dao.insertAlert(AlertRow(key, now)) != -1L } ?: return
-            if (verdict(sent = !first) == AlertVerdict.SEND) alerts.incident()
+            if (verdict(sent = !first) == AlertVerdict.SEND) alerts.incident(Duration.ofHours(settings.retentionHours.toLong()))
         }
         if (settings.alerts.showCounts && items.isNotEmpty()) BriefWidget.refresh(context)
     }

@@ -219,6 +219,39 @@ class LiveTest {
         assertTrue(runBlocking { items().none { it.withdrawn } })
     }
 
+    /** Capture has been on for days, so at least one fixed brief is due. */
+    private fun startWithADueBrief() {
+        shell("locksettings clear --old 2468")
+        start { it.copy(alerts = AlertSettings(briefs = true), lock = it.lock.copy(enabled = false)) }
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        runBlocking { graph.store.update { it.copy(capture = capturing(graph.clock.instant()).capture) } }
+    }
+
+    @Test fun aBriefNotificationOpensTheBriefAndGoesAwayWhenRead() {
+        startWithADueBrief()
+        runBlocking { graph.refresher.run(manual = false) }
+        until("the notification is posted") { manager.activeNotifications.size == 1 }
+        val posted = manager.activeNotifications.single().notification
+        assertEquals("it does not outlive the messages", 24 * 3_600_000L, posted.timeoutAfter)
+        Screen.launch()
+        Screen.see("Today")
+        until("reading the app clears it") { manager.activeNotifications.isEmpty() }
+        posted.contentIntent.send()
+        Screen.see("Reading this does not mark anything as done")
+        shell("input keyevent HOME")
+    }
+
+    @Test fun aBriefMadeWhileTheAppIsOpenDoesNotInterrupt() {
+        startWithADueBrief()
+        Screen.launch()
+        Screen.see("Today")
+        until("the brief exists") { graph.refresher.run(manual = false); records.dao.briefsNow().isNotEmpty() }
+        Thread.sleep(300)
+        assertTrue(manager.activeNotifications.isEmpty())
+        shell("input keyevent HOME")
+    }
+
     @Test fun theExactMessageOpensOnlyThroughItsLiveNotification() {
         start()
         publish("REVIEW"); publish("ASSIGNED_TO_OTHER")
