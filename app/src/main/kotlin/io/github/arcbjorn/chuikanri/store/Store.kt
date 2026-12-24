@@ -1,6 +1,9 @@
 package io.github.arcbjorn.chuikanri.store
 
 import android.content.Context
+import android.database.sqlite.SQLiteCantOpenDatabaseException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.security.keystore.KeyPermanentlyInvalidatedException
@@ -13,15 +16,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.concurrent.atomic.AtomicLong
 
-enum class StoreProblem { KEY_MISSING, KEY_UNUSABLE, DATABASE_UNREADABLE }
+enum class StoreProblem {
+    KEY_MISSING, KEY_UNUSABLE, DATABASE_UNREADABLE,
+
+    /** Nothing says that the data is damaged. The phone may be full, or its keystore may be busy. */
+    NOT_NOW,
+}
 
 sealed interface StoreState {
     data object Closed : StoreState
@@ -59,10 +68,13 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
 
     /** Settings as seen by everyone. Without a database these are the first-run defaults, with capture off. */
     val settings: Flow<AppSettings> = state.flatMapLatest { s ->
-        if (s is StoreState.Open) s.records.watch { settings() }.map(SettingsCodec::decode) else flowOf(AppSettings())
+        if (s is StoreState.Open) s.records.settingsFlow else flowOf(AppSettings())
     }.distinctUntilChanged()
 
-    suspend fun settingsNow(): AppSettings = openRecords()?.let { r -> r.unlessClosed(AppSettings()) { SettingsCodec.decode(r.dao.settingsNow()) } } ?: AppSettings()
+    /** See [Records.unsaved]. */
+    val unsaved: Flow<Boolean> = state.flatMapLatest { s -> if (s is StoreState.Open) s.records.unsaved else flowOf(false) }
+
+    suspend fun settingsNow(): AppSettings = openRecords()?.let { r -> r.unlessClosed(AppSettings()) { r.settingsNow() } } ?: AppSettings()
 
     /** Opens an existing store. Never creates one, so the listener alone leaves no trace before opt-in. */
     suspend fun openRecords(): Records? {
@@ -96,6 +108,10 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
             return unavailable(StoreProblem.KEY_UNUSABLE)
         } catch (_: GeneralSecurityException) {
             return unavailable(StoreProblem.KEY_UNUSABLE)
+        } catch (_: ProviderException) {
+            return unavailable(StoreProblem.NOT_NOW)
+        } catch (_: IOException) {
+            return unavailable(StoreProblem.NOT_NOW)
         }
         val db = Encrypted.open(context, key)
         return try {
@@ -105,9 +121,11 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
             records.dao.settingsNow()
             mutable.value = StoreState.Open(records, generation.get())
             records
-        } catch (_: SQLiteException) {
+        } catch (e: SQLiteException) {
             runCatching { db.close() }
-            unavailable(StoreProblem.DATABASE_UNREADABLE)
+            val later = e is SQLiteFullException || e is SQLiteDiskIOException || e is SQLiteCantOpenDatabaseException || e is SQLiteDatabaseLockedException
+            // Next to a button that erases everything, only damaged data may be called damaged.
+            unavailable(if (later) StoreProblem.NOT_NOW else StoreProblem.DATABASE_UNREADABLE)
         }
     }
 
@@ -141,10 +159,7 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
     suspend fun update(expected: Long = currentGeneration, change: (AppSettings) -> AppSettings): AppSettings? {
         if (expected != currentGeneration) return null
         createRecords() ?: return null
-        return write(expected) { records ->
-            val old = records.settingsNow()
-            change(old).also { records.saveSettings(old, it) }
-        }
+        return write(expected) { records -> change(records.settingsNow()).also { records.saveSettings(it) } }
     }
 
     /**
@@ -153,13 +168,15 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
      */
     suspend fun erase(before: suspend () -> Unit) = withContext(NonCancellable + Dispatchers.IO) {
         generation.incrementAndGet()
-        eraseMarker.createNewFile()
-        before()
+        // Neither a full phone nor anything that fails to stop may keep the data. The key goes first in any case.
+        runCatching { eraseMarker.createNewFile() }
+        runCatching { before() }
         mutex.withLock {
             val open = mutable.value as? StoreState.Open
             mutable.value = StoreState.Erasing
             runCatching { open?.records?.close() }
             deleteEverything()
+            full.value = false
             mutable.value = StoreState.FirstRun
         }
     }

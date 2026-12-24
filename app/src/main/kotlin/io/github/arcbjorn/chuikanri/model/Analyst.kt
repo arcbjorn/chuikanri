@@ -294,7 +294,7 @@ class Analyst(
     private suspend fun commit(run: Run, c: Conversation, result: Extracted, lastSeq: Long): Boolean {
         val committed = store.write(run.open.generation) { records ->
             val now = clock.instant()
-            val current = io.github.arcbjorn.chuikanri.store.SettingsCodec.decode(records.dao.settingsNow())
+            val current = records.settingsNow()
             if (permit(current) != permit(run.settings) || !current.capture.running) return@write false
             if (!records.commitClaims(c.id, result.claims, lastSeq, run.print, now, cutoff(current))) return@write true
             records.count(Counters.UNREAD, result.unread, now)

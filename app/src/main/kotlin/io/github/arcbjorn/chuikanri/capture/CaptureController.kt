@@ -23,7 +23,6 @@ import io.github.arcbjorn.chuikanri.core.schedule.GapReason
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.CoverageRow
 import io.github.arcbjorn.chuikanri.store.Records
-import io.github.arcbjorn.chuikanri.store.SettingsCodec
 import io.github.arcbjorn.chuikanri.store.Store
 import io.github.arcbjorn.chuikanri.store.StoreState
 import java.time.Clock
@@ -83,13 +82,17 @@ class CaptureController(
     val sourceChecks: Flow<Map<String, SourceCheck>> = checks
     val accessGranted: StateFlow<Boolean> = access
 
-    private val storage = combine(store.state, store.outOfSpace) { s, full ->
-        if (s is StoreState.Unavailable) CaptureState.STORAGE_UNAVAILABLE else CaptureState.STORAGE_FULL.takeIf { full }
+    private val storage = combine(store.state, store.outOfSpace, store.unsaved) { s, full, unsaved ->
+        when {
+            s is StoreState.Unavailable -> CaptureState.STORAGE_UNAVAILABLE
+            unsaved -> CaptureState.NOT_SAVED
+            else -> CaptureState.STORAGE_FULL.takeIf { full }
+        }
     }
 
     val state: Flow<CaptureState> = combine(storage, store.settings, connected, access, checks) { problem, settings, on, granted, verified ->
         when {
-            problem == CaptureState.STORAGE_UNAVAILABLE -> problem
+            problem == CaptureState.STORAGE_UNAVAILABLE || problem == CaptureState.NOT_SAVED -> problem
             !settings.capture.enabled -> CaptureState.OFF
             settings.capture.paused -> CaptureState.PAUSED
             problem != null -> problem
@@ -335,7 +338,7 @@ class CaptureController(
         var done = 0
         val (settings, derived) = store.write(generation) { records ->
             // As they are at this moment. The user may have narrowed the scope while the message was on its way.
-            val settings = SettingsCodec.decode(records.dao.settingsNow())
+            val settings = records.settingsNow()
             if (!settings.capture.running) return@write settings to emptyList()
             val now = clock.instant()
             records.count(SkipReason.QUEUE_FULL.name, lost, now)

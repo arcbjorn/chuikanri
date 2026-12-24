@@ -3,8 +3,10 @@ package io.github.arcbjorn.chuikanri
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefDatabase
 import io.github.arcbjorn.chuikanri.store.Encrypted
+import io.github.arcbjorn.chuikanri.store.SettingsCodec
 import io.github.arcbjorn.chuikanri.store.StoreProblem
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.ui.Reader
@@ -13,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -105,6 +108,46 @@ class StoreTest {
         store.erase { }
         assertNotNull(store.update { it.copy(retentionHours = 6) })
         assertEquals(6, store.settingsNow().retentionHours)
+    }
+
+    /** On a full phone, or with a file that cannot be read at the moment. The data itself may be fine. */
+    @Test fun aDatabaseThatDoesNotOpenIsNotCalledDamaged() = runBlocking {
+        filled()
+        main.setReadable(false)
+        val store = box.store()
+        assertNull(store.openRecords())
+        assertEquals(StoreState.Unavailable(StoreProblem.NOT_NOW), store.state.value)
+        main.setReadable(true)
+        store.retry()
+        assertEquals(1, store.openRecords()!!.dao.observations(Instant.EPOCH, 10).size)
+    }
+
+    @Test fun aChangeThatDoesNotFitStillApplies() = runBlocking {
+        val store = box.store()
+        val records = store.createRecords()!!
+        records.limit(pages = 1)
+        val names = List(3_000) { "Person $it" }
+        assertNotNull(store.update { it.copy(retentionHours = 6, profile = it.profile.copy(vips = names)) })
+        assertEquals("not on the disk", AppSettings(), SettingsCodec.decode(records.dao.settingsNow()))
+        assertEquals(listOf(6, 6, 6), listOf(store.settingsNow(), store.settings.first(), records.settingsNow()).map { it.retentionHours })
+        assertTrue(store.unsaved.first())
+        // The next change starts from what the user sees.
+        assertEquals(names, store.update { it.copy(retentionHours = 12) }!!.profile.vips)
+        records.limit(pages = 1_000_000)
+        store.write(store.currentGeneration) { it.settle(Instant.now(), ZoneOffset.UTC) }
+        assertFalse(store.unsaved.first())
+        assertEquals(12, box.store().settingsNow().retentionHours)
+    }
+
+    @Test fun erasingNeedsNoSpace() = runBlocking {
+        filled()
+        val store = box.store()
+        checkNotNull(store.openRecords())
+        // No file can be created here, not even the one that marks a started erase.
+        box.noBackupFilesDir.deleteRecursively()
+        store.erase { error("something refuses to stop") }
+        assertEquals(StoreState.FirstRun, store.state.value)
+        assertFalse(main.exists())
     }
 
     @Test fun eraseRemovesEveryFileAndRefusesLateWrites() = runBlocking {

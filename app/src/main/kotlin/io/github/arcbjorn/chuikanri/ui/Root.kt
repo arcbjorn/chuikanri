@@ -133,6 +133,7 @@ private fun Recovery(model: AppModel, problem: StoreProblem) {
                 StoreProblem.KEY_MISSING -> "The key for the encrypted database is missing. Without it the stored messages cannot be read by anyone, including this app."
                 StoreProblem.KEY_UNUSABLE -> "Android no longer releases the key for the encrypted database. This can happen after the phone was restored or its keystore was reset."
                 StoreProblem.DATABASE_UNREADABLE -> "The encrypted database is damaged or does not match its key."
+                StoreProblem.NOT_NOW -> "The encrypted database could not be opened this time. Often the phone has no space left. Free some space or restart the phone, then try again."
             } + " Nothing was deleted, and nothing is being captured.",
         )
         Spacer(Modifier.height(24.dp))

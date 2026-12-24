@@ -39,9 +39,12 @@ import io.github.arcbjorn.chuikanri.model.StateNames
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import java.time.Duration
 import java.time.Instant
@@ -72,6 +75,8 @@ class Records(private val db: BriefDatabase, salt: String) {
     private var deriver: Pair<Pair<Profile, ZoneId>, ItemDeriver>? = null
 
     private val attempted = HashSet<String>()
+
+    private val held = MutableStateFlow<AppSettings?>(null)
 
     @Volatile private var closed = false
 
@@ -182,6 +187,7 @@ class Records(private val db: BriefDatabase, salt: String) {
 
     /** Ranks everything that has changed since it was last ranked, and returns the items of these workspaces. */
     suspend fun settle(now: Instant, zone: ZoneId): List<Pair<String, DerivedItem>> {
+        held.value?.let { saveSettings(it) }
         // As they are at this moment. An older version could bring back what the user has just excluded.
         val settings = settingsNow()
         if (dao.state(StateNames.NOT_APPLIED) != null) fitScope(settings)
@@ -199,12 +205,27 @@ class Records(private val db: BriefDatabase, salt: String) {
         }
     }
 
-    suspend fun settingsNow(): AppSettings = SettingsCodec.decode(dao.settingsNow())
+    suspend fun settingsNow(): AppSettings = held.value ?: SettingsCodec.decode(dao.settingsNow())
 
-    /** A new scope or profile also has to reach what is already stored, see [settle]. */
-    suspend fun saveSettings(old: AppSettings, new: AppSettings) = transaction {
-        dao.putSettings(SettingsRow(json = SettingsCodec.encode(new)))
-        if (old.scope != new.scope || old.profile != new.profile) dao.putState(StateRow(StateNames.NOT_APPLIED, 0))
+    val settingsFlow: Flow<AppSettings> = combine(watch { settings() }, held) { saved, held -> held ?: SettingsCodec.decode(saved) }
+
+    /** True while a change of the settings did not fit on the phone. It applies all the same and is saved by [settle]. */
+    val unsaved: Flow<Boolean> = held.map { it != null }
+
+    /**
+     * Whoever pauses or narrows the scope on a full phone must not find out later that it had no effect. A change
+     * that cannot be saved is kept in memory instead.
+     */
+    suspend fun saveSettings(new: AppSettings) = try {
+        transaction {
+            val old = SettingsCodec.decode(dao.settingsNow())
+            dao.putSettings(SettingsRow(json = SettingsCodec.encode(new)))
+            // These also have to reach what is already stored, see [settle].
+            if (old.scope != new.scope || old.profile != new.profile || old.retentionHours < new.retentionHours) dao.putState(StateRow(StateNames.NOT_APPLIED, 0))
+        }
+        held.value = null
+    } catch (_: SQLiteFullException) {
+        held.value = new
     }
 
     /** Derives one workspace again from what is valid right now and returns the items. */

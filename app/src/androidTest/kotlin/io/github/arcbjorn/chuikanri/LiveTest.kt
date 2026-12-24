@@ -38,8 +38,6 @@ import io.github.arcbjorn.chuikanri.model.ModelHost
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.ErasableFiles
 import io.github.arcbjorn.chuikanri.store.ModelSettings
-import io.github.arcbjorn.chuikanri.store.BriefDatabase
-import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.ui.ItemView
 import io.github.arcbjorn.chuikanri.ui.MainActivity
@@ -255,14 +253,11 @@ class LiveTest {
     /** Fills the phone, as far as the database can tell, until a notification with twelve messages could not be stored. */
     private fun whileFull(block: suspend () -> Unit) {
         start()
-        val db = Records::class.java.getDeclaredField("db").apply { isAccessible = true }.get(records) as BriefDatabase
-        // A transaction runs on the connection that writes, and the limit belongs to one connection.
-        fun limit(pages: Long) = db.runInTransaction { db.openHelper.writableDatabase.query("PRAGMA max_page_count = $pages").use { it.moveToFirst() } }
-        limit(1)
+        records.limit(pages = 1)
         publish("LONG")
         until("the missing space is shown") { graph.capture.state.first() == CaptureState.STORAGE_FULL }
         runBlocking { block() }
-        limit(1_000_000)
+        records.limit(pages = 1_000_000)
     }
     private suspend fun late() = records.dao.counts(Instant.EPOCH).first().filter { it.name == "QUEUE_FULL" }.sumOf { it.total }
 
@@ -289,6 +284,24 @@ class LiveTest {
             graph.refresher.maintain()
         }
         until("the alert is there") { manager.activeNotifications.size == 1 }
+    }
+
+    @Test fun aPauseHoldsOnAFullPhone() {
+        start()
+        records.limit(pages = 1)
+        runBlocking {
+            graph.store.update { it.copy(profile = it.profile.copy(vips = List(3_000) { n -> "Person $n" })) }
+            graph.capture.pause()
+            until("it says that this is not saved") { graph.capture.state.first() == CaptureState.NOT_SAVED }
+            repeat(2) { graph.refresher.maintain() }
+            publish("REVIEW")
+            Thread.sleep(700)
+            assertEquals("nothing is captured", 0, texts().size)
+            records.limit(pages = 1_000_000)
+            graph.refresher.maintain()
+        }
+        until("it is saved") { graph.capture.state.first() == CaptureState.PAUSED }
+        assertEquals("what arrived in the pause stays out", 0, runBlocking { texts().size })
     }
 
     @Test fun aNewMessageFindsTheSpaceAsWell() {

@@ -15,9 +15,11 @@ import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.ScopeMode
 import io.github.arcbjorn.chuikanri.model.ModelHost
 import io.github.arcbjorn.chuikanri.store.AppSettings
+import io.github.arcbjorn.chuikanri.store.BriefDatabase
 import io.github.arcbjorn.chuikanri.store.CaptureSettings
 import io.github.arcbjorn.chuikanri.store.KeyVault
 import io.github.arcbjorn.chuikanri.store.Period
+import io.github.arcbjorn.chuikanri.store.Records
 import io.github.arcbjorn.chuikanri.store.Store
 import java.io.File
 import java.time.Clock
@@ -51,6 +53,13 @@ class Sandbox(name: String = UUID.randomUUID().toString().take(8)) : ContextWrap
         vault().destroy()
         root.deleteRecursively()
     }
+}
+
+/** Fills the phone, as far as this database can tell. */
+fun Records.limit(pages: Long) {
+    val db = Records::class.java.getDeclaredField("db").apply { isAccessible = true }.get(this) as BriefDatabase
+    // A transaction runs on the connection that writes, and the limit belongs to one connection.
+    db.runInTransaction { db.openHelper.writableDatabase.query("PRAGMA max_page_count = $pages").use { it.moveToFirst() } }
 }
 
 class TestClock(@Volatile var now: Instant = Instant.now()) : Clock() {

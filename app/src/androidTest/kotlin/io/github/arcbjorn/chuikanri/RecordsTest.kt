@@ -216,7 +216,7 @@ class RecordsTest {
         r.put("Ada, please pay the bill", 5, "Kim", workspace = "Side Project")
         r.deriveAll(settings, clock.now, ZoneOffset.UTC)
         val narrow = settings.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", allConversations = true))))
-        r.saveSettings(settings, narrow)
+        r.saveSettings(narrow)
         r.settle(clock.now, ZoneOffset.UTC)
         assertEquals(listOf("Mika"), r.dao.observations(Instant.EPOCH, 10).map { it.sender })
         assertEquals(listOf("Mika"), reader(r).items.first().map { it.sender })
@@ -253,7 +253,7 @@ class RecordsTest {
         assertEquals("ranked in the normal way", 0, r.settle(clock.now, ZoneOffset.UTC).size)
 
         // The new scope was saved, and then the process ended.
-        r.saveSettings(settings, settings.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", allConversations = true)))))
+        r.saveSettings(settings.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", allConversations = true)))))
         r.settle(clock.now, ZoneOffset.UTC)
         assertEquals(listOf("Mika"), r.dao.observations(Instant.EPOCH, 10).map { it.sender })
         assertEquals(listOf("Mika"), shown())
