@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri.eval
 
+import io.github.arcbjorn.chuikanri.core.ConversationSet
 import io.github.arcbjorn.chuikanri.core.inference.Batch
 import io.github.arcbjorn.chuikanri.core.inference.ClaimValidator
 import io.github.arcbjorn.chuikanri.core.inference.ComputeBackend
@@ -32,6 +33,7 @@ import kotlin.math.ceil
  * Runs the real model over synthetic cases on a desktop. It measures wording and judgement, not phone speed.
  * Usage: eval MODEL [gpu|cpu] [schema|free] [holdout|FILE.tsv] [shard/shards] [-v|totals]
  * A file holds one message per line, see core/src/testShared/resources/messages. With "totals" no message is printed.
+ * Files named "conversations-..." hold whole conversations.
  */
 fun main(args: Array<String>) = runBlocking {
     val model = File(args.first())
@@ -40,6 +42,11 @@ fun main(args: Array<String>) = runBlocking {
     val (shard, shards) = args.firstOrNull { it.matches(Regex("\\d+/\\d+")) }?.split("/")?.map { it.toInt() } ?: listOf(1, 1)
     val verbose = "-v" in args
     val file = args.firstOrNull { it.endsWith(".tsv") }
+    if (file != null && File(file).name.startsWith("conversations")) {
+        conversations(model, backend, File(file), shard, shards, "totals" !in args)
+        System.out.flush()
+        Runtime.getRuntime().halt(0)
+    }
     val all = if (file != null) messages(File(file)) else if ("holdout" in args) Corpus.holdout else Corpus.labeled
     val cases = all.filterIndexed { i, _ -> i % shards == shard - 1 }
 
@@ -90,6 +97,34 @@ fun main(args: Array<String>) = runBlocking {
     // The JVM build keeps native threads alive after close.
     System.out.flush()
     Runtime.getRuntime().halt(0)
+}
+
+/** Reads each conversation in one go, as the app does when all of it is new. */
+private suspend fun conversations(model: File, backend: ComputeBackend, file: File, shard: Int, shards: Int, show: Boolean) {
+    val engine = LiteRtLmEngine.load(model.path, model.name, backend, File(System.getProperty("java.io.tmpdir"), "chuikanri-eval-cache-$backend").apply { mkdirs() }.path)
+    val validator = ClaimValidator(Corpus.profile.aliases)
+    val deriver = ItemDeriver(Corpus.profile, ZoneId.of("UTC"))
+    val rules = ConversationSet.Score()
+    val both = ConversationSet.Score()
+    var usable = 0
+    val millis = ArrayList<Long>()
+    val cases = ConversationSet(file.readText()).cases.filterIndexed { i, _ -> i % shards == shard - 1 }
+    for (case in cases) {
+        val batch = Batch(case.conversation, case.messages)
+        val generation = engine.generate(GenerationRequest(Prompts.EXTRACTION_SYSTEM, Prompts.extraction(batch, Corpus.profile.aliases), Schemas.EXTRACTION, 900, 90_000))
+        millis += generation.millis
+        val checked = validator.extraction(generation.text, batch, model.name)
+        if (checked.usable) usable++
+        rules.add(case, deriver.derive(mapOf(case.conversation to case.messages)))
+        val items = deriver.derive(mapOf(case.conversation to case.messages), checked.claims)
+        both.add(case, items)
+        if (show) items.filter { it.priority <= Priority.P1 }.forEach { println("${case.number}\t${it.origin}\t${it.summary}\t=> ${it.aiSummary}") }
+    }
+    engine.close()
+    if (show) both.mistakes.forEach(::println)
+    println("RESULT cases=${cases.size} valid_json=$usable p50_ms=${millis.sorted()[millis.size / 2]}")
+    println("RESULT ${rules.line("rules_")}")
+    println("RESULT ${both.line("both_")}")
 }
 
 private fun messages(file: File) = file.readLines().mapIndexed { i, line ->

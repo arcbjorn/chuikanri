@@ -13,7 +13,7 @@ java {
 kotlin {
     compilerOptions { jvmTarget = JvmTarget.JVM_17 }
     // The same engine source that ships in the app.
-    sourceSets.main { kotlin.srcDir(rootDir.resolve("app/src/litert/kotlin")) }
+    sourceSets.main { kotlin.srcDirs(rootDir.resolve("app/src/litert/kotlin"), rootDir.resolve("core/src/measure/kotlin")) }
 }
 
 dependencies {
