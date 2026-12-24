@@ -76,10 +76,14 @@ class Analyst(
     /** Conversations that made the model fail, and in how many runs. Only used by the active run. */
     private val failures = HashMap<String, Int>()
 
+    /** Conversations during which the process of the model ended, and how often since the last one was skipped. */
+    private val crashes = HashMap<String, Int>()
+
     /** What one run needs at every step, and what came of it. */
-    private class Run(
-        val engine: LocalInferenceEngine, val open: StoreState.Open, val settings: AppSettings, val print: String, val deadline: Instant,
-    ) {
+    private class Run(val open: StoreState.Open, val settings: AppSettings, val print: String, val deadline: Instant) {
+        lateinit var engine: LocalInferenceEngine
+        /** The conversation that the model reads at the moment. */
+        var at: String? = null
         val validator = ClaimValidator(settings.profile.aliases)
         var asked = 0
         var usable = 0
@@ -145,8 +149,26 @@ class Analyst(
         mutable.value = AnalysisStatus(InferenceState.RUNNING, left())
         val deadline = clock.instant().plus(budget)
         val conversations = dao.allConversations().associate { it.id to it.model() }
-        val run = try {
-            host.use(settings.model) { engine -> Run(engine, open, settings, print, deadline).also { read(it, pending.mapNotNull { p -> conversations[p.conversationId] }, manual) { left() } } }
+        val run = Run(open, settings, print, deadline)
+        var starts = 1
+        try {
+            while (true) {
+                val gpuFailed = host.status.value.gpuFailed
+                try {
+                    host.use(settings.model) { engine ->
+                        run.engine = engine
+                        read(run, pending.mapNotNull { p -> conversations[p.conversationId] }, manual) { left() }
+                    }
+                    break
+                } catch (e: EngineException) {
+                    val crashed = e.error == EngineError.CRASHED
+                    if (crashed) run.at?.let { crashes.merge(it, 1, Int::plus) }
+                    // A new process, and the CPU when it was the GPU. Both may well work, but not forever.
+                    val hope = run.at != null && (crashed || !gpuFailed && host.status.value.gpuFailed)
+                    if (!hope || starts++ == MOST_STARTS || !clock.instant().isBefore(deadline)) throw e
+                    run.at = null
+                }
+            }
         } catch (d: Deferred) {
             return deferred(d.state, left())
         } catch (e: EngineException) {
@@ -171,9 +193,11 @@ class Analyst(
      */
     private suspend fun read(run: Run, conversations: List<Conversation>, manual: Boolean, left: suspend () -> Int) {
         val failing = ArrayList<Conversation>()
-        for (c in conversations.sortedBy { failures[it.id] ?: 0 }) {
+        run.tolerant = false
+        for (c in conversations.sortedBy { (failures[it.id] ?: 0) + (crashes[it.id] ?: 0) }) {
             if (!clock.instant().isBefore(run.deadline)) return
             if (limits.check(manual) == Hold.HEAT) throw Deferred(InferenceState.DEFERRED_HEAT)
+            run.at = c.id
             try {
                 if (!conversation(run, c)) return
             } catch (e: EngineException) {
@@ -186,6 +210,7 @@ class Analyst(
         }
         run.tolerant = true
         for (c in failing) {
+            run.at = c.id
             val again = failures.merge(c.id, 1, Int::plus)!! > 1
             if ((again || run.usable > 0) && !conversation(run, c)) return
         }
@@ -220,7 +245,11 @@ class Analyst(
         if (plan.batches.isEmpty()) return commit(run, conversation, Extracted(emptyList(), tooLong), last)
         plan.batches.forEachIndexed { i, batch ->
             if (!clock.instant().isBefore(run.deadline)) return false
-            val result = extract(run, batch, news)
+            // It ended the process twice. The rules have to do for these messages, and the next ones get a new chance.
+            val result = if ((crashes[conversation.id] ?: 0) < MOST_CRASHES) extract(run, batch, news) else {
+                crashes.remove(conversation.id)
+                Extracted(emptyList(), batch.records.values.count { it.id in news })
+            }
             val final = i == plan.batches.lastIndex
             val upTo = if (final) last else batch.records.values.maxOf { sequence.getValue(it.id) }
             if (!commit(run, conversation, if (final) Extracted(result.claims, result.unread + tooLong) else result, upTo)) return false
@@ -310,6 +339,9 @@ class Analyst(
         private const val CONTEXT = 2
         /** After this many different conversations without a single answer, it is the model and not the messages. */
         private const val MOST_FAILURES = 3
+        private const val MOST_CRASHES = 2
+        /** How often one run starts the process of the model. */
+        private const val MOST_STARTS = 4
         private const val MAX_OUTPUT = 900
         private const val ANSWER_INPUT = 1_800
         private const val TIMEOUT_MILLIS = 120_000L
