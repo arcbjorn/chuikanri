@@ -14,6 +14,7 @@ import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.model.ScopeMode
 import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.model.WorkspaceRule
+import io.github.arcbjorn.chuikanri.core.schedule.BriefKind
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.Records
@@ -237,6 +238,37 @@ class RecordsTest {
             assertEquals("the decision stays with the request", listOf(Priority.P1), items.filter { it.status == Status.DONE }.map { it.priority })
             r.put("Thanks, round $it", 1)
         }
+    }
+
+    /** The clock ran three days ahead for a while. What was noted in that time must not block anything afterwards. */
+    @Test fun aClockThatRanAheadLeavesNothingBehind() = run { r ->
+        val real = clock.now
+        clock.advance(Duration.ofDays(3))
+        r.put("Ada, please review #42", 1)
+        r.settle(clock.now, ZoneOffset.UTC)
+        r.decide(reader(r).items.first().single().id, Status.DONE, clock.now)
+        r.markSeen(Instant.EPOCH, clock.now, settings, clock.now)
+        assertTrue(r.createDueBrief(settings, clock.now, ZoneOffset.UTC) != null)
+        r.saveSettings(settings.copy(capture = settings.capture.pause(clock.now).start(clock.now.plusSeconds(60))))
+        clock.advance(Duration.ofMinutes(2))
+        r.count("X", 1, clock.now)
+
+        clock.now = real.plus(Duration.ofMinutes(5))
+        assertTrue(r.correctTimes(clock.now))
+        assertFalse("once is enough", r.correctTimes(clock.now))
+        r.settle(clock.now, ZoneOffset.UTC)
+        val item = reader(r, r.settingsNow()).items.first().single()
+        assertEquals(Status.DONE, item.status)
+        assertTrue("${item.lastAt}", !item.lastAt.isAfter(clock.now) && item.lastAt.isAfter(real.minusSeconds(600)))
+        assertEquals("a new request is new", 1, r.put("Ada, #42 is still waiting, can you review it?", s = r.settingsNow()).stored)
+        r.settle(clock.now, ZoneOffset.UTC)
+        assertEquals(Status.OPEN, reader(r, r.settingsNow()).items.first().first().status)
+        assertTrue("news can be seen again", !r.lastSeen()!!.isAfter(clock.now))
+        assertEquals("no brief from the future", 0, r.dao.briefsNow().size)
+        val day = generateSequence(clock.now) { it.plus(Duration.ofMinutes(30)) }.take(49).mapNotNull { at -> runBlocking { r.createDueBrief(settings, at, ZoneOffset.UTC) } }.toList()
+        assertTrue("the briefs of the next day are made", day.map { it.due.kind }.containsAll(listOf(BriefKind.MORNING, BriefKind.CLOSEOUT)))
+        val consent = r.settingsNow().capture.periods.last()
+        assertTrue("never earlier than it was given", consent.from >= real.plusSeconds(60).toEpochMilli() && consent.from <= clock.now.toEpochMilli())
     }
 
     /** Android ends a process whenever it likes, also between storing a message and ranking it. */

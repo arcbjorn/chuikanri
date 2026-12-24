@@ -328,6 +328,33 @@ class Records(private val db: BriefDatabase, salt: String) {
         }
     }
 
+    // Clock
+
+    /**
+     * A clock that ran ahead and was set back leaves times in the future. Briefs would count as made, consent as
+     * not yet given and messages would be kept for too long. Everything after [now] moves back by the same span.
+     * That is never more than the error was, so consent does not start earlier than it was given.
+     */
+    suspend fun correctTimes(now: Instant): Boolean {
+        val limit = now.plus(CLOCK_TOLERANCE)
+        val capture = settingsNow().capture
+        val latest = listOfNotNull(dao.latestTime(), capture.latest).maxOrNull()
+        if (latest == null || !latest.isAfter(limit)) return false
+        // One more, so that rounding leaves nothing a moment after now.
+        val by = Duration.between(now, latest).toMillis() + 1
+        transaction {
+            dao.correctObservations(limit, by)
+            dao.correctDecisions(limit, by)
+            dao.correctCoverage(limit, by)
+            dao.correctStates(limit, by)
+            dao.deleteBriefsAfter(limit)
+            dao.deleteCountersAfter(limit)
+            owe(dao.allConversations().map { it.partition }.distinct())
+        }
+        if (capture.latest?.isAfter(limit) == true) saveSettings(settingsNow().let { it.copy(capture = it.capture.corrected(limit, by)) })
+        return true
+    }
+
     // Briefs
 
     /** [relevant] counts everything open above FYI, [fresh] only what arrived since the brief before. */
@@ -401,6 +428,8 @@ class Records(private val db: BriefDatabase, salt: String) {
         private const val CHUNK = 500
         private const val PAGE = 1_000
         private const val MOST_ATTEMPTS = 3
+        /** Small corrections happen all the time and must not make a brief twice. */
+        private val CLOCK_TOLERANCE: Duration = Duration.ofMinutes(10)
         private val json = Json { encodeDefaults = false }
 
         fun containerId(sourceId: String, notificationKey: String) = Ids.hash("container", sourceId, notificationKey)

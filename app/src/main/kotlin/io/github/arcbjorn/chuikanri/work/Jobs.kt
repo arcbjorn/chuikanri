@@ -25,11 +25,11 @@ import java.time.Instant
 class Jobs(private val context: Context) {
     private val manager get() = WorkManager.getInstance(context)
 
-    fun schedule(config: ScheduleConfig, nextBrief: Instant?, now: Instant, keepBrief: Boolean = false) {
+    fun schedule(config: ScheduleConfig, nextBrief: Instant?, now: Instant, keepBrief: Boolean = false, startOver: Boolean = false) {
         val every = if (config.mode == ScheduleMode.ON_DEMAND) Duration.ofHours(2) else Duration.ofMinutes(config.analysisMinutes.coerceAtLeast(15).toLong())
         manager.enqueueUniquePeriodicWork(
             PERIODIC,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            if (startOver) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<RefreshWorker>(every).setInitialDelay(every).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofMinutes(5)).build(),
         )
         if (nextBrief == null) {
@@ -78,7 +78,7 @@ class ClockChangeReceiver : BroadcastReceiver() {
         val pending = goAsync()
         context.graph.scope.launch {
             try {
-                context.graph.refresher.maintain()
+                context.graph.refresher.clockChanged()
             } finally {
                 pending.finish()
             }

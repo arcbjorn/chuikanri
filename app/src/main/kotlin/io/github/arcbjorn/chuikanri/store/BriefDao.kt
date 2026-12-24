@@ -26,6 +26,29 @@ interface BriefDao {
     @Query("SELECT * FROM state") fun states(): Flow<List<StateRow>>
     @Upsert suspend fun putState(row: StateRow)
     @Query("DELETE FROM state WHERE name = :name") suspend fun clearState(name: String)
+
+    // Times that were noted while the clock ran ahead, see [Records.correctTimes]
+
+    @Query(
+        """SELECT MAX(at) FROM (
+            SELECT MAX(capturedAt) AS at FROM observation UNION ALL SELECT MAX(at) FROM decision UNION ALL SELECT MAX(toAt) FROM brief
+            UNION ALL SELECT MAX(aliveAt) FROM coverage UNION ALL SELECT MAX(value) FROM state WHERE name IN ('last_analysis', 'last_viewed'))""",
+    )
+    suspend fun latestTime(): Instant?
+
+    @Query(
+        """UPDATE observation SET capturedAt = capturedAt - :by, eventAt = CASE WHEN eventAt > :limit THEN eventAt - :by ELSE eventAt END,
+            anchorAt = CASE WHEN anchorAt > :limit THEN anchorAt - :by ELSE anchorAt END,
+            reportedAt = CASE WHEN reportedAt > :limit THEN reportedAt - :by ELSE reportedAt END,
+            withdrawnAt = CASE WHEN withdrawnAt > :limit THEN withdrawnAt - :by ELSE withdrawnAt END WHERE capturedAt > :limit""",
+    )
+    suspend fun correctObservations(limit: Instant, by: Long)
+    @Query("UPDATE decision SET snoozedUntil = snoozedUntil - :by, at = at - :by WHERE at > :limit") suspend fun correctDecisions(limit: Instant, by: Long)
+    @Query("UPDATE coverage SET start = CASE WHEN start > :limit THEN start - :by ELSE start END, aliveAt = aliveAt - :by, `end` = `end` - :by WHERE aliveAt > :limit")
+    suspend fun correctCoverage(limit: Instant, by: Long)
+    @Query("UPDATE state SET value = value - :by WHERE name IN ('last_analysis', 'last_viewed') AND value > :limit") suspend fun correctStates(limit: Instant, by: Long)
+    @Query("DELETE FROM brief WHERE toAt > :limit") suspend fun deleteBriefsAfter(limit: Instant)
+    @Query("DELETE FROM counter WHERE hour > :limit") suspend fun deleteCountersAfter(limit: Instant)
     /** Workspaces whose messages have changed since they were ranked, see [Records.settle]. */
     @Query("SELECT * FROM state WHERE substr(name, 1, length(:prefix)) = :prefix") suspend fun owed(prefix: String = StateNames.OWED): List<StateRow>
 

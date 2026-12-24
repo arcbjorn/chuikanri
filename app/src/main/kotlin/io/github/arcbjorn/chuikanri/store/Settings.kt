@@ -42,6 +42,14 @@ data class CaptureSettings(val periods: List<Period> = emptyList(), val paused: 
 
     fun off() = CaptureSettings()
 
+    val latest: Instant? get() = periods.maxOfOrNull { maxOf(it.from, it.to ?: it.from) }?.let(Instant::ofEpochMilli)
+
+    /** See [Records.correctTimes]. */
+    fun corrected(limit: Instant, by: Long): CaptureSettings {
+        fun fix(at: Long) = if (at > limit.toEpochMilli()) at - by else at
+        return copy(periods = periods.map { Period(fix(it.from), it.to?.let(::fix)) })
+    }
+
     private fun closed(now: Instant) = periods.dropLast(1) + periods.last().copy(to = now.toEpochMilli())
 
     private companion object {

@@ -79,9 +79,15 @@ class Refresher(
      */
     suspend fun catchUp() {
         val now = clock.instant()
-        val brief = nextBrief ?: return
-        if (now.isBefore(brief) && Duration.between(lastRound, now) < LATE) return
-        maintain()
+        if (lastRound == Instant.EPOCH) return
+        val late = nextBrief?.let { !now.isBefore(it) } == true
+        if (late || now.isBefore(lastRound) || Duration.between(lastRound, now) > LATE) maintain()
+    }
+
+    /** The clock or the time zone was set. The periodic job counts from when it last ran, which may be a time in the future. */
+    suspend fun clockChanged() {
+        prepare()
+        reschedule(startOver = true)
     }
 
     /** Everything that is quick: expiry, a brief that is due, and the plan for the next jobs. */
@@ -102,6 +108,7 @@ class Refresher(
         val changed = withContext(NonCancellable) {
             var late = emptyList<Pair<String, DerivedItem>>()
             val purged = store.write(generation) { r ->
+                r.correctTimes(now)
                 capture.alive(r, now)
                 // Before the cleanup, which ranks as well but tells nobody what it found.
                 late = r.settle(now, zone())
@@ -119,7 +126,7 @@ class Refresher(
      * Plans the jobs from the settings as they are now. They are read under the lock, because a slow caller with
      * older ones could otherwise plan jobs after capture was turned off, or cancel them after it was turned on.
      */
-    suspend fun reschedule() = planning.withLock {
+    suspend fun reschedule(startOver: Boolean = false) = planning.withLock {
         store.openRecords()
         // A store that cannot be read at the moment says nothing about what the user wants.
         if (store.state.value is StoreState.Unavailable) return@withLock
@@ -128,7 +135,7 @@ class Refresher(
         nextBrief = if (settings.capture.enabled) BriefPlanner.nextWake(now, zone(), settings.schedule) else null
         when {
             // Replacing a job also cancels it when it is at work. The run plans the next brief itself at its end.
-            settings.capture.enabled -> jobs.schedule(settings.schedule, nextBrief, now, keepBrief = running.get() > 0)
+            settings.capture.enabled -> jobs.schedule(settings.schedule, nextBrief, now, keepBrief = running.get() > 0, startOver)
             // Nothing new comes in, but what is stored still has to be deleted on time.
             store.openRecords()?.dao?.oldestAnchor() != null -> jobs.schedule(settings.schedule.copy(mode = ScheduleMode.ON_DEMAND), nextBrief = null, now)
             else -> jobs.cancelAll()
