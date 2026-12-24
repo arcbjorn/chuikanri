@@ -29,8 +29,8 @@ class CaptureListener : NotificationListenerService() {
         capture.onPosted(sbn)
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        capture.onRemoved(sbn.packageName, sbn.key)
+    override fun onNotificationRemoved(sbn: StatusBarNotification, ranking: RankingMap, reason: Int) {
+        capture.onRemoved(sbn, byItsApp = reason == REASON_APP_CANCEL || reason == REASON_APP_CANCEL_ALL)
     }
 
     /** The notifications on screen now, from allowed packages only. */

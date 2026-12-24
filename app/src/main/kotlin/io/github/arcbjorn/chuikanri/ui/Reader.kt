@@ -12,6 +12,7 @@ import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Status
 import io.github.arcbjorn.chuikanri.core.rank.Decisions
 import io.github.arcbjorn.chuikanri.core.rank.ItemOrder
+import io.github.arcbjorn.chuikanri.core.rank.NoteCode
 import io.github.arcbjorn.chuikanri.core.rank.ReasonCode
 import io.github.arcbjorn.chuikanri.core.schedule.Coverage
 import io.github.arcbjorn.chuikanri.core.schedule.CoverageInterval
@@ -63,7 +64,12 @@ data class ItemView(
     val notes: List<String>,
     val evidence: List<Cited>,
     val lastAt: Instant,
+    val arrivedAt: Instant,
     val blocked: Boolean,
+    /** Some of its sources contradict or replace each other. */
+    val conflicting: Boolean,
+    /** Slack removed every notification behind it. */
+    val withdrawn: Boolean,
 ) {
     data class Cited(val observationId: String, val role: EvidenceRole, val quote: String)
 
@@ -171,21 +177,23 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
     private fun view(row: ItemWithEvidence, now: Instant): ItemView {
         val item = row.item
         val decision = row.decision?.model()
-        val effective = Decisions.effective(item.priority, item.askedAt, decision, now)
+        val effective = Decisions.effective(item.priority, item.newsAt, decision, now)
         val reasons = item.reasonList()
+        val notes = item.noteList()
         return ItemView(
             id = item.id, conversationId = item.conversationId, place = place(row.conversation.model()), workspace = row.conversation.workspace,
             sender = item.sender, kind = item.kind, owner = item.owner, priority = effective.priority, rulePriority = item.priority,
             corrected = decision?.priority != null, status = effective.status,
             snoozedUntil = decision?.snoozedUntil?.takeIf { effective.status == Status.SNOOZED },
             explanation = effective.explanation, captured = item.summary, reading = item.aiSummary, readingBy = item.aiModel,
-            foundByModel = item.origin == Origin.MODEL, deadline = item.deadline(), reasons = reasons.map { it.text }, notes = item.noteList().map { it.text },
+            foundByModel = item.origin == Origin.MODEL, deadline = item.deadline(), reasons = reasons.map { it.text }, notes = notes.map { it.text },
             evidence = row.evidence.sortedBy { it.position }.map { ItemView.Cited(it.observationId, it.role, it.quote) },
-            lastAt = item.lastAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
+            lastAt = item.lastAt, arrivedAt = item.arrivedAt, blocked = reasons.any { it.code == ReasonCode.BLOCKED || it.code == ReasonCode.BLOCKED_ON_YOU },
+            conflicting = notes.any { it.code.conflicting }, withdrawn = notes.any { it.code == NoteCode.WITHDRAWN_BY_SLACK },
         )
     }
 
-    private fun order() = ItemOrder.comparator<ItemView>({ it.priority }, { it.deadline }, { it.blocked }, { it.lastAt }, zone())
+    private fun order() = ItemOrder.comparator<ItemView>({ it.priority }, { it.deadline }, { it.blocked }, { it.withdrawn }, { it.lastAt }, zone())
 
     companion object {
         const val TOP = 3

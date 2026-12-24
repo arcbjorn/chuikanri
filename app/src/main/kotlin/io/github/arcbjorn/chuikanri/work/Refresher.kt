@@ -69,8 +69,8 @@ class Refresher(
         val settings = store.settingsNow()
         val now = clock.instant()
         val created = store.write(store.currentGeneration) { r -> listOfNotNull(r.createDueBrief(settings, now, zone())) }?.firstOrNull() ?: return
-        if (AlertPolicy.brief(settings.alerts, settings.schedule.quiet, created.second > 0, now, zone())) {
-            alerts.brief(created.second.takeIf { settings.alerts.showCounts })
+        if (AlertPolicy.brief(settings.alerts, settings.schedule.quiet, created.relevant > 0, now, zone())) {
+            alerts.brief(created.relevant.takeIf { settings.alerts.showCounts })
         }
     }
 

@@ -18,6 +18,7 @@ object Encrypted {
     fun open(context: Context, key: ByteArray): BriefDatabase =
         Room.databaseBuilder(context, BriefDatabase::class.java, BriefDatabase.FILE)
             .openHelperFactory(factory(key))
+            .addMigrations(*BriefDatabase.MIGRATIONS)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .build()
 

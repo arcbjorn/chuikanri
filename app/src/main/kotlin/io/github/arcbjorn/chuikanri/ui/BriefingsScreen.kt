@@ -52,10 +52,10 @@ fun BriefingsScreen(model: AppModel, session: Session) {
             LinkRow("Morning catch-up", "Since ${Format.moment(evening, now, zone)}") { model.open(Screen.Range("Morning catch-up", evening, now)) }
             val since = maxOf(viewed ?: oldest, oldest)
             LinkRow("Since you last looked", if (viewed == null) "You have not opened a briefing yet" else "Since ${Format.moment(since, now, zone)}") {
-                model.open(Screen.Range("Since you last looked", since, now))
+                model.open(Screen.Range("Since you last looked", since, now, Screen.Range.By.ARRIVAL))
             }
             val open = items.count { it.status == Status.OPEN && it.priority <= Priority.P2 }
-            LinkRow("Still open", if (open == 1) "1 item that needs you or matters to you" else "$open items that need you or matter to you") { model.open(Screen.Range("Still open", oldest, now, openItems = true)) }
+            LinkRow("Still open", if (open == 1) "1 item that needs you or matters to you" else "$open items that need you or matter to you") { model.open(Screen.Range("Still open", oldest, now, Screen.Range.By.OPEN)) }
         }
         item {
             Heading("Choose a period")

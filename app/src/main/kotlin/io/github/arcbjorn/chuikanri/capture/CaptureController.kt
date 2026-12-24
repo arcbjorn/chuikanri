@@ -54,6 +54,7 @@ class CaptureController(
         val generation: Long
         class Post(override val generation: Long, val source: Source, val snapshot: NotificationSnapshot) : Event
         class Malformed(override val generation: Long) : Event
+        class Withdrawn(override val generation: Long, val containerId: String) : Event
     }
 
     @Volatile private var gate: Gate? = null
@@ -143,9 +144,17 @@ class CaptureController(
         submit(open, source, sbn)
     }
 
-    fun onRemoved(packageName: String, key: String) {
-        // Dismissing a notification says nothing about the message, so nothing stored changes.
-        if (gate?.sources?.containsKey(packageName) == true) links.forget(key)
+    /**
+     * Swiping a notification away says nothing about the message. When Slack itself removes it, the message was
+     * often read somewhere. That becomes a hint, never a decision.
+     */
+    fun onRemoved(sbn: StatusBarNotification, byItsApp: Boolean) {
+        val open = gate ?: return
+        val source = open.sources[sbn.packageName] ?: return
+        if (sbn.user != Process.myUserHandle()) return
+        links.forget(sbn.key)
+        // Losing this one under load loses a hint, not a message, so it is not counted.
+        if (byItsApp) events.trySend(Event.Withdrawn(open.generation, Records.containerId(source.adapter.sourceId, sbn.key)))
     }
 
     private fun submit(open: Gate, source: Source, sbn: StatusBarNotification) {
@@ -244,7 +253,7 @@ class CaptureController(
             val touched = LinkedHashSet<String>()
             for (event in batch) {
                 if (event.generation != generation) continue
-                ingestTwice(records, event, settings)?.let { touched += it }
+                touched += ingestTwice(records, event, settings)
             }
             touched.flatMap { records.derive(it, settings, now, zone()) }
         } ?: return
@@ -252,7 +261,7 @@ class CaptureController(
     }
 
     /** A failed write leaves its transaction untouched and message IDs are stable, so trying once more is safe. */
-    private suspend fun ingestTwice(records: Records, event: Event, settings: AppSettings): String? {
+    private suspend fun ingestTwice(records: Records, event: Event, settings: AppSettings): List<String> {
         repeat(2) {
             try {
                 return ingest(records, event, settings)
@@ -260,16 +269,18 @@ class CaptureController(
                 // Counted below when the second attempt fails as well.
             }
         }
-        records.count(SkipReason.MALFORMED.name, 1, clock.instant())
-        return null
+        if (event !is Event.Withdrawn) records.count(SkipReason.MALFORMED.name, 1, clock.instant())
+        return emptyList()
     }
 
-    private suspend fun ingest(records: Records, event: Event, settings: AppSettings): String? = when (event) {
+    /** Returns the workspaces whose items have to be derived again. */
+    private suspend fun ingest(records: Records, event: Event, settings: AppSettings): List<String> = when (event) {
         is Event.Malformed -> {
             records.count(SkipReason.MALFORMED.name, 1, clock.instant())
-            null
+            emptyList()
         }
-        is Event.Post -> records.ingest(event.snapshot, event.source.adapter, settings, clock.instant()).partition
+        is Event.Withdrawn -> records.withdraw(event.containerId, clock.instant())
+        is Event.Post -> listOfNotNull(records.ingest(event.snapshot, event.source.adapter, settings, clock.instant()).partition)
     }
 
     private companion object {

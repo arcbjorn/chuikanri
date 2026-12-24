@@ -58,7 +58,11 @@ enum class NoteCode(private val template: String) {
     EDITED("This message may have been edited. Both versions are kept."),
     OWN_MESSAGE("You wrote in this conversation later. That is not treated as a reply."),
     REPEATED("Asked again later."),
-    MAYBE_REPOST("One message could be a repeated post.");
+    MAYBE_REPOST("One message could be a repeated post."),
+    WITHDRAWN_BY_SLACK("Slack removed its notification. That often means it was read on some device, not that it was answered.");
+
+    /** Says that the sources contradict or replace each other, not only that something is unknown. */
+    val conflicting: Boolean get() = this == UNVERIFIED_RESOLUTION || this == MAY_BE_SUPERSEDED || this == EDITED
 
     fun text(detail: String?): String = if ("%s" in template) template.replace("%s", detail ?: "another incident") else template
 }
@@ -101,6 +105,10 @@ data class DerivedItem(
     val lastAt: Instant,
     /** When the latest genuinely new request or page behind this item was made. */
     val askedAt: Instant,
+    /** When that request or page reached this phone. Slack holds notifications back, so this can be much later. */
+    val newsAt: Instant,
+    /** When the latest message behind this item reached this phone. */
+    val arrivedAt: Instant,
 )
 
 /** Item identity depends on evidence, never on wording, so user decisions survive a new summary. */
@@ -128,21 +136,25 @@ data class Decision(
 
 data class Effective(val status: Status, val priority: Priority, val explanation: String?)
 
-/** Combines what we derived with what the user decided. The user wins unless something new was asked. */
+/**
+ * Combines what we derived with what the user decided. The user wins unless something new was asked. New
+ * means that it reached the phone after the decision. A request sent earlier but delivered later was not
+ * on the screen when the user decided.
+ */
 object Decisions {
-    fun effective(priority: Priority, askedAt: Instant, decision: Decision?, now: Instant): Effective {
+    fun effective(priority: Priority, newsAt: Instant, decision: Decision?, now: Instant): Effective {
         if (decision == null) return Effective(Status.OPEN, priority, null)
         val shown = decision.priority ?: priority
         return when (decision.status) {
             Status.OPEN -> Effective(Status.OPEN, shown, null)
-            Status.DONE, Status.DISMISSED -> if (askedAt.isAfter(decision.at)) {
+            Status.DONE, Status.DISMISSED -> if (newsAt.isAfter(decision.at)) {
                 val verb = if (decision.status == Status.DONE) "marked this done" else "dismissed this"
                 Effective(Status.OPEN, shown, "Reopened: a new request arrived after you $verb.")
             } else {
                 Effective(decision.status, shown, null)
             }
             Status.SNOOZED -> when {
-                askedAt.isAfter(decision.at) -> Effective(Status.OPEN, shown, "Back early: a new request arrived while this was snoozed.")
+                newsAt.isAfter(decision.at) -> Effective(Status.OPEN, shown, "Back early: a new request arrived while this was snoozed.")
                 decision.snoozedUntil == null || !now.isBefore(decision.snoozedUntil) -> Effective(Status.OPEN, shown, "Back from snooze.")
                 else -> Effective(Status.SNOOZED, shown, null)
             }

@@ -166,12 +166,28 @@ class StoreTest {
 
     @get:Rule val migrations = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), BriefDatabase::class.java, emptyList(), Encrypted.factory(ByteArray(32) { 7 }))
 
-    /** Version 1 is the first schema. This opens a file created from the exported schema, which later versions build on. */
-    @Test fun currentCodeOpensADatabaseFromTheExportedSchema() = runBlocking {
+    /** Builds an encrypted file from the exported first schema, fills it and lets the current code update it. */
+    @Test fun aDatabaseFromTheFirstVersionKeepsItsData() = runBlocking {
         val name = "migration.db"
-        migrations.createDatabase(name, 1).use { it.execSQL("INSERT INTO settings(id, json) VALUES(1, '{\"retentionHours\":48}')") }
-        val db = androidx.room.Room.databaseBuilder(target, BriefDatabase::class.java, name).openHelperFactory(Encrypted.factory(ByteArray(32) { 7 })).build()
-        assertEquals("{\"retentionHours\":48}", db.dao().settingsNow())
+        migrations.createDatabase(name, 1).use {
+            it.execSQL("INSERT INTO settings(id, json) VALUES(1, '{\"retentionHours\":48}')")
+            it.execSQL("INSERT INTO conversation VALUES('c', 'ws:acme', 'slack', 'Acme', 0, 'DM', NULL, 'Mika')")
+            it.execSQL("INSERT INTO observation VALUES(1, 'o', 'c', 'k', 'Mika', 0, 'Ada, please review #42', 0, 1000, 'MESSAGE', 5000, 1000, 1000, 'STABLE', NULL)")
+            it.execSQL(
+                "INSERT INTO item VALUES('i', 'c', 'Mika', 'REQUEST', 'P1', 'SELF', 'Ada, please review #42', NULL, NULL, 'RULES', NULL, NULL, NULL, NULL, 0, '[]', '[]', NULL, 1000, 2000, 1500)",
+            )
+            it.execSQL("INSERT INTO evidence VALUES('i', 'o', 'PRIMARY', 'Ada, please review #42', 0)")
+            it.execSQL("INSERT INTO decision VALUES('i', 'DONE', 6000, NULL, NULL)")
+        }
+        migrations.runMigrationsAndValidate(name, 2, true, *BriefDatabase.MIGRATIONS).close()
+        val db = androidx.room.Room.databaseBuilder(target, BriefDatabase::class.java, name)
+            .openHelperFactory(Encrypted.factory(ByteArray(32) { 7 })).addMigrations(*BriefDatabase.MIGRATIONS).build()
+        val dao = db.dao()
+        assertEquals("{\"retentionHours\":48}", dao.settingsNow())
+        val item = dao.itemsIn("ws:acme").single()
+        assertEquals(listOf(2000L, 1500L, 2000L), listOf(item.lastAt, item.newsAt, item.arrivedAt).map { it.toEpochMilli() })
+        assertEquals(io.github.arcbjorn.chuikanri.core.model.Status.DONE, dao.decision("i")?.status)
+        assertNull(dao.observationsIn("ws:acme", java.time.Instant.EPOCH).single().withdrawnAt)
         db.close()
         target.deleteDatabase(name)
         Unit

@@ -159,9 +159,15 @@ fun RangeScreen(model: AppModel, session: Session, range: Screen.Range) {
     val zone = model.graph.zone()
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
     val items by session.reader.items.collectAsStateWithLifecycle(emptyList())
-    LaunchedEffect(range) { if (!range.openItems) model.markViewed() }
+    LaunchedEffect(range) { if (range.by != Screen.Range.By.OPEN) model.markViewed() }
     Page(range.title, model::back) {
-        val list = if (range.openItems) items.filter { it.status == Status.OPEN } else items.filter { !it.lastAt.isBefore(range.from) && !it.lastAt.isAfter(range.to) }
+        val list = items.filter {
+            when (range.by) {
+                Screen.Range.By.OPEN -> it.status == Status.OPEN
+                Screen.Range.By.ARRIVAL -> !it.arrivedAt.isBefore(range.from)
+                Screen.Range.By.SENT -> !it.lastAt.isBefore(range.from) && !it.lastAt.isAfter(range.to)
+            }
+        }
         grouped(list, range.from, range.to, now, model, settings, zone)
     }
 }
@@ -176,7 +182,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.grouped(
         }
     }
     if (list.isEmpty()) item(key = "none") { Body("Nothing to show for this period. That does not mean nothing was sent.", Modifier.padding(Edge), MaterialTheme.colorScheme.onSurface) }
-    val unclear = list.filter { it.notes.isNotEmpty() }
+    val unclear = list.filter { it.conflicting }
     if (unclear.isNotEmpty()) item(key = "unclear") {
         Text(
             if (unclear.size == 1) "One item has sources that do not agree or were replaced later" else "${unclear.size} items have sources that do not agree or were replaced later",

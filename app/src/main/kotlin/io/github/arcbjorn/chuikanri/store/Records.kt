@@ -115,14 +115,22 @@ class Records(private val db: BriefDatabase, salt: String) {
                 dao.insertConversation(outcome.conversation.row())
                 stored = dao.insertObservations(result.fresh.map { it.row() }).count { it != -1L }
             }
+            // Some apps update a notification by removing and posting it. What is on the screen was not withdrawn.
+            val back = if (known.isEmpty()) 0 else dao.shownAgain(result.shown)
             count(Counters.STORED, stored, now)
             count(Counters.HIDDEN_ENTRY, outcome.hidden, now)
             count(Counters.DROPPED_ENTRY, outcome.dropped, now)
             count(SkipReason.EXPIRED.name, result.expired, now)
             count(SkipReason.BEFORE_CAPTURE.name, result.unauthorized, now)
             dao.touchCoverage(now)
-            Ingested(outcome.conversation.partition.takeIf { stored > 0 }, stored, null)
+            Ingested(outcome.conversation.partition.takeIf { stored > 0 || back > 0 }, stored, null)
         }
+    }
+
+    /** Remembers that the app itself removed its notification. Returns the workspaces whose items have to follow. */
+    suspend fun withdraw(containerId: String, now: Instant): List<String> = db.withTransaction {
+        dao.touchCoverage(now)
+        if (dao.withdraw(containerId, now) == 0) emptyList() else dao.partitionsOf(containerId)
     }
 
     private suspend fun skip(reason: SkipReason, now: Instant): Ingested {
@@ -224,7 +232,10 @@ class Records(private val db: BriefDatabase, salt: String) {
 
     // Briefs
 
-    suspend fun createDueBrief(settings: AppSettings, now: Instant, zone: ZoneId): Pair<DueBrief, Int>? = db.withTransaction {
+    /** [relevant] counts everything open above FYI, [fresh] only what arrived since the brief before. */
+    data class MadeBrief(val due: DueBrief, val relevant: Int, val fresh: Int)
+
+    suspend fun createDueBrief(settings: AppSettings, now: Instant, zone: ZoneId): MadeBrief? = db.withTransaction {
         val since = settings.capture.since ?: return@withTransaction null
         val existing = dao.briefsNow()
         val cutoff = Retention.cutoff(now, settings.retentionHours)
@@ -233,12 +244,14 @@ class Records(private val db: BriefDatabase, salt: String) {
         val id = dao.insertBrief(BriefRow(kind = due.kind, slot = due.slot, from = due.from, to = due.to, viewedAt = null, replaced = false))
         if (id == -1L) return@withTransaction null
         due.replaces.forEach { dao.insertBrief(BriefRow(kind = due.kind, slot = it, from = due.from, to = due.to, viewedAt = null, replaced = true)) }
-        val items = dao.allConversations().map { it.partition }.distinct().flatMap { dao.itemsIn(it) }.filter { item ->
-            val open = Decisions.effective(item.priority, item.askedAt, dao.decision(item.id)?.model(), now).status == Status.OPEN
-            open && (item.priority <= Priority.P1 || !item.lastAt.isBefore(due.from))
+        // The priority that the user sees, which may be their own correction.
+        val items = dao.allConversations().map { it.partition }.distinct().flatMap { dao.itemsIn(it) }.mapNotNull { item ->
+            val seen = Decisions.effective(item.priority, item.newsAt, dao.decision(item.id)?.model(), now)
+            (item to seen.priority).takeIf { seen.status == Status.OPEN && (seen.priority <= Priority.P1 || !item.arrivedAt.isBefore(due.from)) }
         }
-        dao.insertBriefItems(items.map { BriefItemRow(id, it.id) })
-        due to items.count { it.priority <= Priority.P2 }
+        dao.insertBriefItems(items.map { (item, _) -> BriefItemRow(id, item.id) })
+        val relevant = items.filter { (_, priority) -> priority <= Priority.P2 }.map { it.first }
+        MadeBrief(due, relevant.size, relevant.count { !it.arrivedAt.isBefore(due.from) })
     }
 
     // Search
@@ -277,15 +290,15 @@ class Records(private val db: BriefDatabase, salt: String) {
         fun Conversation.row() = ConversationRow(id, partition, source, workspace, workspaceStatedByUser, kind, channel, label)
         fun ConversationRow.model() = Conversation(id, source, workspace, workspaceStatedByUser, kind, channel, label)
         fun Observation.row() = ObservationRow(
-            0, id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, eventAt, anchorAt, identity, revisionOf,
+            0, id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, eventAt, anchorAt, identity, revisionOf, withdrawnAt,
         )
-        fun ObservationRow.model() = Observation(id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, identity, revisionOf)
+        fun ObservationRow.model() = Observation(id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, identity, revisionOf, withdrawnAt)
         fun DecisionRow.model() = Decision(status, at, snoozedUntil, priority)
 
         private fun DerivedItem.row(id: String) = ItemRow(
             id, conversationId, sender, kind, priority, owner, summary, aiSummary, aiModel, origin,
             deadline?.literal, deadline?.at, deadline?.date?.toString(), deadline?.unresolved?.name, deadline?.nearTerm == true,
-            json.encodeToString(reasons), json.encodeToString(notes), incidentId, firstAt, lastAt, askedAt,
+            json.encodeToString(reasons), json.encodeToString(notes), incidentId, firstAt, lastAt, newsAt, arrivedAt,
         )
 
         fun ItemRow.deadline(): Deadline? = deadlineLiteral?.let {

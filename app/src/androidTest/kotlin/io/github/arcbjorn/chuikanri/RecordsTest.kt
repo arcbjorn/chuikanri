@@ -97,6 +97,66 @@ class RecordsTest {
         assertTrue("reopened items say why", again.single().explanation != null || again.single().id != id)
     }
 
+    /** Slack holds notifications back while somebody is active at a computer, so a message can arrive long after it was sent. */
+    @Test fun aMessageThatArrivesLateIsStillNews() = run { r ->
+        r.put("Ada, please review #42", 30)
+        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        r.decide(reader(r).items.first().single().id, Status.DONE, clock.now)
+        val looked = clock.now
+        clock.advance(Duration.ofMinutes(8))
+        // Sent before the user looked and decided, delivered after.
+        r.put("Ada, #42 has changed, please review it again", 12)
+        r.put("Ada, can you check the rollout?", 10, "Jun")
+        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        val items = reader(r).items.first()
+        assertEquals(setOf("Mika", "Jun"), items.filter { it.status == Status.OPEN }.map { it.sender }.toSet())
+        assertTrue(items.all { it.lastAt.isBefore(looked) && it.arrivedAt.isAfter(looked) })
+    }
+
+    @Test fun briefsFollowThePriorityTheUserSetAndKnowWhatIsNew() = run { r ->
+        // Long enough that nothing expires on the way, whatever time it is now.
+        val settings = settings.copy(retentionHours = 72)
+        r.put("Ada, please review #42", 30)
+        r.put("Ada, can you check the rollout?", 30, "Jun")
+        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        r.correctPriority(reader(r, settings).items.first().single { it.sender == "Jun" }.id, Priority.P3, clock.now)
+        // Every slot of the last day is covered, so that what follows is a digest.
+        val zone = ZoneOffset.UTC
+        val noon = clock.now.atZone(zone).toLocalDate().plusDays(1).atTime(11, 0).toInstant(zone)
+        val first = checkNotNull(r.createDueBrief(settings, noon, zone))
+        assertEquals("both arrived before it", 1, first.relevant)
+        // Small talk makes a digest due. It does not make anything new.
+        clock.now = noon.plus(Duration.ofMinutes(90))
+        r.put("thanks!", 0, "Kim", settings)
+        r.deriveAll(settings, clock.now, zone)
+        val chatter = checkNotNull(r.createDueBrief(settings, noon.plus(Duration.ofMinutes(125)), zone))
+        assertEquals(io.github.arcbjorn.chuikanri.core.schedule.BriefKind.DIGEST, chatter.due.kind)
+        assertEquals(1 to 0, chatter.relevant to chatter.fresh)
+        clock.now = noon.plus(Duration.ofMinutes(200))
+        r.put("Ada, can you approve the refund?", 120, "Lea", settings)
+        r.deriveAll(settings, clock.now, zone)
+        val news = checkNotNull(r.createDueBrief(settings, noon.plus(Duration.ofMinutes(255)), zone))
+        assertEquals("sent before the last digest, arrived after it", 2 to 1, news.relevant to news.fresh)
+    }
+
+    @Test fun aWithdrawnNotificationIsAHintUntilItComesBack() = run { r ->
+        val snapshot = dm("Ada, please review #42", clock.now)
+        r.ingest(snapshot, ADAPTER, settings, clock.now)
+        val container = Records.containerId(snapshot.sourceId, snapshot.key)
+        assertEquals(listOf("ws:acme"), r.withdraw(container, clock.now))
+        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        reader(r).items.first().single().let {
+            assertTrue(it.withdrawn)
+            assertEquals(Status.OPEN to Priority.P1, it.status to it.priority)
+            assertFalse("a hint is no contradiction", it.conflicting)
+        }
+        assertEquals("nothing left to change", emptyList<String>(), r.withdraw(container, clock.now))
+        assertEquals("ws:acme", r.ingest(snapshot, ADAPTER, settings, clock.now).partition)
+        r.deriveAll(settings, clock.now, ZoneOffset.UTC)
+        assertFalse(reader(r).items.first().single().withdrawn)
+        assertNull("a repost changes nothing", r.ingest(snapshot, ADAPTER, settings, clock.now).partition)
+    }
+
     @Test fun expiredMessagesDisappearEvenWhenCleanupIsLate() = run { r ->
         r.put("Ada, please review #42", 23 * 60)
         r.put("Ada, please check the rollout", 60, "Jun")

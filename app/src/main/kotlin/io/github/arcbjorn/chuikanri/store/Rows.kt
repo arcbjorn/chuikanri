@@ -58,6 +58,7 @@ data class ObservationRow(
     val anchorAt: Instant,
     val identity: Identity,
     val revisionOf: String?,
+    val withdrawnAt: Instant?,
 )
 
 /** Hashes of what a notification last contained. No text. */
@@ -90,7 +91,8 @@ data class ItemRow(
     val incidentId: String?,
     val firstAt: Instant,
     val lastAt: Instant,
-    val askedAt: Instant,
+    val newsAt: Instant,
+    val arrivedAt: Instant,
 )
 
 @Entity(

@@ -50,6 +50,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         val firstAt: Instant,
         var lastAt: Instant,
         var askedAt: Instant,
+        var newsAt: Instant,
+        var arrivedAt: Instant,
         /** The message this item is about, in all its captured versions. */
         val versions: MutableSet<String>,
         var declined: Boolean = false,
@@ -60,10 +62,17 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         var aiModel: String? = null
         var origin = Origin.RULES
         val action get() = kind == ItemKind.REQUEST || kind == ItemKind.BLOCKER
+        val mine get() = action && owner == Owner.SELF
 
         fun add(o: Observation, role: EvidenceRole, quote: String) {
             if (evidence.none { it.observationId == o.id }) evidence += Evidence(o.id, role, quote)
             if (o.eventAt.isAfter(lastAt)) lastAt = o.eventAt
+            if (o.capturedAt.isAfter(arrivedAt)) arrivedAt = o.capturedAt
+        }
+
+        fun askedAgain(o: Observation) {
+            askedAt = o.eventAt
+            if (o.capturedAt.isAfter(newsAt)) newsAt = o.capturedAt
         }
     }
 
@@ -126,6 +135,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             }.sortedBy { if (it.role == EvidenceRole.PRIMARY) 0 else 1 }
             consumed += evidence.map { it.observationId }
             val first = pages.first()
+            // Repeated updates belong to the same page. Only a page after a resolution is news.
+            val news = if (resolution != null && !resolved) pages.first { it.first.o.eventAt.isAfter(resolution.first.o.eventAt) } else first
             DerivedItem(
                 conversationId = first.first.c.id,
                 sender = first.first.o.sender,
@@ -144,11 +155,9 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 incidentId = id,
                 firstAt = reports.first().first.o.eventAt,
                 lastAt = reports.last().first.o.eventAt,
-                askedAt = when {
-                    // Repeated updates belong to the same page. Only a page after a resolution is news.
-                    resolution != null && !resolved -> pages.first { it.first.o.eventAt.isAfter(resolution.first.o.eventAt) }.first.o.eventAt
-                    else -> first.first.o.eventAt
-                },
+                askedAt = news.first.o.eventAt,
+                newsAt = news.first.o.capturedAt,
+                arrivedAt = reports.maxOf { it.first.o.capturedAt },
             )
         }
         return items to consumed
@@ -170,6 +179,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         }
         val ambiguous = messages.filter { it.o.identity == Identity.AMBIGUOUS }.map { it.o.id }.toSet()
         drafts.filter { d -> d.evidence.any { it.observationId in ambiguous } }.forEach { it.notes += Note(NoteCode.MAYBE_REPOST) }
+        val withdrawn = messages.filter { it.o.withdrawnAt != null && !it.o.fromSelf }.map { it.o.id }.toSet()
+        drafts.filter { d -> d.evidence.all { it.observationId in withdrawn } }.forEach { it.notes += Note(NoteCode.WITHDRAWN_BY_SLACK) }
         return drafts
     }
 
@@ -182,6 +193,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
                 val now = draft(s, read)
                 edited.add(o, EvidenceRole.SUPERSEDES, quote(o.text, o.text))
                 edited.versions += o.id
+                // An edit can turn a remark into a request. The user has not seen that request yet.
+                if (now.mine && !edited.mine) edited.askedAgain(o)
                 edited.references.clear()
                 edited.references += now.references
                 edited.declined = now.declined
@@ -230,7 +243,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             val target = mine.lastOrNull { it.references.any(read.references::contains) }
             if (target != null && owner(request, s.c) == target.owner) {
                 target.add(o, EvidenceRole.FOLLOW_UP, quote(o.text, request.sentence))
-                target.askedAt = o.eventAt
+                target.askedAgain(o)
                 target.notes += Note(NoteCode.REPEATED)
                 read.deadline?.let { target.deadline = deadline(it, o) }
                 if (target.priority > Priority.P1 && target.owner == Owner.SELF) target.priority = Priority.P1
@@ -386,7 +399,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             references = SignalReader.references(Words.normalize(o.text)).toMutableSet(),
             reasons = reasons,
             evidence = mutableListOf(Evidence(o.id, EvidenceRole.PRIMARY, quote(o.text, sentence))),
-            firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, versions = mutableSetOf(o.id),
+            firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, newsAt = o.capturedAt, arrivedAt = o.capturedAt, versions = mutableSetOf(o.id),
             declined = read.declined || read.withdrawal != null,
             small = read.acknowledgment || o.fromSelf,
         )
@@ -441,7 +454,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         conversationId = c.id, sender = sender, kind = kind, priority = priority, owner = owner, summary = summary,
         aiSummary = aiSummary, aiModel = aiModel, origin = origin, deadline = deadline,
         reasons = reasons.distinct(), notes = notes.toList(), evidence = evidence.toList(),
-        firstAt = firstAt, lastAt = lastAt, askedAt = askedAt,
+        firstAt = firstAt, lastAt = lastAt, askedAt = askedAt, newsAt = newsAt, arrivedAt = arrivedAt,
     )
 
     companion object {
@@ -466,18 +479,21 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
     }
 }
 
-/** Order inside a list: ownership class first, then stated deadlines, then recency. */
+/** Order inside a list: ownership class first, then stated deadlines, then unseen before seen, then recency. */
 object ItemOrder {
     fun <T> comparator(
         priority: (T) -> Priority,
         deadline: (T) -> Deadline?,
         blocked: (T) -> Boolean,
+        withdrawn: (T) -> Boolean,
         lastAt: (T) -> Instant,
         zone: ZoneId,
     ): Comparator<T> = compareBy<T> { priority(it) }
         .thenBy { due(deadline(it), zone) ?: Instant.MAX }
         .thenBy { if (deadline(it)?.nearTerm == true) 0 else 1 }
         .thenBy { if (blocked(it)) 0 else 1 }
+        // Read somewhere is not done, but what nobody has seen yet comes first.
+        .thenBy { if (withdrawn(it)) 1 else 0 }
         .thenByDescending { lastAt(it) }
 
     private fun due(d: Deadline?, zone: ZoneId): Instant? =

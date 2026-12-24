@@ -200,7 +200,23 @@ class LiveTest {
         publish("CLEAR")
         until("the link is gone") { !graph.capture.links.has(container) }
         assertFalse(graph.capture.links.open(target, container))
-        assertEquals(Status.OPEN, runBlocking { items().single().status })
+        // The publisher removed it itself, as Slack does once a message was read somewhere.
+        until("the hint is there") { items().single().withdrawn }
+        assertEquals(Status.OPEN to Priority.P1, runBlocking { items().single().let { it.status to it.priority } })
+    }
+
+    @Test fun aNotificationSwipedAwayByTheUserIsNoHint() {
+        start()
+        publish("REVIEW"); publish("ASSIGNED_TO_OTHER")
+        until("both are stored") { texts().size == 2 }
+        // Clearing the shade as a user would. Android reports another reason for that than for the app's own removal.
+        val container = runBlocking { records.dao.observations(Instant.EPOCH, 5).first { "#42" in it.text }.containerId }
+        Screen.device.openNotification()
+        Screen.tap("Clear all")
+        until("the link is gone") { !graph.capture.links.has(container) }
+        shell("cmd statusbar collapse")
+        Thread.sleep(300)
+        assertTrue(runBlocking { items().none { it.withdrawn } })
     }
 
     @Test fun theExactMessageOpensOnlyThroughItsLiveNotification() {

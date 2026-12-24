@@ -12,6 +12,7 @@ import io.github.arcbjorn.chuikanri.core.rank.Decision
 import io.github.arcbjorn.chuikanri.core.rank.Decisions
 import io.github.arcbjorn.chuikanri.core.rank.ItemDeriver
 import io.github.arcbjorn.chuikanri.core.rank.ItemIdentity
+import io.github.arcbjorn.chuikanri.core.rank.ItemOrder
 import io.github.arcbjorn.chuikanri.core.rank.NoteCode
 import io.github.arcbjorn.chuikanri.core.rank.ReasonCode
 import io.github.arcbjorn.chuikanri.core.model.Evidence
@@ -205,13 +206,43 @@ class RankingTest {
         val first = obs("Can you review #42?", minute = 0, id = "r1")
         val before = derive(DM, first).single()
         val done = Decision(Status.DONE, T0.plusSeconds(600))
-        assertEquals(Status.DONE, Decisions.effective(before.priority, before.askedAt, done, T0.plusSeconds(700)).status)
+        assertEquals(Status.DONE, Decisions.effective(before.priority, before.newsAt, done, T0.plusSeconds(700)).status)
         val after = derive(DM, first, obs("Can you review #42 again? Tests changed.", minute = 30)).single()
-        val effective = Decisions.effective(after.priority, after.askedAt, done, T0.plusSeconds(3000))
+        val effective = Decisions.effective(after.priority, after.newsAt, done, T0.plusSeconds(3000))
         assertEquals(Status.OPEN, effective.status)
         assertTrue(effective.explanation!!.startsWith("Reopened"))
         val id = ItemIdentity.assign(listOf(before), emptyList()).single().first
         assertEquals(id, ItemIdentity.assign(listOf(after), listOf(ItemIdentity.Existing(id, setOf("r1")))).single().first)
+    }
+
+    @Test fun `a request that was sent before the decision but arrived after it reopens`() {
+        val first = obs("Can you review #42?", minute = 0, id = "d1")
+        val late = obs("#42 is still waiting, can you review it today?", minute = 9, id = "d2").copy(capturedAt = T0.plusSeconds(1200))
+        val done = Decision(Status.DONE, T0.plusSeconds(600))
+        val item = derive(DM, first, late).single()
+        assertTrue("sent before the decision", item.askedAt.isBefore(done.at))
+        assertEquals(Status.OPEN, Decisions.effective(item.priority, item.newsAt, done, T0.plusSeconds(1300)).status)
+        assertEquals(late.capturedAt, item.arrivedAt)
+        // Something that only supports the request is no new request.
+        val more = derive(DM, first, obs("We're blocked.", minute = 9).copy(capturedAt = T0.plusSeconds(1200))).single()
+        assertEquals(Status.DONE, Decisions.effective(more.priority, more.newsAt, done, T0.plusSeconds(1300)).status)
+        assertEquals(T0.plusSeconds(1200), more.arrivedAt)
+    }
+
+    @Test fun `an edit that turns a remark into a request is news`() {
+        val remark = obs("The ledger job finished", minute = 0, id = "e1")
+        val edit = obs("The ledger job finished. Can you check #7?", minute = 0, id = "e2", revisionOf = "e1").copy(capturedAt = T0.plusSeconds(900))
+        val item = derive(DM, remark, edit).single()
+        assertEquals(Priority.P1, item.priority)
+        assertEquals(edit.capturedAt, item.newsAt)
+        // The new wording also decides what later messages belong to.
+        val again = derive(DM, remark, edit, obs("Can you check #7 now please?", minute = 30)).single()
+        assertEquals(listOf(EvidenceRole.PRIMARY, EvidenceRole.SUPERSEDES, EvidenceRole.FOLLOW_UP), again.evidence.map { it.role })
+        // A corrected typo is not.
+        val typo = derive(DM, obs("Can you reveiw #42?", id = "f1"), obs("Can you review #42?", id = "f2", revisionOf = "f1").copy(capturedAt = T0.plusSeconds(900))).single()
+        assertEquals(T0.plusSeconds(2), typo.newsAt)
+        val twice = derive(DM, remark, edit, obs("The ledger job finished.", id = "e3", revisionOf = "e2").copy(capturedAt = T0.plusSeconds(1000))).single()
+        assertEquals(Priority.P3, twice.priority)
     }
 
     @Test fun `an edited side note leaves the request alone`() {
@@ -222,6 +253,19 @@ class RankingTest {
         assertEquals(Priority.P1, item.priority)
         assertEquals("Can you review #42?", item.summary)
         assertTrue(item.notes.any { it.code == NoteCode.EDITED })
+    }
+
+    @Test fun `a notification that Slack took back is a hint and nothing more`() {
+        val ask = obs("Can you review #42?", minute = 0, id = "w1")
+        val back = ask.copy(withdrawnAt = T0.plusSeconds(300))
+        val item = derive(DM, back).single()
+        assertTrue(item.notes.any { it.code == NoteCode.WITHDRAWN_BY_SLACK })
+        assertEquals(derive(DM, ask).single(), item.copy(notes = emptyList()))
+        // One message that is still on the screen is enough to say nothing.
+        assertTrue(derive(DM, back, obs("Can you look at #42 again?", minute = 9)).single().notes.none { it.code == NoteCode.WITHDRAWN_BY_SLACK })
+        data class Row(val name: String, val withdrawn: Boolean, val at: Long)
+        val order = ItemOrder.comparator<Row>({ Priority.P1 }, { null }, { false }, { it.withdrawn }, { T0.plusSeconds(it.at) }, PARIS)
+        assertEquals(listOf("unseen", "seen"), listOf(Row("seen", true, 60), Row("unseen", false, 0)).sortedWith(order).map { it.name })
     }
 
     @Test fun `identity survives losing the first evidence`() {

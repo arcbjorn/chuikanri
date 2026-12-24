@@ -46,7 +46,10 @@ sealed interface Screen {
     data object Settings : Screen
     data class Item(val id: String) : Screen
     data class Brief(val id: Long) : Screen
-    data class Range(val title: String, val from: Instant, val to: Instant, val openItems: Boolean = false) : Screen
+    data class Range(val title: String, val from: Instant, val to: Instant, val by: By = By.SENT) : Screen {
+        /** Slack delivers late, so "since you last looked" has to mean what arrived since then. */
+        enum class By { SENT, ARRIVAL, OPEN }
+    }
     data class ConversationView(val id: String) : Screen
     data class Sources(val ids: List<String>) : Screen
     data class Setting(val page: SettingPage) : Screen

@@ -26,6 +26,8 @@ data class KnownEntry(
 data class Reconciled(
     val window: List<KnownEntry>,
     val fresh: List<Observation>,
+    /** Everything the notification shows right now, new or not. */
+    val shown: List<String>,
     val expired: Int = 0,
     /** Messages from before consent or from a pause. Remembered as hashes, never stored as content. */
     val unauthorized: Int = 0,
@@ -116,7 +118,7 @@ class Reconciler(private val salt: String) {
         // A shrinking window keeps its older hashes for as long as they could matter.
         val kept = window.mapTo(HashSet()) { it.observationId }
         val memory = known.filter { it.observationId !in kept && !Instant.ofEpochMilli(it.anchor).isBefore(cutoff.minus(MEMORY)) }
-        return Reconciled((memory + window).takeLast(MAX_WINDOW), fresh, expired, unauthorized)
+        return Reconciled((memory + window).takeLast(MAX_WINDOW), fresh, window.map { it.observationId }, expired, unauthorized)
     }
 
     private data class Incoming(val entry: ParsedEntry, val author: String, val body: String)

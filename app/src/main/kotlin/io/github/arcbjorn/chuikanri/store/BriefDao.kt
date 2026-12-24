@@ -32,6 +32,16 @@ interface BriefDao {
     @Query("SELECT * FROM container WHERE id = :id") suspend fun container(id: String): ContainerRow?
     @Upsert suspend fun putContainer(row: ContainerRow)
 
+    /** Later messages in the same notification are not affected, they come with rows of their own. */
+    @Query("UPDATE observation SET withdrawnAt = :at WHERE containerId = :containerId AND withdrawnAt IS NULL")
+    suspend fun withdraw(containerId: String, at: Instant): Int
+
+    @Query("UPDATE observation SET withdrawnAt = NULL WHERE id IN (:ids) AND withdrawnAt IS NOT NULL")
+    suspend fun shownAgain(ids: List<String>): Int
+
+    @Query("SELECT DISTINCT c.partition FROM observation o JOIN conversation c ON c.id = o.conversationId WHERE o.containerId = :containerId")
+    suspend fun partitionsOf(containerId: String): List<String>
+
     @Query("INSERT INTO counter(hour, name, count) VALUES(:hour, :name, :by) ON CONFLICT(hour, name) DO UPDATE SET count = count + :by")
     suspend fun count(hour: Instant, name: String, by: Int)
 

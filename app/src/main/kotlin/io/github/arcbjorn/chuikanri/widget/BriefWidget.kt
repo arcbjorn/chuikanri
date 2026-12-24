@@ -70,7 +70,7 @@ class BriefWidget : GlanceAppWidget() {
             val (records, hours) = allowed ?: return@flatMapLatest flowOf(null)
             records.watch { items(Retention.cutoff(graph.clock.instant(), hours)) }.map { rows ->
                 val now = graph.clock.instant()
-                val open = rows.map { Decisions.effective(it.item.priority, it.item.askedAt, it.decision?.model(), now) }.filter { it.status == Status.OPEN }
+                val open = rows.map { Decisions.effective(it.item.priority, it.item.newsAt, it.decision?.model(), now) }.filter { it.status == Status.OPEN }
                 Counts(open.count { it.priority <= Priority.P1 }, open.count { it.priority == Priority.P2 })
             }
         }
