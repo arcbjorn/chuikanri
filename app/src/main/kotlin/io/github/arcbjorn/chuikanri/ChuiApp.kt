@@ -8,7 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import io.github.arcbjorn.chuikanri.capture.CaptureController
-import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
+import io.github.arcbjorn.chuikanri.core.capture.TrueClock
 import io.github.arcbjorn.chuikanri.demo.Demo
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.DeviceLimits
@@ -66,22 +66,21 @@ private fun networkTime(): Instant? = try {
 /** Everything that lives as long as the process, wired by hand. */
 class Graph(
     private val app: Context,
-    val clock: Clock = Clock.systemUTC(),
     loader: EngineLoader = ModelProcess(app),
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val zone: () -> ZoneId = { ZoneId.systemDefault() }
-    private val time = Timekeeper(clock, ::networkTime)
+    val clock: Clock = TrueClock(Clock.systemUTC(), ::networkTime)
     val store = Store(app)
     val host = ModelHost(app, scope, loader)
     val limits = DeviceLimits(app)
     val alerts = Alerts(app)
     val jobs = Jobs(app)
     val analyst = Analyst(store, host, limits, clock, zone)
-    val capture = CaptureController(app, store, scope, clock, zone, time) { items, settings, generation ->
+    val capture = CaptureController(app, store, scope, clock, zone) { items, settings, generation ->
         refresher.afterCapture(items, settings, generation)
     }
-    val refresher: Refresher by lazy { Refresher(app, store, capture, analyst, alerts, jobs, clock, zone, time) }
+    val refresher: Refresher by lazy { Refresher(app, store, capture, analyst, alerts, jobs, clock, zone) }
     val demo by lazy { Demo(app, clock, zone) }
     private var manual: Job? = null
 

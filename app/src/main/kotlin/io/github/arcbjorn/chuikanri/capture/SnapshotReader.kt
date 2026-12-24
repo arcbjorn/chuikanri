@@ -9,7 +9,9 @@ import io.github.arcbjorn.chuikanri.core.capture.Limits
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.Placeholders
 import io.github.arcbjorn.chuikanri.core.capture.SnapshotMessage
+import io.github.arcbjorn.chuikanri.core.capture.TrueClock
 import io.github.arcbjorn.chuikanri.core.capture.bounded
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
@@ -19,7 +21,8 @@ object SnapshotReader {
     private val EARLIEST = Instant.parse("2015-01-01T00:00:00Z")
 
     /** Returns null when the extras cannot be read. They come from another process and may be malformed. */
-    fun read(sbn: StatusBarNotification, sourceId: String, now: Instant): NotificationSnapshot? = try {
+    fun read(sbn: StatusBarNotification, sourceId: String, clock: Clock): NotificationSnapshot? = try {
+        val now = clock.instant()
         val n = sbn.notification
         val extras = n.extras ?: Bundle.EMPTY
         var truncated = false
@@ -48,7 +51,8 @@ object SnapshotReader {
             key = sbn.key,
             groupKey = sbn.groupKey,
             shortcutId = n.shortcutId?.bounded(Limits.TITLE)?.value,
-            postTime = plausible(sbn.postTime, now) ?: now,
+            // This one comes from the phone itself, so it is as wrong as its clock.
+            postTime = plausible(sbn.postTime + TrueClock.correction(clock).toMillis(), now) ?: now,
             whenTime = plausible(n.`when`, now),
             isGroupSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             isOngoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0,

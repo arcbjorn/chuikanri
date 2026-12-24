@@ -21,7 +21,7 @@ import io.github.arcbjorn.chuikanri.Device.shell
 import io.github.arcbjorn.chuikanri.Device.until
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
 import io.github.arcbjorn.chuikanri.core.capture.SnapshotMessage
-import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
+import io.github.arcbjorn.chuikanri.core.capture.TrueClock
 import io.github.arcbjorn.chuikanri.core.model.IncidentRule
 import io.github.arcbjorn.chuikanri.core.model.Owner
 import io.github.arcbjorn.chuikanri.core.model.Priority
@@ -38,10 +38,12 @@ import io.github.arcbjorn.chuikanri.core.schedule.QuietHours
 import io.github.arcbjorn.chuikanri.core.synthetic.Corpus
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.ModelHost
+import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.AlertRow
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.ErasableFiles
 import io.github.arcbjorn.chuikanri.store.ModelSettings
+import io.github.arcbjorn.chuikanri.store.StateRow
 import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.ui.ItemView
 import io.github.arcbjorn.chuikanri.ui.MainActivity
@@ -54,8 +56,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -300,7 +302,7 @@ class LiveTest {
     }
 
     private fun refresher(clock: Clock = graph.clock, network: Instant? = null) =
-        Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, clock, graph.zone, Timekeeper(clock) { network })
+        Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, TrueClock(clock) { network }, graph.zone)
 
     /** The page was ranked, but the process ended before it was announced. */
     @Test fun anIncidentThatWasOnlyRankedStillAlerts() {
@@ -326,14 +328,13 @@ class LiveTest {
         publish("REVIEW")
         until("the message is stored") { texts().size == 1 }
         val real = graph.clock.instant()
-        val clock = TestClock(real)
-        val refresher = refresher(clock, network = real)
         runBlocking {
-            refresher.maintain()
             val rows = records.dao.observations(Instant.EPOCH, 9)
             val consent = graph.store.settingsNow().capture
-            for (days in listOf(-1L, 3L)) {
-                clock.now = real.plus(Duration.ofDays(days))
+            // Without a time from the network, nobody can know that a clock is ahead. Then messages expire early.
+            for ((days, network) in listOf(-1L to real, 3L to real, -1L to null)) {
+                val clock = TestClock(real.plus(Duration.ofDays(days)))
+                val refresher = refresher(clock, network)
                 refresher.clockChanged()
                 clock.now = real
                 refresher.clockChanged()
@@ -344,6 +345,22 @@ class LiveTest {
         }
     }
 
+    /** Noted by a clock that was ahead, at a time when Android knew no better. */
+    @Test fun wrongTimesAreRepairedOnceTheRightOneIsKnown() {
+        start()
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        val real = graph.clock.instant()
+        runBlocking {
+            graph.store.write(graph.store.currentGeneration) { it.dao.putState(StateRow(StateNames.LAST_VIEWED, real.plus(Duration.ofDays(1)).toEpochMilli())) }
+            refresher(network = null).maintain()
+            assertTrue("nobody can tell yet", records.dao.latestTime()!!.isAfter(real.plusSeconds(3600)))
+            refresher(network = real).maintain()
+            assertFalse(records.dao.latestTime()!!.isAfter(real.plusSeconds(60)))
+            assertEquals(1, texts().size)
+        }
+    }
+
     /** The clock of the phone itself, and the time that Android has from the network. */
     @Test fun aPhoneRecoversFromAWrongClock() {
         fun network() = runCatching { SystemClock.currentNetworkTimeClock().instant() }.getOrNull()
@@ -351,8 +368,9 @@ class LiveTest {
         fun wrongBy(time: Duration) {
             shell("cmd alarm set-time ${(network()!! + time).toEpochMilli()}")
             until("the clock is set") { Duration.between(network()!! + time, Instant.now()).abs() < Duration.ofSeconds(5) }
+            assertTrue("the app is not impressed", Duration.between(network(), graph.clock.instant()).abs() < Duration.ofSeconds(5))
         }
-        suspend fun future() = records.dao.latestTime()!!.isAfter(Instant.now().plusSeconds(60))
+        fun right(at: Instant) = Duration.between(at, network()).abs() < Duration.ofMinutes(1)
         start()
         publish("REVIEW")
         until("the message is stored") { texts().size == 1 }
@@ -364,16 +382,21 @@ class LiveTest {
             until("capture goes on") { texts().size == 2 }
             runBlocking { graph.refresher.maintain() }
             assertEquals("nothing expires because of a wrong clock", 2, runBlocking { texts().size })
-            wrongBy(Duration.ZERO)
-            until("its times are repaired") { !future() }
-            assertTrue("capture goes on", runBlocking { graph.store.settingsNow().capture.running && records.dao.hasOpenCoverage() })
+            assertTrue("and all times are right", runBlocking { records.dao.observations(Instant.EPOCH, 9).all { right(it.capturedAt) && right(it.eventAt) } })
             wrongBy(Duration.ofDays(-2))
-            Thread.sleep(1_000)
+            runBlocking {
+                graph.capture.pause()
+                graph.capture.enable()
+                assertTrue("consent begins now", right(Instant.ofEpochMilli(graph.store.settingsNow().capture.periods.last().from)))
+                graph.refresher.maintain()
+            }
             wrongBy(Duration.ZERO)
-            Thread.sleep(1_000)
+            Thread.sleep(500)
             runBlocking { graph.refresher.maintain() }
             assertEquals("both are still there", 2, runBlocking { texts().size })
             assertTrue("and still shown", runBlocking { item("review #42") } != null)
+            publish("GROWING")
+            until("capture goes on") { texts().size > 2 }
         } finally {
             wrongBy(Duration.ZERO)
             shell("settings put global auto_time $automatic")

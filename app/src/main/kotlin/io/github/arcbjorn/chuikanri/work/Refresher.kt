@@ -2,7 +2,7 @@ package io.github.arcbjorn.chuikanri.work
 
 import android.content.Context
 import io.github.arcbjorn.chuikanri.capture.CaptureController
-import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
+import io.github.arcbjorn.chuikanri.core.capture.TrueClock
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import io.github.arcbjorn.chuikanri.core.schedule.AlertVerdict
@@ -39,7 +39,6 @@ class Refresher(
     private val jobs: Jobs,
     private val clock: Clock,
     private val zone: () -> ZoneId,
-    private val time: Timekeeper = Timekeeper(clock) { null },
 ) {
     /** The app is on the screen. A brief that is made now needs no notification. */
     @Volatile var inFront = false
@@ -96,7 +95,7 @@ class Refresher(
      */
     suspend fun keepFresh() {
         while (true) {
-            val cutoff = Retention.cutoff(time.earliest(), store.settingsNow().retentionHours)
+            val cutoff = Retention.cutoff(clock.instant(), store.settingsNow().retentionHours)
             val oldest = store.openRecords()?.let { r -> r.unlessClosed(null) { r.dao.oldestAnchor() } }
             val expired = oldest?.isBefore(cutoff) == true
             if (expired) maintain()
@@ -129,9 +128,9 @@ class Refresher(
         val changed = withContext(NonCancellable) {
             var late = emptyList<Pair<String, DerivedItem>>()
             val purged = store.write(generation) { r ->
-                time.confirmed()?.let { r.correctTimes(it) }
-                capture.alive(r, clock.instant())
-                val now = time.earliest()
+                val now = clock.instant()
+                if (TrueClock.isCertain(clock)) r.correctTimes(now)
+                capture.alive(r, now)
                 if (!lookedBack) r.rankPagesAgain(now.minus(AlertPolicy.FRESH))
                 // Before the cleanup, which ranks as well but tells nobody what it found.
                 late = r.settle(now, zone())

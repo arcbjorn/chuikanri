@@ -369,8 +369,8 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
      * not yet given and messages would be kept for too long. Everything after [now] moves back by the same span,
      * except consent, which only ever shrinks.
      *
-     * Only for a time that is certain, see [io.github.arcbjorn.chuikanri.core.capture.Timekeeper.confirmed]. With
-     * a clock that is behind for a moment, this would make every message look old, and the cleanup would delete it.
+     * Only for a time that is certain, see [io.github.arcbjorn.chuikanri.core.capture.TrueClock.isCertain]. With a
+     * clock that is behind for a moment, this would make every message look old, and the cleanup would delete it.
      */
     suspend fun correctTimes(now: Instant): Boolean {
         val limit = now.plus(CLOCK_TOLERANCE)

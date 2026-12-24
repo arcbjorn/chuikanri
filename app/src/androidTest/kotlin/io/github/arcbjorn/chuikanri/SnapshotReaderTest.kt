@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.arcbjorn.chuikanri.capture.SnapshotReader
 import io.github.arcbjorn.chuikanri.core.capture.ParseOutcome
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import java.time.Clock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assume.assumeTrue
@@ -42,7 +43,7 @@ class SnapshotReaderTest {
                 val nobody = Person.Builder().setName("").build()
                 val styles = listOf(Notification.MessagingStyle(nobody).addMessage(Notification.MessagingStyle.Message(words, System.currentTimeMillis(), nobody)), Notification.BigTextStyle().bigText(words))
                 for (style in styles) {
-                    val outcome = ADAPTER.parse(SnapshotReader.read(posted(style, words), "test", Instant.now())!!, "Acme")
+                    val outcome = ADAPTER.parse(SnapshotReader.read(posted(style, words), "test", Clock.systemUTC())!!, "Acme")
                     assertEquals("$language $words", ParseOutcome.Skipped(SkipReason.HIDDEN_PREVIEW), outcome)
                 }
             }

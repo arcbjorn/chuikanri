@@ -258,12 +258,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun update(change: (AppSettings) -> AppSettings) {
         graph.scope.launch {
             graph.store.update(change = change) ?: return@launch
-            graph.store.write(graph.store.currentGeneration) { r ->
-                val now = graph.clock.instant()
-                r.settle(now, graph.zone())
-                r.purge(r.settingsNow(), now, graph.zone())
-            }
-            graph.refresher.reschedule()
+            graph.refresher.maintain()
             BriefWidget.refresh(getApplication())
         }
     }

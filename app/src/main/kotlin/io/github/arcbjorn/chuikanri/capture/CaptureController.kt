@@ -17,7 +17,6 @@ import android.service.notification.StatusBarNotification
 import io.github.arcbjorn.chuikanri.core.capture.Look
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
-import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
 import io.github.arcbjorn.chuikanri.core.schedule.GapReason
@@ -52,7 +51,6 @@ class CaptureController(
     private val scope: CoroutineScope,
     private val clock: Clock,
     private val zone: () -> ZoneId,
-    private val time: Timekeeper = Timekeeper(clock) { null },
     /** Called with fresh items after each batch, outside the store lock. */
     private val onDerived: suspend (List<Pair<String, DerivedItem>>, AppSettings, Long) -> Unit,
 ) {
@@ -195,7 +193,7 @@ class CaptureController(
     }
 
     private fun submit(open: Gate, source: Source, sbn: StatusBarNotification, again: Boolean = false) {
-        val snapshot = SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())
+        val snapshot = SnapshotReader.read(sbn, source.adapter.sourceId, clock)
         val link = links.remember(sbn, Records.containerId(source.adapter.sourceId, sbn.key))
         val event = if (snapshot == null) Event.Malformed(open.generation) else Event.Post(open.generation, source, snapshot, link, again)
         if (events.trySend(event).isFailure) overflow.incrementAndGet()
@@ -287,7 +285,7 @@ class CaptureController(
         if (sources.isEmpty()) return Looked.NoSource
         val looks = service.active(sources.keys, summaries = true).filter { it.user == Process.myUserHandle() }.sortedByDescending { it.postTime }.mapNotNull { sbn ->
             val source = sources.getValue(sbn.packageName)
-            SnapshotReader.read(sbn, source.adapter.sourceId, clock.instant())?.let { Look.at(it, source.adapter, settings.scope) }
+            SnapshotReader.read(sbn, source.adapter.sourceId, clock)?.let { Look.at(it, source.adapter, settings.scope) }
         }
         return Looked.Found(looks)
     }
@@ -303,7 +301,7 @@ class CaptureController(
     // User actions
 
     suspend fun enable() {
-        val now = time.latest()
+        val now = clock.instant()
         store.update { it.copy(capture = it.capture.start(now)) } ?: return
         refresh()
         if (listener == null) recheckAccess()
@@ -312,8 +310,7 @@ class CaptureController(
     suspend fun pause() = deciding.withLock {
         shut()
         val now = clock.instant()
-        val end = time.earliest()
-        store.update { it.copy(capture = it.capture.pause(end)) }
+        store.update { it.copy(capture = it.capture.pause(now)) }
         store.write(store.currentGeneration) { it.dao.closeCoverage(now, GapReason.PAUSED.name) }
         Unit
     }
@@ -352,7 +349,7 @@ class CaptureController(
                 if (event.generation == generation) ingestTwice(records, event, settings)
                 done++
             }
-            settings to records.settle(time.earliest(), zone())
+            settings to records.settle(now, zone())
         } ?: run {
             if (store.outOfSpace.value) {
                 // Counted with the next batch that can be written. What stays on the screen until then is read again.
