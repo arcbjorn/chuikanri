@@ -1,0 +1,58 @@
+# Field test on a phone
+
+Nothing in this list has been done yet. Steps 1 to 4 use invented messages only.
+Do step 5 only after you have confirmed that your employer allows it.
+
+## 1. Install
+
+- [ ] `adb devices` shows the phone
+- [ ] `adb install app/build/outputs/apk/debug/app-debug.apk`
+- [ ] `adb install publisher/build/outputs/apk/debug/publisher-debug.apk`
+- [ ] `adb shell getconf PAGE_SIZE`, note 4096 or 16384
+- [ ] The demo opens, light and dark theme, largest font size
+
+## 2. Synthetic messages
+
+- [ ] Set up with the workspace name `Northwind (demo)` and "Every conversation in it"
+- [ ] Allow notification access. If Android blocks it, see restricted settings in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+- [ ] Settings, Capture and coverage, turn on "Also read the synthetic publisher"
+- [ ] Open Synthetic publisher, allow notifications, tap each scenario
+- [ ] "Direct request" is at the top as "Needs you". "Drill" and "Message that gives orders" cause no incident.
+- [ ] "Notification that grows and repeats" adds three messages, "Two identical messages" adds two
+- [ ] "Open in Slack" opens the synthetic message. After you dismiss the notification, the button says "Open Slack".
+- [ ] Pause, post something, resume. The message from the pause does not appear.
+
+## 3. Lock and widget
+
+- [ ] Fingerprint, face and PIN each unlock. Cancel shows nothing.
+- [ ] Recents shows no content
+- [ ] The widget says "Brief ready" while counts are off
+- [ ] Restart the phone. Before the first unlock nothing runs. Afterwards capture continues.
+
+## 4. Offline model
+
+- [ ] Import E2B as described in [MODEL.md](MODEL.md)
+- [ ] Turn on airplane mode, Wi-Fi and Bluetooth off
+- [ ] Post "Direct request" and refresh. The item shows a model interpretation.
+- [ ] Settings, Local model shows GPU or CPU. Note which.
+- [ ] Run the benchmark, see [BENCHMARK.md](BENCHMARK.md). Repeat for E4B if there is room.
+- [ ] Watch the battery page of Android for a day with the default schedule
+
+Slack itself needs a connection to receive new messages. Airplane mode only shows that this app does not.
+
+## 5. Slack
+
+In Slack on the phone, under Notifications:
+
+- [ ] Mobile notifications: immediately, even if you are active
+- [ ] Direct messages, mentions and keywords by default
+- [ ] All new messages for the few channels you selected here
+- [ ] Replies to threads you follow, where your workspace allows it
+- [ ] Leave preview settings of your employer as they are
+
+Then:
+
+- [ ] Choose the narrowest scope that helps, start capture
+- [ ] Ask a colleague for one direct message, one mention and one thread reply. Compare with the health check.
+- [ ] Note what Slack really sends: workspace name, sender, channel title, thread title. The parser was built from Android's documented fields, not from recorded Slack notifications.
+- [ ] Turn off "Also read the synthetic publisher"

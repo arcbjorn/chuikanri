@@ -1,0 +1,27 @@
+# Troubleshooting
+
+Settings, Capture and coverage shows counts for each of these cases.
+
+| What you see | Likely reason | What to do |
+|---|---|---|
+| "Notification access is not granted" | It was never given, or Android revoked it | Change or revoke access, then allow Chūi kanri |
+| The switch in Android settings is greyed out | Android restricts sensitive access for apps that were not installed from a store | Open the app's info page in Android settings, tap the menu in the corner, Allow restricted settings |
+| "Android has disconnected the listener" | The app was updated or stopped by the system | Open the app. If it stays, turn notification access off and on. |
+| "Workspace not stated" goes up | Slack left out the workspace name, which it may do with one workspace | Under What is captured, state that Slack is signed in to this workspace only |
+| "Out of scope" goes up | The workspace or channel name differs from what you entered | Compare the spelling with a real notification |
+| "Without a preview" goes up | Slack or your employer hides message text in notifications | Nothing here can or should change that |
+| Nothing arrives while you use Slack on a computer | Slack holds back mobile notifications while you are active elsewhere | In Slack, Notifications, set mobile notifications to be sent immediately, even if you are active |
+| "The installed Slack app could not be verified" | It is signed with a certificate that Slack did not publish when this was built | Compare with `slack.com/.well-known/assetlinks.json` and update `Sources.kt` |
+| "Your data cannot be opened" | The Keystore key is gone, for example after a restore | Try again. If it stays, the data is lost and only erasing helps. Nothing is deleted without asking. |
+| Briefs come late | Android delays background jobs in Doze | Opening the app catches up. Exact alarms are left out on purpose. |
+| The model fails to import | The message names the reason: hash, format, space or test | See [MODEL.md](MODEL.md) |
+| "The GPU did not work with this model" | Driver or memory limits | The CPU is used. Try the GPU again after a system update. |
+| Answers are cut or slow | Heat, low memory | Refresh later, or use E2B instead of E4B |
+
+## Development
+
+| Problem | Reason |
+|---|---|
+| `checkDebugAarMetadata` fails | Platform 37.2 is missing. Compose needs 37.1 or newer to compile. |
+| `scripts/eval.sh` ends with `UnsupportedClassVersionError` | The desktop LiteRT-LM needs Java 25 or newer. Set `EVAL_JAVA_HOME`. |
+| Device tests refuse to run | They grant access and set a PIN, so they only run on an emulator |
