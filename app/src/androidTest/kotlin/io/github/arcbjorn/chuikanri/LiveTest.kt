@@ -48,6 +48,7 @@ import io.github.arcbjorn.chuikanri.widget.BriefWidgetReceiver
 import io.github.arcbjorn.chuikanri.work.Jobs
 import io.github.arcbjorn.chuikanri.work.Refresher
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
@@ -410,6 +411,34 @@ class LiveTest {
             assertTrue(run.await())
             assertNotEquals("the next one is planned at the end", planned, job())
         }
+    }
+
+    /** Android may hold our jobs back for hours while the phone sleeps. */
+    @Test fun aLateBriefIsMadeWhenTheScreenTurnsOn() {
+        startWithADueBrief()
+        runBlocking { graph.refresher.maintain() }
+        until("the first brief is announced") { manager.activeNotifications.size == 1 }
+        manager.cancelAll()
+        val clock = TestClock(graph.clock.instant())
+        val refresher = Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, clock, graph.zone)
+        suspend fun briefs() = records.dao.briefsNow().size
+        runBlocking {
+            refresher.maintain()
+            val before = briefs()
+            refresher.catchUp()
+            assertEquals("nothing is late", before, briefs())
+            clock.advance(Duration.ofHours(13))
+            refresher.catchUp()
+            assertTrue("one of the two daily briefs was missed", briefs() > before)
+        }
+        until("it is announced") { manager.activeNotifications.size == 1 }
+
+        // The app itself listens for the screen.
+        val planned = Refresher::class.java.getDeclaredField("nextBrief").apply { isAccessible = true }
+        planned.set(graph.refresher, Instant.EPOCH)
+        shell("input keyevent SLEEP")
+        shell("input keyevent WAKEUP")
+        until("it caught up") { (planned.get(graph.refresher) as Instant).isAfter(Instant.now()) }
     }
 
     @Test fun aBriefMadeWhileTheAppIsOpenDoesNotInterrupt() {

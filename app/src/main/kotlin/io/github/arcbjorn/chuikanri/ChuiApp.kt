@@ -1,8 +1,11 @@
 package io.github.arcbjorn.chuikanri
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import io.github.arcbjorn.chuikanri.capture.CaptureController
 import io.github.arcbjorn.chuikanri.demo.Demo
 import io.github.arcbjorn.chuikanri.model.Analyst
@@ -78,6 +81,14 @@ class Graph(
             if (store.state.value !is StoreState.Unavailable) host.importer.clean(store.settingsNow().model.file)
             refresher.maintain()
         }
+        app.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    scope.launch { refresher.catchUp() }
+                }
+            },
+            IntentFilter(Intent.ACTION_SCREEN_ON), Context.RECEIVER_NOT_EXPORTED,
+        )
         // The user took the access away in Android's settings, so nothing of this app should stay on the screen.
         scope.launch { capture.accessGranted.drop(1).filter { !it }.collect { refresher.clearSurfaces() } }
     }

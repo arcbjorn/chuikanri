@@ -17,6 +17,7 @@ import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.widget.BriefWidget
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -36,6 +37,9 @@ class Refresher(
 ) {
     /** The app is on the screen. A brief that is made now needs no notification. */
     @Volatile var inFront = false
+    /** What the jobs should do next, and when everything was last looked after. */
+    @Volatile private var nextBrief: Instant? = null
+    @Volatile private var lastRound = Instant.EPOCH
     private val planning = Mutex()
 
     /** Returns false when work is left that a later run should pick up. */
@@ -60,6 +64,17 @@ class Refresher(
         if (due) analyst.run(manual = false, SCHEDULED_BUDGET)
     }
 
+    /**
+     * Android may hold the jobs back for hours while the phone sleeps, or after a long analysis has used up the
+     * time it grants. So this also runs when the screen turns on and when a message arrives. Usually nothing is late.
+     */
+    suspend fun catchUp() {
+        val now = clock.instant()
+        val brief = nextBrief ?: return
+        if (now.isBefore(brief) && Duration.between(lastRound, now) < LATE) return
+        maintain()
+    }
+
     /** Everything that is quick: expiry, a brief that is due, and the plan for the next jobs. */
     suspend fun maintain(): AppSettings? = prepare().also { reschedule() }
 
@@ -72,6 +87,7 @@ class Refresher(
         val settings = store.settingsNow()
         val now = clock.instant()
         capture.recheckAccess()
+        lastRound = now
         val generation = store.currentGeneration
         val (purged, late) = store.write(generation) { r ->
             capture.alive(r, now)
@@ -93,8 +109,9 @@ class Refresher(
         if (store.state.value is StoreState.Unavailable) return@withLock
         val settings = store.settingsNow()
         val now = clock.instant()
+        nextBrief = if (settings.capture.enabled) BriefPlanner.nextWake(now, zone(), settings.schedule) else null
         when {
-            settings.capture.enabled -> jobs.schedule(settings.schedule, BriefPlanner.nextWake(now, zone(), settings.schedule), now)
+            settings.capture.enabled -> jobs.schedule(settings.schedule, nextBrief, now)
             // Nothing new comes in, but what is stored still has to be deleted on time.
             store.openRecords()?.dao?.oldestAnchor() != null -> jobs.schedule(settings.schedule.copy(mode = ScheduleMode.ON_DEMAND), nextBrief = null, now)
             else -> jobs.cancelAll()
@@ -118,6 +135,7 @@ class Refresher(
     suspend fun afterCapture(items: List<Pair<String, DerivedItem>>, settings: AppSettings, generation: Long) {
         alert(items, settings, generation)
         if (settings.alerts.showCounts && items.isNotEmpty()) BriefWidget.refresh(context)
+        catchUp()
     }
 
     private suspend fun alert(items: List<Pair<String, DerivedItem>>, settings: AppSettings, generation: Long) {
@@ -140,5 +158,7 @@ class Refresher(
         /** WorkManager stops a worker after ten minutes. This leaves room to finish cleanly. */
         val SCHEDULED_BUDGET: Duration = Duration.ofMinutes(6)
         val MANUAL_BUDGET: Duration = Duration.ofMinutes(5)
+        /** The slowest of the jobs runs every two hours. */
+        private val LATE: Duration = Duration.ofMinutes(125)
     }
 }
