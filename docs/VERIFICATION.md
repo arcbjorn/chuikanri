@@ -75,6 +75,7 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | Gemma 4 E2B imported through the system file picker in airplane mode, hash checked, one message read on the CPU, nothing of it in the log | `SetupTest`, emulator only |
 | If the GPU fails, the CPU is used | Happened for real in that run, and `AnalystTest` |
 | Accessibility services without a disability purpose cannot read messages, from Android 14 on | `LockTest`, with a spy that reads another app at the same time. On Android 13 the same spy can read them. |
+| Everything that can be tapped has a name for screen readers and is at least 48 dp large, on all demo and settings screens | `AccessibilityTest`. Whether TalkBack reads it in a sensible order needs a person. |
 | Android 13, the oldest supported version | The whole device suite and the restart on an API 33 emulator with 4 KB pages, without the accessibility test above and the real model. Not repeated since then, and much has changed: database versions 2 and 3, late arrivals, gaps, the widget. |
 | Crash reports carry no text | `CrashTextTest` |
 | The release build starts, runs the demo and does not open its files to a computer | By hand on the emulator, signed with a throwaway key |
