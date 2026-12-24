@@ -2,6 +2,7 @@ package io.github.arcbjorn.chuikanri.work
 
 import android.content.Context
 import io.github.arcbjorn.chuikanri.capture.CaptureController
+import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import io.github.arcbjorn.chuikanri.core.schedule.AlertVerdict
@@ -36,6 +37,7 @@ class Refresher(
     private val jobs: Jobs,
     private val clock: Clock,
     private val zone: () -> ZoneId,
+    private val time: Timekeeper = Timekeeper(clock) { null },
 ) {
     /** The app is on the screen. A brief that is made now needs no notification. */
     @Volatile var inFront = false
@@ -100,16 +102,16 @@ class Refresher(
     private suspend fun prepare(): AppSettings? {
         store.openRecords() ?: return null
         val settings = store.settingsNow()
-        val now = clock.instant()
         capture.recheckAccess()
-        lastRound = now
+        lastRound = clock.instant()
         val generation = store.currentGeneration
         // Ranking a page and announcing it belong together, even when the job that does it is replaced meanwhile.
         val changed = withContext(NonCancellable) {
             var late = emptyList<Pair<String, DerivedItem>>()
             val purged = store.write(generation) { r ->
-                r.correctTimes(now)
-                capture.alive(r, now)
+                time.confirmed()?.let { r.correctTimes(it) }
+                capture.alive(r, clock.instant())
+                val now = time.earliest()
                 // Before the cleanup, which ranks as well but tells nobody what it found.
                 late = r.settle(now, zone())
                 r.purge(settings, now, zone())
@@ -137,7 +139,7 @@ class Refresher(
             // Replacing a job also cancels it when it is at work. The run plans the next brief itself at its end.
             settings.capture.enabled -> jobs.schedule(settings.schedule, nextBrief, now, keepBrief = running.get() > 0, startOver)
             // Nothing new comes in, but what is stored still has to be deleted on time.
-            store.openRecords()?.dao?.oldestAnchor() != null -> jobs.schedule(settings.schedule.copy(mode = ScheduleMode.ON_DEMAND), nextBrief = null, now)
+            store.openRecords()?.dao?.oldestAnchor() != null -> jobs.schedule(settings.schedule.copy(mode = ScheduleMode.ON_DEMAND), nextBrief = null, now, startOver = startOver)
             else -> jobs.cancelAll()
         }
     }

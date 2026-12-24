@@ -17,6 +17,7 @@ import android.service.notification.StatusBarNotification
 import io.github.arcbjorn.chuikanri.core.capture.Look
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
 import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.schedule.CaptureState
 import io.github.arcbjorn.chuikanri.core.schedule.GapReason
@@ -51,6 +52,7 @@ class CaptureController(
     private val scope: CoroutineScope,
     private val clock: Clock,
     private val zone: () -> ZoneId,
+    private val time: Timekeeper = Timekeeper(clock) { null },
     /** Called with fresh items after each batch, outside the store lock. */
     private val onDerived: suspend (List<Pair<String, DerivedItem>>, AppSettings, Long) -> Unit,
 ) {
@@ -300,7 +302,7 @@ class CaptureController(
     // User actions
 
     suspend fun enable() {
-        val now = clock.instant()
+        val now = time.latest()
         store.update { it.copy(capture = it.capture.start(now)) } ?: return
         refresh()
         if (listener == null) recheckAccess()
@@ -309,7 +311,8 @@ class CaptureController(
     suspend fun pause() = deciding.withLock {
         shut()
         val now = clock.instant()
-        store.update { it.copy(capture = it.capture.pause(now)) }
+        val end = time.earliest()
+        store.update { it.copy(capture = it.capture.pause(end)) }
         store.write(store.currentGeneration) { it.dao.closeCoverage(now, GapReason.PAUSED.name) }
         Unit
     }
@@ -348,7 +351,7 @@ class CaptureController(
                 if (event.generation == generation) ingestTwice(records, event, settings)
                 done++
             }
-            settings to records.settle(now, zone())
+            settings to records.settle(time.earliest(), zone())
         } ?: run {
             if (store.outOfSpace.value) {
                 // Counted with the next batch that can be written. What stays on the screen until then is read again.

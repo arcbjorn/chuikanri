@@ -19,6 +19,7 @@ import io.github.arcbjorn.chuikanri.Device.publish
 import io.github.arcbjorn.chuikanri.Device.shell
 import io.github.arcbjorn.chuikanri.Device.until
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
+import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
 import io.github.arcbjorn.chuikanri.core.model.IncidentRule
 import io.github.arcbjorn.chuikanri.core.model.Owner
 import io.github.arcbjorn.chuikanri.core.model.Priority
@@ -291,6 +292,33 @@ class LiveTest {
             assertEquals("the old one is gone", 1, texts().size)
         }
         until("the alert is there") { manager.activeNotifications.size == 1 }
+    }
+
+    private fun refresher(clock: Clock = graph.clock, network: Instant? = null) =
+        Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, clock, graph.zone, Timekeeper(clock) { network })
+
+    /** Set back by a day and forward again. For a moment, everything stored seems to come from the future. */
+    @Test fun aClockThatIsWrongForAMomentDestroysNothing() {
+        start()
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        val real = graph.clock.instant()
+        val clock = TestClock(real)
+        val refresher = refresher(clock, network = real)
+        runBlocking {
+            refresher.maintain()
+            val rows = records.dao.observations(Instant.EPOCH, 9)
+            val consent = graph.store.settingsNow().capture
+            for (days in listOf(-1L, 3L)) {
+                clock.now = real.plus(Duration.ofDays(days))
+                refresher.clockChanged()
+                clock.now = real
+                refresher.clockChanged()
+                assertEquals("$days days", rows, records.dao.observations(Instant.EPOCH, 9))
+                assertEquals("$days days", consent, graph.store.settingsNow().capture)
+                assertTrue("$days days", item("review #42") != null)
+            }
+        }
     }
 
     /** The page is stored with the last free space. That it was announced cannot be noted any more. */

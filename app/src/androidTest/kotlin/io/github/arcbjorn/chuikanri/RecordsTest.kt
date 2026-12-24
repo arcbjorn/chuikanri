@@ -1,5 +1,6 @@
 package io.github.arcbjorn.chuikanri
 
+import io.github.arcbjorn.chuikanri.store.CaptureSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import io.github.arcbjorn.chuikanri.store.CoverageRow
@@ -268,7 +269,27 @@ class RecordsTest {
         val day = generateSequence(clock.now) { it.plus(Duration.ofMinutes(30)) }.take(49).mapNotNull { at -> runBlocking { r.createDueBrief(settings, at, ZoneOffset.UTC) } }.toList()
         assertTrue("the briefs of the next day are made", day.map { it.due.kind }.containsAll(listOf(BriefKind.MORNING, BriefKind.CLOSEOUT)))
         val consent = r.settingsNow().capture.periods.last()
-        assertTrue("never earlier than it was given", consent.from >= real.plusSeconds(60).toEpochMilli() && consent.from <= clock.now.toEpochMilli())
+        assertEquals("it begins again now", clock.now.toEpochMilli() to null, consent.from to consent.to)
+    }
+
+    /** Consent only ever shrinks. When a period really ended is unknown, so nothing more may come in through it. */
+    @Test fun aWrongClockNeverWidensConsent() {
+        val now = start.plus(Duration.ofHours(4))
+        val limit = now.plus(Duration.ofMinutes(10))
+        fun at(hour: Long) = start.plus(Duration.ofHours(hour))
+        fun allowed(c: CaptureSettings) = (-30L..80L).filter { c.windows().contains(at(it)) }
+
+        // One day ahead: paused at 1 and turned on again at 3.
+        val ahead = CaptureSettings().start(at(0)).pause(at(25)).start(at(27))
+        assertEquals("only from now on", (4L..80L).toList(), allowed(ahead.shrunk(limit, now)))
+        assertTrue(ahead.shrunk(limit, now).running)
+        // Paused while it was ahead. It stays paused, and no period goes on into the future.
+        val paused = CaptureSettings().start(at(24)).pause(at(26)).shrunk(limit, now)
+        assertEquals(true to emptyList<Long>(), paused.paused to allowed(paused))
+        assertTrue("paused is not turned off", paused.enabled)
+        // What is right stays as it is.
+        val right = CaptureSettings().start(at(0)).pause(at(1)).start(at(2))
+        assertEquals(right, right.shrunk(limit, now))
     }
 
     /** Android ends a process whenever it likes, also between storing a message and ranking it. */

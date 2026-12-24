@@ -44,11 +44,16 @@ data class CaptureSettings(val periods: List<Period> = emptyList(), val paused: 
 
     val latest: Instant? get() = periods.maxOfOrNull { maxOf(it.from, it.to ?: it.from) }?.let(Instant::ofEpochMilli)
 
-    /** See [Records.correctTimes]. */
-    fun corrected(limit: Instant, by: Long): CaptureSettings {
-        fun fix(at: Long) = if (at > limit.toEpochMilli()) at - by else at
-        return copy(periods = periods.map { Period(fix(it.from), it.to?.let(::fix)) })
-    }
+    /**
+     * For what a clock noted that ran ahead, see [Records.correctTimes]. Nobody knows when a period really began or
+     * ended, so it is not moved: one that is open begins now, and one whose end is unknown allows nothing any more.
+     */
+    fun shrunk(limit: Instant, now: Instant) = copy(
+        periods = periods.map { p ->
+            val from = if (p.from > limit.toEpochMilli()) now.toEpochMilli() else p.from
+            Period(from, p.to?.let { if (it > limit.toEpochMilli() || it < from) from else it })
+        },
+    )
 
     /** For consent that may have ended without anybody having saved it. */
     fun withdrawn() = if (!running) this else CaptureSettings(periods.dropLast(1) + periods.last().let { it.copy(to = it.from) }, true)

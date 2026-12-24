@@ -6,7 +6,9 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.SystemClock
 import io.github.arcbjorn.chuikanri.capture.CaptureController
+import io.github.arcbjorn.chuikanri.core.capture.Timekeeper
 import io.github.arcbjorn.chuikanri.demo.Demo
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.DeviceLimits
@@ -18,6 +20,8 @@ import io.github.arcbjorn.chuikanri.store.StoreState
 import io.github.arcbjorn.chuikanri.work.Alerts
 import io.github.arcbjorn.chuikanri.work.Jobs
 import io.github.arcbjorn.chuikanri.work.Refresher
+import java.time.DateTimeException
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +56,13 @@ class ChuiApp : Application() {
 
 val Context.graph: Graph get() = (applicationContext as ChuiApp).graph
 
+/** What Android itself has learned from the network since the phone started. The app has no access to the network. */
+private fun networkTime(): Instant? = try {
+    SystemClock.currentNetworkTimeClock().instant()
+} catch (_: DateTimeException) {
+    null
+}
+
 /** Everything that lives as long as the process, wired by hand. */
 class Graph(
     private val app: Context,
@@ -60,16 +71,17 @@ class Graph(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val zone: () -> ZoneId = { ZoneId.systemDefault() }
+    private val time = Timekeeper(clock, ::networkTime)
     val store = Store(app)
     val host = ModelHost(app, scope, loader)
     val limits = DeviceLimits(app)
     val alerts = Alerts(app)
     val jobs = Jobs(app)
     val analyst = Analyst(store, host, limits, clock, zone)
-    val capture = CaptureController(app, store, scope, clock, zone) { items, settings, generation ->
+    val capture = CaptureController(app, store, scope, clock, zone, time) { items, settings, generation ->
         refresher.afterCapture(items, settings, generation)
     }
-    val refresher: Refresher by lazy { Refresher(app, store, capture, analyst, alerts, jobs, clock, zone) }
+    val refresher: Refresher by lazy { Refresher(app, store, capture, analyst, alerts, jobs, clock, zone, time) }
     val demo by lazy { Demo(app, clock, zone) }
     private var manual: Job? = null
 

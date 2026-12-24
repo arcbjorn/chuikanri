@@ -358,8 +358,11 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
 
     /**
      * A clock that ran ahead and was set back leaves times in the future. Briefs would count as made, consent as
-     * not yet given and messages would be kept for too long. Everything after [now] moves back by the same span.
-     * That is never more than the error was, so consent does not start earlier than it was given.
+     * not yet given and messages would be kept for too long. Everything after [now] moves back by the same span,
+     * except consent, which only ever shrinks.
+     *
+     * Only for a time that is certain, see [io.github.arcbjorn.chuikanri.core.capture.Timekeeper.confirmed]. With
+     * a clock that is behind for a moment, this would make every message look old, and the cleanup would delete it.
      */
     suspend fun correctTimes(now: Instant): Boolean {
         val limit = now.plus(CLOCK_TOLERANCE)
@@ -377,7 +380,7 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
             dao.deleteCountersAfter(limit)
             owe(dao.allConversations().map { it.partition }.distinct())
         }
-        if (capture.latest?.isAfter(limit) == true) saveSettings(settingsNow().let { it.copy(capture = it.capture.corrected(limit, by)) })
+        if (capture.latest?.isAfter(limit) == true) saveSettings(settingsNow().let { it.copy(capture = it.capture.shrunk(limit, now)) })
         return true
     }
 
