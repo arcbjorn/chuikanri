@@ -18,6 +18,18 @@ Slack notification text, sender and channel names, your own names and rules, and
 Nothing is in Android backups or device transfers. There is no export, no share button and no log output with content.
 Captured text cannot be selected or copied.
 
+## What other software on the phone can see
+
+| Who | What stops it | What is left |
+|---|---|---|
+| Accessibility services | From Android 14 on, only services that declare themselves a tool for people with disabilities can read the screen of this app. `LockTest` tries it with a service that does not. | A service that makes this claim falsely. Android 13. |
+| Screenshots, screen sharing, recents, assistants | Secure window, no recents picture | A camera. The demo can be captured on purpose. |
+| Autofill and Android's content capture | Turned off for the whole window | Nothing known |
+| Keyboards | Asked not to learn | A keyboard may ignore that |
+| Lock screen | Alerts have fixed text. The widget asks not to be shown there. | Launchers and older versions that ignore the wish. Without counts it only says "Brief ready". |
+| Crash reports | Only the type of an error and its place in the code are handed over, never its text | Android writes the full error of a crash to the system log first, which bug reports contain. A crash in native code can include pieces of memory. |
+| A computer with USB debugging | A release build does not open its files to it | It can list the notifications that are on the phone at that moment, from every app. **A debug build gives it everything**, so use one only with invented messages. |
+
 ## No network
 
 The app does not request `INTERNET` or any other network permission. Android enforces this for Kotlin code and for
@@ -60,11 +72,22 @@ scope, a notification without a workspace name is dropped and counted, unless yo
 ## Not covered
 
 - Android can keep a notification history of its own (Settings, Notifications, Notification history).
-- Keyboards may ignore the request not to learn. Accessibility services and other notification listeners can read what they were granted.
+- Other apps with notification access read the same Slack notifications on their own.
 - A rooted or compromised phone.
 - Flash storage can keep encrypted remains of deleted pages for a while. "Erase everything" destroys the key first, so those remains cannot be decrypted.
 - "Erase everything" cannot take back notification access. Android only lets you do that in its settings.
 - Slack and your employer keep their own copies and logs.
+
+## Other people
+
+The messages were written by colleagues who did not agree to a second copy. Android gives them no sign of it. That is a
+reason to choose few channels and a short retention, and to leave "All Slack notifications" alone. There is no way to
+export or share what was captured, and that is on purpose.
+
+## This repository
+
+It contains invented messages only. The commit address is GitHub's no-reply address and commit times are in UTC. The
+APK contains no commit ID, no build paths of this project and no name in its certificate unless you put one there.
 
 ## Retention
 

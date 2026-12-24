@@ -48,6 +48,9 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | Android refuses every network socket to the app's process | `OfflineTest` |
 | Gemma 4 E2B imported through the system file picker in airplane mode, hash checked, one message read on the CPU | `SetupTest`, emulator only |
 | If the GPU fails, the CPU is used | Happened for real in that run, and `AnalystTest` |
+| Accessibility services without a disability purpose cannot read messages | `LockTest`, with a spy that reads another app at the same time |
+| Crash reports carry no text | `CrashTextTest` |
+| The release build starts, runs the demo and does not open its files to a computer | By hand on the emulator, signed with a throwaway key |
 | Permissions, exported components, native libraries, 16 KB alignment in the packaged APKs | `scripts/check_apk.py` |
 | Screens in light, dark and with text at 200 percent | Looked at by hand on the emulator: demo screens and setup. The settings pages only in the default look. |
 

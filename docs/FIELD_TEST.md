@@ -42,6 +42,12 @@ Slack itself needs a connection to receive new messages. Airplane mode only show
 
 ## 5. Slack
 
+Use a release build signed with your own key from here on, see "Which build to install" in the [README](../README.md).
+
+- [ ] Remove the debug app and the synthetic publisher
+- [ ] Install the signed release build, set it up, import the model again
+- [ ] Turn off USB debugging
+
 In Slack on the phone, under Notifications:
 
 - [ ] Mobile notifications: immediately, even if you are active
@@ -55,4 +61,3 @@ Then:
 - [ ] Choose the narrowest scope that helps, start capture
 - [ ] Ask a colleague for one direct message, one mention and one thread reply. Compare with the health check.
 - [ ] Note what Slack really sends: workspace name, sender, channel title, thread title. The parser was built from Android's documented fields, not from recorded Slack notifications.
-- [ ] Turn off "Also read the synthetic publisher"

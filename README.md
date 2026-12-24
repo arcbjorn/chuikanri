@@ -29,8 +29,23 @@ pinned in `gradle/libs.versions.toml`, Gradle itself in the wrapper.
 ./gradlew :app:assembleRelease        # unsigned, for your own key
 ```
 
-The debug build can be installed as it is. It differs from the release build in one way that matters: it contains a
-switch to also read the synthetic publisher. The switch is off until you turn it on.
+## Which build to install
+
+**The debug build is for invented messages.** Android lets any computer that you allow to debug the phone open a debug
+app's private files and act as the app. That includes the database and its key. The debug build also has a switch to
+read the synthetic publisher.
+
+**Use the release build for real messages.** Sign it with a key of your own. The name in the certificate is readable by
+everybody who gets the file, so it does not need to be yours:
+
+```sh
+keytool -genkeypair -keystore ~/chuikanri.jks -alias chuikanri -keyalg EC -groupname secp256r1 -validity 10000 -dname "CN=chuikanri"
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks ~/chuikanri.jks --out chuikanri.apk app/build/outputs/apk/release/app-release-unsigned.apk
+adb install chuikanri.apk
+```
+
+Keep the key file out of this folder. Both builds can be installed next to each other. They share nothing, so a model
+has to be imported again. Turn USB debugging off when you are done.
 
 ## Check
 
@@ -41,6 +56,11 @@ scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs
 ```
 
 Device tests and what has been verified so far are described in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+## Report a problem
+
+Issues here are public. Never paste real messages, names, channel names or screenshots of them. Reproduce the problem
+with the synthetic publisher, or describe it with invented text. The health check shows counts only and is safe to share.
 
 ## Parts
 
