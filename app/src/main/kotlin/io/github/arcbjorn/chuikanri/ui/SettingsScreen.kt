@@ -307,8 +307,8 @@ private fun YouPage(model: AppModel, s: AppSettings) {
     Page("You and your people", model::back) {
         item {
             Field("Your names", aliases, "How people address you, for example Ada, @ada. Whole words only, separated by commas.") { aliases = it }
-            Field("People who matter most", vips, "Their messages rank a little higher. They never cause an alert.") { vips = it }
-            Field("Critical channels", channels, "Changes here are always listed.") { channels = it }
+            Field("People who matter most", vips, "Their messages are always listed on Today. They never cause an incident alert.") { vips = it }
+            Field("Critical channels", channels, "Everything said here is always listed on Today.") { channels = it }
             Button(
                 onClick = {
                     model.update(rederive = true) {
@@ -543,7 +543,7 @@ private fun AboutPage(model: AppModel) {
             "What it does not know" to "Whether you replied, whether a message was deleted, or whether an incident is really over. It says so instead of guessing.",
             "Where data goes" to "Nowhere. The app has no internet permission. Messages are stored encrypted, left out of backups and deleted after the time you chose.",
             "What it cannot protect against" to "Android can keep its own notification history. Keyboards, accessibility services and a compromised phone can see what you see. Slack itself keeps its own data.",
-            "How ranking works" to "Fixed rules decide the order, and each item says why it is there. A local model can improve the wording and find more requests. It can never raise an alert or mark anything as done.",
+            "How ranking works" to "Fixed rules decide the order, and each item says why it is there. A local model can improve the wording and find more requests. It can never raise an incident alert or mark anything as done.",
         )
         item { Small("Version ${BuildConfig.VERSION_NAME}, ${BuildConfig.BUILD_TYPE} build", Modifier.padding(Edge)) }
     }

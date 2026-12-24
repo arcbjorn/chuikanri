@@ -85,6 +85,8 @@ data class Today(
     val top: List<ItemView>,
     val reply: List<ItemView>,
     val changes: List<ItemView>,
+    /** Other messages that the user wants to see: VIPs, critical channels and what they moved up themselves. */
+    val chosen: List<ItemView>,
     val fyi: List<ItemView>,
     val closed: List<ItemView>,
     val observations: Int,
@@ -158,8 +160,8 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
             top = top,
             reply = reply,
             changes = open.filter { it.priority == Priority.P2 && !it.isAction && it.kind != ItemKind.FYI },
-            // A chatty message from an important person stays FYI, only further up.
-            fyi = open.filter { it.priority == Priority.P3 || (it.priority == Priority.P2 && it.kind == ItemKind.FYI) },
+            chosen = open.filter { it.priority == Priority.P2 && it.kind == ItemKind.FYI },
+            fyi = open.filter { it.priority == Priority.P3 },
             closed = items.filter { it.status != Status.OPEN },
             observations = f.observations,
             hidden = total(setOf(Counters.HIDDEN, Counters.HIDDEN_ENTRY)),

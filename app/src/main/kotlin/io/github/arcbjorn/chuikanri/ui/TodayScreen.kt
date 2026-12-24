@@ -42,6 +42,8 @@ fun TodayScreen(model: AppModel, session: Session) {
     val settings by session.settings.collectAsStateWithLifecycle(AppSettings())
     val capture by graph.capture.state.collectAsStateWithLifecycle(CaptureState.OFF)
     val analysis by graph.analyst.status.collectAsStateWithLifecycle()
+    // Worth seeing without a tap, and easy to put away on a busy day.
+    var showChosen by remember { mutableStateOf(true) }
     var showFyi by remember { mutableStateOf(false) }
     var showClosed by remember { mutableStateOf(false) }
     val t = today
@@ -70,6 +72,7 @@ fun TodayScreen(model: AppModel, session: Session) {
         section("Needs you first", t.top, now, zone, model, settings)
         section("May need my reply", t.reply, now, zone, model, settings)
         section("Decisions and changes", t.changes, now, zone, model, settings)
+        fold("Important to you", t.chosen, showChosen, { showChosen = !showChosen }, now, zone, model, settings)
         fold("FYI", t.fyi, showFyi, { showFyi = !showFyi }, now, zone, model, settings)
         fold("Done, snoozed and dismissed", t.closed, showClosed, { showClosed = !showClosed }, now, zone, model, settings)
         item(key = "basis") { Basis(t, now, zone) }
