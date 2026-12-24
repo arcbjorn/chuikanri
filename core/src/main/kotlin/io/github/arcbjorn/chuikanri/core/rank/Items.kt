@@ -113,24 +113,49 @@ data class DerivedItem(
     val arrivedAt: Instant,
 )
 
-/** Item identity depends on evidence, never on wording, so user decisions survive a new summary. */
+/**
+ * Item identity depends on evidence, never on wording, so user decisions survive a new summary. One message can
+ * support two items, and messages can arrive in any order. Still no name is ever given to two items, because
+ * the second would replace the first in the store.
+ */
 object ItemIdentity {
     data class Existing(val id: String, val evidence: Set<String>)
 
+    private class Match(val item: Int, val old: Int, val same: Boolean, val started: Boolean, val shared: Int)
+
+    /** What rests on the same messages stays the same item, then what was started by the same message, then what shares the most. */
+    private val closest = compareByDescending<Match> { it.same }.thenByDescending { it.started }.thenByDescending { it.shared }
+
     fun assign(derived: List<DerivedItem>, existing: List<Existing>): List<Pair<String, DerivedItem>> {
+        val items = derived.sortedBy { it.firstAt }
         val citing = HashMap<String, MutableList<Int>>()
         existing.forEachIndexed { i, e -> e.evidence.forEach { citing.getOrPut(it) { ArrayList() } += i } }
-        val taken = BooleanArray(existing.size)
-        return derived.sortedBy { it.firstAt }.map { item ->
-            if (item.incidentKey != null) return@map item.incidentKey to item
-            // A hash for every item on every message adds up, and most of them have one obvious predecessor.
-            val own by lazy(LazyThreadSafetyMode.NONE) { Ids.hash("item", item.evidence.first().observationId) }
-            val shared = HashMap<Int, Int>()
-            for (id in item.evidence.mapTo(HashSet()) { it.observationId }) citing[id]?.forEach { if (!taken[it]) shared.merge(it, 1, Int::plus) }
-            // One message can support two items. The one it started keeps its name, and with it the user's decision.
-            val best = shared.keys.singleOrNull() ?: shared.keys.minWithOrNull(compareByDescending<Int> { shared[it] }.thenByDescending { existing[it].id == own }.thenBy { it })
-            if (best != null) taken[best] = true
-            (best?.let { existing[it].id } ?: own) to item
+        val evidence = items.map { item -> if (item.incidentKey != null) emptySet() else item.evidence.mapTo(HashSet()) { it.observationId } }
+        val shared = evidence.map { ids -> HashMap<Int, Int>().also { for (id in ids) citing[id]?.forEach { old -> it.merge(old, 1, Int::plus) } } }
+        val rivals = IntArray(existing.size)
+        shared.forEach { for (old in it.keys) rivals[old]++ }
+
+        val names = arrayOfNulls<String>(items.size)
+        val taken = HashSet<String>()
+        fun give(item: Int, name: String) {
+            if (names[item] == null && taken.add(name)) names[item] = name
+        }
+        fun started(item: Int) = Ids.hash("item", items[item].evidence.first().observationId)
+
+        val unclear = ArrayList<Match>()
+        shared.forEachIndexed { i, olds ->
+            val only = olds.keys.singleOrNull()
+            when {
+                items[i].incidentKey != null -> names[i] = items[i].incidentKey
+                // A hash for every item on every message adds up, and most of them have one obvious predecessor.
+                only != null && rivals[only] == 1 -> give(i, existing[only].id)
+                else -> olds.forEach { (old, n) -> unclear += Match(i, old, existing[old].evidence == evidence[i], existing[old].id == started(i), n) }
+            }
+        }
+        unclear.sortedWith(closest).forEach { give(it.item, existing[it.old].id) }
+        return items.mapIndexed { i, item ->
+            if (names[i] == null) generateSequence(started(i)) { Ids.hash("item", it) }.first { give(i, it); names[i] != null }
+            names[i]!! to item
         }
     }
 }

@@ -382,17 +382,31 @@ class RankingTest {
         ItemDeriver(PROFILE, PARIS).derive(mapOf(DM to listOf(obs("a")), other to listOf(obs("b", other))))
     }
 
+    private fun List<Pair<String, DerivedItem>>.stored() = map { (id, item) -> ItemIdentity.Existing(id, item.evidence.map { it.observationId }.toSet()) }
+
+    @Test fun `a message that arrives late takes no name away`() {
+        val request = obs("We changed our minds. Ada, can you pull the branch?", minute = 5, id = "n2")
+        val first = ItemIdentity.assign(derive(DM, request), emptyList())
+        val late = obs("We decided to go with Postgres.", minute = 0, id = "n1").copy(capturedAt = T0.plusSeconds(900))
+        var now = ItemIdentity.assign(derive(DM, late, request), first.stored())
+        repeat(3) {
+            assertEquals("two items, two names", 2, now.map { it.first }.distinct().size)
+            assertEquals("the request is still the same item", ItemKind.REQUEST, now.single { it.first == first.single().first }.second.kind)
+            now = ItemIdentity.assign(derive(DM, late, request), now.stored())
+        }
+    }
+
     /** The fast version has to choose exactly like this one, or a decision of the user moves to another item. */
     @Test fun `items keep their names like in the plain version`() {
-        fun plain(derived: List<DerivedItem>, existing: List<ItemIdentity.Existing>): List<String> {
-            val free = existing.toMutableList()
-            return derived.sortedBy { it.firstAt }.map { item ->
-                val ids = item.evidence.map { it.observationId }.toSet()
-                val own = Ids.hash("item", item.evidence.first().observationId)
-                val best = free.maxWithOrNull(compareBy({ e -> e.evidence.count { it in ids } }, { it.id == own }))?.takeIf { e -> e.evidence.any { it in ids } }
-                if (best != null) free.remove(best)
-                best?.id ?: own
-            }
+        fun plain(derived: List<DerivedItem>, existing: List<ItemIdentity.Existing>): List<String?> {
+            val items = derived.sortedBy { it.firstAt }.map { i -> Ids.hash("item", i.evidence.first().observationId) to i.evidence.map { it.observationId }.toSet() }
+            val names = arrayOfNulls<String>(items.size)
+            items.indices.flatMap { i -> existing.map { i to it } }.filter { (i, e) -> e.evidence.any { it in items[i].second } }
+                .sortedWith(compareByDescending<Pair<Int, ItemIdentity.Existing>> { (i, e) -> e.evidence == items[i].second }.thenByDescending { (i, e) -> e.id == items[i].first }
+                    .thenByDescending { (i, e) -> e.evidence.count { it in items[i].second } })
+                .forEach { (i, e) -> if (names[i] == null && e.id !in names) names[i] = e.id }
+            for (i in items.indices) if (names[i] == null && items[i].first !in names) names[i] = items[i].first
+            return names.toList()
         }
         val some = derive(DM, obs("Can you review #42?")).single()
         repeat(2_000) { seed ->
@@ -400,7 +414,13 @@ class RankingTest {
             fun evidence() = List(1 + r.nextInt(4)) { "m${r.nextInt(12)}" }.distinct()
             val derived = List(6) { some.copy(firstAt = T0.plusSeconds(r.nextLong(5)), evidence = evidence().map { Evidence(it, EvidenceRole.PRIMARY, "x") }) }
             val existing = List(8) { i -> ItemIdentity.Existing(if (r.nextBoolean()) Ids.hash("item", "m$i") else "e$i", evidence().toSet()) }
-            assertEquals("$seed", plain(derived, existing), ItemIdentity.assign(derived, existing).map { it.first })
+            val named = ItemIdentity.assign(derived, existing)
+            val names = named.map { it.first }
+            plain(derived, existing).forEachIndexed { i, name -> if (name != null) assertEquals("$seed", name, names[i]) }
+            assertEquals("$seed: no name twice", names.distinct(), names)
+            if (derived.map { d -> d.evidence.map { it.observationId }.toSet() }.distinct().size == derived.size) {
+                assertEquals("$seed: nothing new, nothing changes", names, ItemIdentity.assign(derived, named.stored().shuffled(r)).map { it.first })
+            }
         }
     }
 

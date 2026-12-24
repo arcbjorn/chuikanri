@@ -222,6 +222,23 @@ class RecordsTest {
         assertEquals(listOf("Mika"), reader(r).items.first().map { it.sender })
     }
 
+    /** The older message arrives second. It used to take the name of the request, which then disappeared. */
+    @Test fun aLateMessageHidesNoRequest() = run { r ->
+        r.put("We changed our minds. Ada, can you pull the branch?", 5)
+        r.settle(clock.now, ZoneOffset.UTC)
+        val request = reader(r).items.first().single()
+        r.decide(request.id, Status.DONE, clock.now)
+        clock.advance(Duration.ofMinutes(10))
+        r.put("We decided to go with Postgres.", 20)
+        repeat(3) {
+            r.settle(clock.now, ZoneOffset.UTC)
+            val items = reader(r).items.first().filter { it.priority < Priority.P3 }
+            assertEquals("$items", 2, items.size)
+            assertEquals("the decision stays with the request", listOf(Priority.P1), items.filter { it.status == Status.DONE }.map { it.priority })
+            r.put("Thanks, round $it", 1)
+        }
+    }
+
     /** Android ends a process whenever it likes, also between storing a message and ranking it. */
     @Test fun nothingStaysUnrankedWhenTheProcessEndedTooEarly() = run { r ->
         suspend fun shown() = reader(r).items.first().map { it.sender }.sortedBy { it }
