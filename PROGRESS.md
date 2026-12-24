@@ -64,6 +64,8 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - One more message must stay cheap: readings are cached, and `Records.derive` writes only what changed. See `LoadTest`.
 - Whatever changes messages, the scope or the profile leaves a note in the same transaction, and `Records.settle` does the ranking that is owed.
   A process can end between any two steps, and nothing else would ever rank what was already stored.
+- What the ranking depends on besides messages, settings and scope is the version of the app and the time zone. `Records.settle` notices when
+  one of them has changed and ranks everything again.
 - Items get their names in `ItemIdentity.assign`. No name may be given twice, or one item replaces the other in the database.
 - Settings that do not fit on a full phone are held in memory by `Records.saveSettings`. Read them through `settingsNow` or the flow, never straight from the table.
 - What the user decides runs in `Graph.scope`, not in the scope of a screen, so closing the app cannot stop it halfway.
