@@ -44,15 +44,22 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - The model picks the likeliest word every time, so the same question is never asked twice. The second try is smaller.
 - E2B is the recommended model. E4B was not better on unseen messages, see `docs/BENCHMARK.md`.
 - Nothing the model says counts for a message that talks to a model, see `Phrases.TO_A_MODEL`. A clearer prompt had made E2B present such a message as a request.
+- The brief is made before the analysis starts, from the rules. A slow model must not delay it.
+- A model that fails is asked again only in smaller parts, and what stays unread is counted on Today.
+- Similar names count as the same person, but a similar workspace name is only suggested. A wrong guess there would widen the scope.
+- An empty scope is a state of its own. "Listening" while everything is dropped would be a lie.
+- Coverage is open only while a message could really be stored. Everything else is a gap with a reason.
+- Rows of briefs outlive their messages by design, see `BriefPlanner.LOOKBACK`. Otherwise an evening brief is made again.
 - On-demand mode is enforced in `Analyst`, not in its callers.
 - arm64 only, and the release build is not minified.
 - LiteRT-LM ships an HTTP updater. The app never calls it, and `scripts/check_apk.py` fails if that changes.
 
 ## Traps
 
-- Raise the version in `BriefDatabase` together with a migration, and commit the new file in `app/schemas`.
+- Raise the version in `BriefDatabase` together with a migration, and commit the new file in `app/schemas`. Build twice: the first test APK does not contain it yet.
 - Android drops a notification that is cleared right after it was posted. A test that floods the app needs one that stays.
-- The app blocks screenshots outside the demo. A black picture is not a crash.
+- The app blocks screenshots outside the demo. A black picture is not a crash. To look at a screen, take the flag out in a local build and never commit that.
+- When the phone is full, SQLite ends the transaction itself and the rollback of Room hides the reason. `Records.transaction` keeps the first error.
 - Compose needs compileSdk 37.1 or newer.
 - SQLCipher's `execute` refuses PRAGMAs that return a row. Use `executeForString`.
 - During a live Glance session `update` does not run `provideGlance` again. The widget collects flows inside `provideContent`.

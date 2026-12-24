@@ -11,7 +11,7 @@ Slack notification text, sender and channel names, your own names and rules, and
 | `databases/brief.db` and its journal | Messages, items, settings, model wording | SQLCipher with a random 256-bit key. The journal is encrypted too. |
 | `no_backup/database.key` | That key, wrapped | AES-GCM with a key inside Android Keystore, in StrongBox where the phone has it |
 | `no_backup/models`, `no_backup/model-cache` | The imported model and compiled GPU programs | App-private. No messages. |
-| Memory | The lists behind the screens until a few seconds after you leave the app, the current prompt, tap actions of notifications that are on screen now | Gone when the process ends |
+| Memory | The lists behind the screens and an open answer until a few seconds after you leave the app, sentences the rules have read until their message is deleted, the current prompt, tap actions of notifications that are on screen now | Gone when the process ends |
 | Glance and WorkManager files | Widget layout, job times | No message content. Counts only if you turn them on. |
 | Alerts | Fixed sentences | Counts only if you turn them on |
 
@@ -61,6 +61,10 @@ unless the employer blocks that. This app drops them, because the separation is 
 workspace. Only the presence of a field is counted, for notifications in your scope or without a workspace name. The
 counts are stored encrypted and expire with everything else.
 
+**"Compare with Slack" shows more than your scope.** It reads the Slack notifications that are on the phone at that
+moment, also those outside your scope, because its purpose is to show why something is left out. It runs only when you
+tap it and not during a pause, keeps the result in memory while the page is open, and stores nothing.
+
 **The workspace can be unknown.** Slack may name the workspace only when several are signed in. With a restricted
 scope, a notification without a workspace name is dropped and counted, unless you state that you use only one.
 
@@ -105,3 +109,4 @@ APK contains no commit ID, no build paths of this project and no name in its cer
 The default is 24 hours from the time a message was sent. Every query applies the limit itself, so a late cleanup job
 shows nothing old. A reposted notification does not extend it. When a message expires, its items, briefs, citations and
 model wording go with it. For up to 72 more hours the app keeps salted hashes that let it recognize a repost.
+The times of briefs, without their content, stay for at least 48 hours so that none is made twice. Deletion goes on when capture is paused or off.

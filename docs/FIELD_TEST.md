@@ -26,7 +26,7 @@ Do step 5 only after you have confirmed that your employer allows it.
 
 - [ ] Fingerprint, face and PIN each unlock. Cancel shows nothing.
 - [ ] Recents shows no content
-- [ ] The widget says "Brief ready" while counts are off
+- [ ] While counts are off, the widget says "Brief ready" when an unread brief waits, and otherwise only the name of the app
 - [ ] Restart the phone. Before the first unlock nothing runs. Afterwards capture continues.
 
 ## 4. Offline model
@@ -58,9 +58,11 @@ In Slack on the phone, under Notifications:
 
 Then:
 
+- [ ] Leave a channel message, a direct message and a thread reply unread. Before you start capture, open Settings, Capture and coverage and tap "Look now". Compare workspace, place and sender with Slack. This is the first real check of the parser, which was built from Android's documented fields and not from recorded Slack notifications.
+- [ ] If Slack spells the workspace differently, take over its spelling there
 - [ ] Choose the narrowest scope that helps, start capture
 - [ ] Ask a colleague for one direct message, one mention and one thread reply. Compare with the health check.
 - [ ] Read one of these messages on a computer. When Slack removes the notification, the item says "Slack removed its notification" and stays open.
 - [ ] Stay active in Slack on a computer, so that Slack holds a request back. When it reaches the phone, it is listed under "Since you last looked".
-- [ ] Look at "What Slack puts in its notifications" under Capture and coverage and note the five shares. The parser was built from Android's documented fields, not from recorded Slack notifications, so this is the first real check of it.
+- [ ] Look at "What Slack puts in its notifications" under Capture and coverage after a day and note the five shares.
 - [ ] Try one channel, one private channel, one thread and one direct message. A low share for "Channel or chat recognized" says which of them Slack labels differently.

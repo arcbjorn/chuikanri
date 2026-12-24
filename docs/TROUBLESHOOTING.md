@@ -6,9 +6,11 @@ Settings, Capture and coverage shows counts for each of these cases.
 |---|---|---|
 | "Notification access is not granted" | It was never given, or Android revoked it | Change or revoke access, then allow Chūi kanri |
 | The switch in Android settings is greyed out | Android restricts sensitive access for apps that were not installed from a store | Open the app's info page in Android settings, tap the menu in the corner, Allow restricted settings |
-| "Android has disconnected the listener" | The app was updated or stopped by the system | Open the app. If it stays, turn notification access off and on. |
+| "Android has disconnected the listener" | The app was updated or stopped by the system | Open the app and wait half a minute, it then asks Android for a new connection. If it stays, turn notification access off and on. |
+| "Nothing is in scope yet" | No workspace, channel or direct messages are selected | Settings, What is captured |
+| "This phone ran out of space" | The latest messages could not be stored | Free some space. Capture goes on by itself, and what is still in the notification list is read again. |
 | "Workspace not stated" goes up | Slack left out the workspace name, which it may do with one workspace | Under What is captured, state that Slack is signed in to this workspace only |
-| "Out of scope" goes up | The workspace or channel name differs from what you entered | Compare the spelling with a real notification |
+| "Out of scope" goes up | The workspace or channel name differs from what you entered | Under Capture and coverage tap "Look now". It shows the names as Slack writes them and offers the right spelling of the workspace. |
 | "Slack app: not installed", but you use Slack on this phone | It is in a work profile or a private space | This app does not read it there. Android gives listeners inside a work profile nothing, and from the personal side this app ignores other profiles on purpose. |
 | Requests are missed or land in the wrong list | Slack may fill its notifications differently from what the parser expects | Look at "What Slack puts in its notifications". Low shares there explain most mistakes, and the counts can be reported without any message. |
 | "Without a preview" goes up | Slack or your employer hides message text in notifications | Nothing here can or should change that |
@@ -18,6 +20,7 @@ Settings, Capture and coverage shows counts for each of these cases.
 | Briefs come late | Android delays background jobs in Doze | Opening the app catches up. Exact alarms are left out on purpose. |
 | The model fails to import | The message names the reason: hash, format, space or test | See [MODEL.md](MODEL.md) |
 | "The GPU did not work with this model" | Driver or memory limits | The CPU is used. Try the GPU again after a system update. |
+| "The model gave no usable answer" with a number | The model failed on these messages, or they are too long for it | Nothing is lost, the rules have read them. If the number keeps growing, note the last error under Local model. |
 | Answers are cut or slow | Heat, low memory | Refresh later, or use E2B instead of E4B |
 
 ## Development

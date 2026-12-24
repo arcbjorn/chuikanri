@@ -6,7 +6,7 @@ State of 2026-12-24. "Emulator" means Android 17 (API 37), arm64, 16 KB memory p
 ## How to repeat it
 
 ```sh
-./gradlew :core:test                                                   # 90 tests, no device
+./gradlew :core:test                                                   # 100 tests, no device
 ./gradlew :app:lintDebug :app:lintRelease :publisher:lintDebug
 ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :publisher:assembleDebug
 scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk
@@ -36,33 +36,44 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | A second app's notifications arrive through the real listener, are stored encrypted and ranked | `LiveTest` |
 | `[A,B]`, `[A,B,C]`, repost gives three messages. Two identical messages stay two. | `LiveTest`, `:core:test` |
 | Hidden preview, other workspace, other app: nothing stored | `LiveTest` |
-| INC-17 repeated gives one alert. INC-18 does not resolve it, INC-17 does. | `LiveTest` |
+| INC-17 repeated gives one alert. INC-18 does not resolve it, INC-17 does. After that the same incident pages again. | `LiveTest`, `:core:test` |
 | A message with typical orders to a model gains nothing, whatever the model says about it | `LiveTest`, `AnalystTest`, `:core:test`, and with both real models on a Mac |
 | Pause, revoked access, dismissed notification | `LiveTest` |
 | A message that reaches the phone long after it was sent still counts as new | `RecordsTest`, `:core:test` |
 | A notification removed by its own app is a hint and closes nothing. One swiped away by the user is no hint. | `LiveTest`, `RecordsTest` |
 | A brief alerts only when it holds something new, not while the app is open, and its notification goes away when the app is read | `LiveTest`, `RecordsTest` |
-| Data of the first database version survives the update to the second | `StoreTest`, with an encrypted database |
+| Data of the first database version survives both updates to the current one | `StoreTest`, with an encrypted database |
 | Questions with people, channels, days and deadlines | 34 examples in `:core:test`, `AskTest` in the demo |
 | Switching between screens shows no empty page | Screen recordings on the emulator, measured frame by frame in the demo |
 | Erase, pause, scope change or expiry while the model is working: the late result is dropped | `AnalystTest` |
+| Erase while notifications arrive and Android connects the listener again: nothing comes back | `LiveTest` |
 | No readable content in the app's files, checked with a marker word in UTF-8 and UTF-16 | `LiveTest` |
 | Lock with PIN, cancel, removed screen lock | `LockTest` |
 | Erasing while screens are reading does not crash. It did, until a run on a busy computer showed it. | `StoreTest`, which fails without the fix |
 | Slack installed after the setup is read without a restart | `LiveTest` |
+| Time without capture does not count as covered: no Slack, nothing in scope, a pause, a lost listener, the app not running | `LiveTest`, `scripts/restart_test.sh`, which fails without the fix |
+| A full phone is reported, and what is still in the notification list is stored once there is room | `LiveTest`, with a size limit on the database |
+| A workspace that Slack spells differently is shown and can be taken over without losing stored messages | `LiveTest` |
+| Text that Android or Slack hides is recognized in the language of the phone | `SnapshotReaderTest` |
+| The brief is made on time while the model is still working, and never a second time | `LiveTest`, `RecordsTest` |
+| Messages the model could not read are counted. One conversation that makes it fail does not block the others. | `AnalystTest` |
+| A failed or cancelled model import leaves no file behind | `ImporterTest` |
+| An open answer loses what expired or left the scope, and is forgotten after leaving the app | `LiveTest` |
+| The widget announces only a brief that waits. Decisions, lost access, expiry and erasing show there at once. | `LiveTest` |
+| The state Android saves for a screen is empty | `LiveTest` |
 | Counts of the fields Slack fills in contain no content and leave out rejected messages | `RecordsTest`, `:core:test` |
 | Requests, questions, notes and noise are told apart in 500 invented messages, with the same result on Android's regular expression engine | `MessageSetTest`, on the computer and on the emulator, see [BENCHMARK.md](BENCHMARK.md) |
 | A 4,000-character message built to slow the rules down is read in under a second and does not exhaust a small stack | `MessageSetTest`. `:core:test` runs with a 320 KB stack, because this failed on GitHub's Linux and not on a Mac. |
 | A broken model answer is stopped early and does not cost the other messages their reading | `:core:test`, `AnalystTest`, and with Gemma 4 E2B on a Mac: 35 s became 3 to 4 s |
 | Setup from the first screen to a ranked message, in airplane mode | `SetupTest` |
-| Restart with a PIN: nothing runs before the first unlock, then capture continues without opening the app | `scripts/restart_test.sh` |
+| Restart with a PIN: nothing runs before the first unlock, then capture continues without opening the app. The same after the process was killed. | `scripts/restart_test.sh` |
 | A new time zone moves the next brief | `LiveTest` |
 | A slow background run neither undoes the capture switch nor plans jobs after erasing | `LiveTest`, which fails without the fix |
 | Android refuses every network socket to the app's process | `OfflineTest` |
 | Gemma 4 E2B imported through the system file picker in airplane mode, hash checked, one message read on the CPU | `SetupTest`, emulator only |
 | If the GPU fails, the CPU is used | Happened for real in that run, and `AnalystTest` |
 | Accessibility services without a disability purpose cannot read messages, from Android 14 on | `LockTest`, with a spy that reads another app at the same time. On Android 13 the same spy can read them. |
-| Android 13, the oldest supported version | The whole device suite and the restart on an API 33 emulator with 4 KB pages, without the accessibility test above and the real model. Not repeated since database version 2, late arrivals and the new questions were added. |
+| Android 13, the oldest supported version | The whole device suite and the restart on an API 33 emulator with 4 KB pages, without the accessibility test above and the real model. Not repeated since then, and much has changed: database versions 2 and 3, late arrivals, gaps, the widget. |
 | Crash reports carry no text | `CrashTextTest` |
 | The release build starts, runs the demo and does not open its files to a computer | By hand on the emulator, signed with a throwaway key |
 | Permissions, exported components, native libraries, 16 KB alignment in the packaged APKs | `scripts/check_apk.py` |
@@ -81,6 +92,7 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | Gemma 4 E4B in the app | It was only loaded on a Mac, by the same engine code | Import it |
 | Fingerprint and face | Only the PIN path was driven by a test | Field test, step 3 |
 | Android 14 to 16 | Only 13 and 17 were used | Run the device tests there |
+| A listener that Android has given up on | It could not be provoked on the emulator. The app asks for a new connection after 30 seconds, and only that request was tested. | Watch the health check |
 | Long-term reliability of background jobs | Doze was not simulated for hours | A day of use with the health check |
 
 ## Limits of these checks
