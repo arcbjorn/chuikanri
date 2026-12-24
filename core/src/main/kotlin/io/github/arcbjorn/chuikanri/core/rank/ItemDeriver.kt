@@ -372,8 +372,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             for (r in remarks) {
                 // What is worth knowing keeps its place, unless it is clearly the subject. A bot reports many things in a row.
                 val words = subjects(r, r.text)
-                // The model reads this remark as a request, and not as part of this one.
-                val apart = asked[r.evidence.first().observationId].orEmpty().any { claim -> claim.evidence.none { it.observationId == ask.evidence.first().observationId } }
+                // The model reads this as a request of its own. It says so of many short additions as well, so it has to be a story of its own.
+                val apart = !ask.bare && Words.tokens(r.text).size > STORY && asked[r.evidence.first().observationId].orEmpty().any { claim -> claim.evidence.none { it.observationId == ask.evidence.first().observationId } }
                 val same = !apart && r.kind != ItemKind.DECISION && r.kind != ItemKind.INCIDENT && (r.priority > Priority.P2 || ask.bare || subjects(ask).any(words::contains))
                 if (same) gone += r
                 // It must not vanish in an item that the user already closed. With a place of its own it cannot.
@@ -755,6 +755,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         /** "Fixed the typo" may end a request that does not mention it. A sentence with more to say is about something else. */
         private const val FEW_WORDS = 3
         private const val MOST_ASKS = 40
+        /** Words. Additions are shorter. */
+        private const val STORY = 15
         private val OFF = setOf(Signals.End.How.WITHDRAWN, Signals.End.How.UNWANTED)
         /** More words than this do not make a remark a better explanation. */
         private const val ENOUGH_WORDS = 5

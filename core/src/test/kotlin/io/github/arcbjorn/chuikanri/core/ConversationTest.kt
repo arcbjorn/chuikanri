@@ -81,6 +81,17 @@ class ConversationTest {
         assertEquals("not the request", null, title("The refund export is empty", 0))
     }
 
+    @Test fun `what the model takes for a request is only apart when it says enough`() {
+        fun mine(remark: String): Int {
+            val lines = observed(DM, listOf(0 says "can you review the coupon change?", 1 says remark))
+            val claim = Claim("c", DM.id, ItemKind.REQUEST, "Do it", Owner.SELF, listOf(Evidence("m1", EvidenceRole.PRIMARY, remark)), "test")
+            return ItemDeriver(PROFILE, PARIS).derive(mapOf(DM to lines), listOf(claim)).mine().size
+        }
+        assertEquals(1, mine("only the null check in the parser"))
+        assertEquals(1, mine("Three people, the older lady walks slowly, so better take the lift."))
+        assertEquals(2, mine("The board wants one slide on payment reliability. I know you hate slides. It's one slide. Wednesday morning is when I present"))
+    }
+
     @Test fun `remarks around a request have no item of their own`() {
         val item = items(DM, 0 says "can you review the coupon change?", 1 says "it only touches the rounding", 2 says "Omar wrote most of it").single()
         assertEquals("can you review the coupon change?", item.summary)
