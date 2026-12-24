@@ -117,8 +117,9 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
         return try {
             val salt = saltFrom(key)
             key.fill(0)
-            val records = Records(db, salt)
+            val records = Records(db, salt, ErasableFiles.vouched(context))
             records.dao.settingsNow()
+            records.distrust()
             mutable.value = StoreState.Open(records, generation.get())
             records
         } catch (e: SQLiteException) {
@@ -200,9 +201,10 @@ class Store(private val context: Context, private val vault: KeyVault = KeyVault
 object ErasableFiles {
     fun models(context: Context) = File(context.noBackupFilesDir, "models")
     fun modelCache(context: Context) = File(context.noBackupFilesDir, "model-cache")
+    fun vouched(context: Context) = File(context.noBackupFilesDir, "settings.saved")
 
     fun all(context: Context): List<File> = listOf(
-        models(context), modelCache(context), context.cacheDir, context.codeCacheDir,
+        models(context), modelCache(context), vouched(context), context.cacheDir, context.codeCacheDir,
         File(context.filesDir, "datastore"), File(context.dataDir, "shared_prefs"),
     ).flatMap { dir ->
         // Keep the directories Android created and empty them.

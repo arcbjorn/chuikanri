@@ -50,6 +50,9 @@ data class CaptureSettings(val periods: List<Period> = emptyList(), val paused: 
         return copy(periods = periods.map { Period(fix(it.from), it.to?.let(::fix)) })
     }
 
+    /** For consent that may have ended without anybody having saved it. */
+    fun withdrawn() = if (!running) this else CaptureSettings(periods.dropLast(1) + periods.last().let { it.copy(to = it.from) }, true)
+
     private fun closed(now: Instant) = periods.dropLast(1) + periods.last().copy(to = now.toEpochMilli())
 
     private companion object {

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.BriefDatabase
+import io.github.arcbjorn.chuikanri.store.CaptureSettings
 import io.github.arcbjorn.chuikanri.store.Encrypted
 import io.github.arcbjorn.chuikanri.store.SettingsCodec
 import io.github.arcbjorn.chuikanri.store.StoreProblem
@@ -137,6 +138,26 @@ class StoreTest {
         store.write(store.currentGeneration) { it.settle(Instant.now(), ZoneOffset.UTC) }
         assertFalse(store.unsaved.first())
         assertEquals(12, box.store().settingsNow().retentionHours)
+    }
+
+    /** Nothing says what the lost change was. It may have been a pause. */
+    @Test fun aLostChangeStopsCapture() = runBlocking {
+        val now = Instant.now()
+        fun CaptureSettings.allows(at: Instant) = windows().contains(at)
+        val store = box.store()
+        store.update { capturing(now) }
+        assertTrue("saved settings are trusted", box.store().settingsNow().capture.running)
+
+        store.openRecords()!!.limit(pages = 1)
+        store.update { it.copy(capture = it.capture.pause(now), profile = it.profile.copy(vips = List(3_000) { n -> "Person $n" })) }
+        assertTrue(store.unsaved.first())
+        // As after a restart: the memory of the first store is gone.
+        val next = box.store()
+        assertEquals(true to false, next.settingsNow().capture.let { it.paused to it.running })
+        assertFalse("nothing from the lost pause may come in later", next.settingsNow().capture.start(now.plusSeconds(60)).allows(now.plusSeconds(30)))
+        next.update { it.copy(capture = it.capture.start(now.plusSeconds(60))) }
+        val last = box.store().settingsNow().capture
+        assertTrue("the user decides again", last.running && last.allows(now.plusSeconds(61)))
     }
 
     @Test fun erasingNeedsNoSpace() = runBlocking {

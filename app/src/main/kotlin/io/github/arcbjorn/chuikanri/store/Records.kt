@@ -36,6 +36,7 @@ import io.github.arcbjorn.chuikanri.core.schedule.BriefState
 import io.github.arcbjorn.chuikanri.core.schedule.DueBrief
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.model.StateNames
+import java.io.File
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -68,8 +69,10 @@ data class Ingested(val stored: Int, val skipped: SkipReason?, val conversationI
 /**
  * All reading and writing of captured data. The live store and the demo use the same code on different
  * databases. Callers decide whether a write is still allowed, see [Store.write].
+ *
+ * The file [saved] exists while the settings in the database are what the user wants, see [distrust].
  */
-class Records(private val db: BriefDatabase, salt: String) {
+class Records(private val db: BriefDatabase, salt: String, private val saved: File? = null) {
     val dao: BriefDao = db.dao()
     private val reconciler = Reconciler(salt)
     private var deriver: Pair<Pair<Profile, ZoneId>, ItemDeriver>? = null
@@ -225,8 +228,30 @@ class Records(private val db: BriefDatabase, salt: String) {
             if (old.scope != new.scope || old.profile != new.profile || old.retentionHours < new.retentionHours) dao.putState(StateRow(StateNames.NOT_APPLIED, 0))
         }
         held.value = null
+        vouch()
     } catch (_: SQLiteFullException) {
         held.value = new
+        // Deleting works on a full phone, writing does not.
+        saved?.delete()
+        Unit
+    }
+
+    private suspend fun vouch() {
+        val file = saved ?: return
+        val there = file.exists() || runCatching { file.createNewFile() }.getOrDefault(false)
+        val known = dao.state(StateNames.VOUCHED) != null
+        if (there && !known) dao.putState(StateRow(StateNames.VOUCHED, 0))
+        if (!there && known) dao.clearState(StateNames.VOUCHED)
+    }
+
+    /**
+     * Runs before anybody reads the settings. When the process ended before a change could be saved, that change
+     * may have been a pause or a narrower scope. So capture stays off until the user turns it on again.
+     */
+    suspend fun distrust() {
+        if (saved == null || saved.exists() || dao.state(StateNames.VOUCHED) == null) return
+        val settings = settingsNow()
+        if (settings.capture.running) saveSettings(settings.copy(capture = settings.capture.withdrawn()))
     }
 
     /** Derives one workspace again from what is valid right now and returns the items. */

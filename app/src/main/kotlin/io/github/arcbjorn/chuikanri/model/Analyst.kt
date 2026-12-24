@@ -53,6 +53,8 @@ object StateNames {
     const val OWED = "rank:"
     /** A new scope or profile was saved, but not applied to what is stored. */
     const val NOT_APPLIED = "settings_not_applied"
+    /** There was a file that vouches for the saved settings. If it is gone now, a change was lost. */
+    const val VOUCHED = "settings_vouched"
 }
 
 /** Runs the model over conversations with new messages and stores only what survives validation. */
