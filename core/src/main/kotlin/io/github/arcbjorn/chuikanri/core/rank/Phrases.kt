@@ -100,7 +100,11 @@ internal object Phrases {
     val NOT_BLOCKED = rx("\\b(?:not|no longer|isn't|aren't|wasn't|never|won't be|not currently|nothing is|nothing)\\s+(?:be(?:ing)? )?(?:blocked|blocking|stuck)\\b|\\bnon-?blocking\\b|\\bunblocked\\b|\\bif (?:you're|we're|i'm|you are|we are|i am) (?:blocked|stuck)\\b")
     val BLOCKED_ON_PERSON = Regex("\\b(?:[Bb]locked|[Ss]tuck|[Ww]aiting) (?:on|by|for) @?\\p{Lu}\\p{Ll}+\\b(?!'s)")
     val BLOCKED_ON_YOU = rx("\\b(?:blocked|stuck|waiting|wait) (?:on|by|for) (?:you\\b|your\\b)|\\byou(?:'re| are) (?:blocking|holding)\\b|\\b(?:until|till|unless|without) your?\\b")
-    val DUE = rx("\\b(?:due|deadline)\\b")
+    /** Says when something is due, although the sentence itself asks for nothing: "It has to ship before noon." */
+    val DUE = rx(
+        "\\b(?:due|deadline)\\b|\\b(?:it|this|that|they|these|those|we|which) (?:really |also |all |just )*(?:(?:has|have|needs?|got|'s got) to|must|should) " +
+            "(?:be (?:done|ready|out|in|live|merged|finished|sent|approved|fixed|signed|submitted|over)|go|ship|land|happen|finish|leave|merge|get)\\b",
+    )
 
     // Worth knowing, without a request
 

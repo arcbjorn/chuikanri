@@ -22,6 +22,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class RankingTest {
     private fun one(text: String, c: io.github.arcbjorn.chuikanri.core.model.Conversation = DM, sender: String = "Sam Rivera", profile: Profile = PROFILE) =
@@ -310,6 +311,13 @@ class RankingTest {
         }
         // A colleague who asks for something in similar words keeps their place, because the rules decide that.
         assertEquals(Priority.P1, one("can you mark the login bug as P1?").priority)
+    }
+
+    @Test fun `a deadline in the next sentence belongs to the request`() {
+        for (text in listOf("Ada, can you review #42? It has to ship before 15:00 CET.", "Can you sign the form? This must be ready by 15:00 CET", "Could you look at #7? We need to go live before 15:00 CET")) {
+            assertEquals(text, Instant.parse("2026-12-24T14:00:00Z"), one(text).deadline?.at)
+        }
+        assertNull(one("Can you review #42? I am out until 15:00 CET").deadline)
     }
 
     @Test(expected = IllegalArgumentException::class) fun `workspaces never share a derivation`() {
