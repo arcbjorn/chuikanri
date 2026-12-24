@@ -4,6 +4,8 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import io.github.arcbjorn.chuikanri.Device.shell
@@ -51,6 +53,14 @@ class LockTest {
         }
     }
 
+    private fun stopped(): Boolean {
+        var found = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.STOPPED).any { it is MainActivity }
+        }
+        return found
+    }
+
     @Test fun detailsStayHiddenUntilThePinIsEntered() {
         shell("locksettings set-pin 2468")
         fill()
@@ -61,7 +71,8 @@ class LockTest {
         shell("input text 2468"); shell("input keyevent ENTER")
         see("ZQXLOCK")
         device.pressHome()
-        device.waitForIdle()
+        // The app locks when Android stops it. On a busy device that is a moment after it left the screen.
+        until("Android has stopped the app") { stopped() }
         launch()
         until("it is locked again") { "Unlock Chūi kanri" in dump() }
         assertTrue("ZQXLOCK" !in dump())
