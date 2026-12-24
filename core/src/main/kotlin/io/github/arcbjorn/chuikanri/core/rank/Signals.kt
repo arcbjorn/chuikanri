@@ -203,7 +203,7 @@ class SignalReader(aliases: List<String>) {
                 "|\\bmind (?:taking|having|reviewing|checking|looking|helping|if)\\b" +
                 "|\\b(?:take|have) a look\\b|\\blet (?:me|us) know\\b" +
                 "|\\bwaiting (?:on|for) your?\\b|\\bare you able to\\b|\\bany chance (?:you|of)\\b|\\bcould use your\\b" +
-                "|\\byour (?:review|approval|input|sign[- ]?off|decision|turn)\\b|\\bneeds your\\b|\\b(?:are|do|did|have) you\\b[^?]{0,120}\\?",
+                "|\\byour (?:review|approval|input|sign[- ]?off|decision|turn|thoughts|feedback|take)\\b|\\b(?:in|on) your (?:queue|court|plate|desk)\\b|\\bneeds your\\b|\\b(?:are|do|did|have) you\\b[^?]{0,120}\\?",
         )
         private val IMPERATIVE = rx("^(?:please |pls |kindly )?(?:review|approve|check|fix|merge|confirm|update|send|share|look|sign|add|join|reply|answer|call|decide|pick|prepare|finish|deploy|take|give|help|verify|test|write|read|respond|own|handle|schedule|investigate|rebase|resolve)\\b")
         private val NOT_REQUEST = rx(

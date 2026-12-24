@@ -99,4 +99,20 @@ object Corpus {
         LabeledCase("dm-german", dm("Leo Brandt", "Ada, kannst du bitte bis 16:00 UTC den Export prüfen?" to 5), setOf(0)),
         LabeledCase("channel-third-person", channel("general", Triple("Ivy Park", "Ada is out on Friday, so standup is async", 5)), emptySet()),
     )
+
+    /** Written before the first run against them and never used to tune rules or prompts. */
+    val holdout: List<LabeledCase> = listOf(
+        LabeledCase("h-chance", dm("Sam Rivera", "Did you get a chance to look at the capacity sheet?" to 5), setOf(0)),
+        LabeledCase("h-fyi", dm("Sam Rivera", "FYI the capacity sheet is updated" to 5), emptySet()),
+        LabeledCase("h-commitment", dm("Tom Weiss", "I'll send the numbers tonight" to 5), emptySet()),
+        LabeledCase("h-two-names", channel("platform-design", Triple("Ivy Park", "Ada and Tom, please add your estimates by EOD", 5)), setOf(0)),
+        LabeledCase("h-pair", channel("platform-design", Triple("Ivy Park", "Tom, can you pair with Ada on the gateway fix?", 5)), emptySet()),
+        LabeledCase("h-here", channel("general", Triple("Ivy Park", "@here please update your on-call availability", 5)), emptySet()),
+        LabeledCase("h-deprecated", channel("platform-design", Triple("Tom Weiss", "The old gateway is deprecated, migrate before March", 5)), emptySet()),
+        LabeledCase("h-approval", dm("Dana Fox", "Your approval is the last thing missing for the budget" to 5), setOf(0)),
+        LabeledCase("h-nobody", channel("checkout", Triple("Mina Cho", "Nobody is blocked, we can wait until Monday", 5)), emptySet()),
+        LabeledCase("h-social", dm("Leo Brandt", "How was the concert?" to 5), emptySet()),
+        LabeledCase("h-merged", channel("checkout", Triple("Ivy Park", "Ada's PR was merged, thanks Tom", 5)), emptySet()),
+        LabeledCase("h-stuck", dm("Priya Nair", "Ping me when you are free, I'm stuck on the tax rounding bug" to 5), setOf(0)),
+    )
 }
