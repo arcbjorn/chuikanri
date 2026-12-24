@@ -32,6 +32,7 @@ import io.github.arcbjorn.chuikanri.widget.BriefWidget
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Today : Screen
@@ -331,7 +333,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         askJob = viewModelScope.launch {
             asking.value = true
             try {
-                ask.value = s.records.unlessClosed(null) { answer(s, text.trim()) }
+                ask.value = withContext(Dispatchers.Default) { s.records.unlessClosed(null) { answer(s, text.trim()) } }
             } finally {
                 asking.value = false
             }
