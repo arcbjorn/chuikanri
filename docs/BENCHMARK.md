@@ -9,9 +9,11 @@ was measured with **invented messages in English**. Real Slack messages will do 
 |---|---|---|
 | `messages/dev.tsv`, `messages/dev2.tsv` | 150 and 200 | Every mistake was looked at and used to improve the rules and the prompt |
 | `messages/holdout.tsv` | 150 | Only totals were ever looked at, a handful of times. **This is the honest figure.** |
+| `messages/conversations-dev.tsv`, `messages/followups-dev.tsv` | 80 and 110 conversations | Every mistake was looked at |
+| `messages/conversations-holdout.tsv`, `messages/followups-holdout.tsv` | 60 and 110 conversations | Only totals were ever looked at, the first about 25 times, the second about 15 times. One choice between a careful and a bold reading was made with these totals in view |
 | `Corpus.kt` | 20 and 12 | Short cases inside the app, for the benchmark on the phone |
 
-The three files are in `core/src/testShared/resources`. They were written and labeled by a separate AI agent that was
+The files are in `core/src/testShared/resources`. They were written and labeled by separate AI agents that were
 not shown the rules. So one writer decided what counts as a request, and other people would label some messages differently.
 
 ## Rules alone
@@ -21,10 +23,36 @@ Requests to you, on the 60 that `holdout.tsv` contains:
 | | Found | Missed | Wrong |
 |---|---|---|---|
 | Before the rules were reworked | 29 | 31 | 1 |
-| Now | 47 | 13 | 1 |
+| Now | 48 | 12 | 1 |
 
 On the messages used for the work they find 125 of 130, which only shows that they were fitted to them. The rules also
 put 26 of the 45 messages that are worth knowing into the right list, and 38 of the 45 pieces of noise at the bottom.
+
+## Whole conversations
+
+People write "hey", "the export is empty since this morning" and "can you have a look?" as three messages, and the last
+one says nothing on its own. Later they add details, remind, find the answer themselves or say thanks. What Ada wrote
+herself is missing, because Slack does not notify her about it. Rules alone, on conversations whose single mistakes were
+never looked at:
+
+| | Each message on its own | Read together |
+|---|---|---|
+| `conversations-holdout.tsv`: open requests at the top | 36 of 39 | 37 of 39 |
+| Entries at the top that are no request to Ada | 3 | 2 |
+| Entries that bring along what the request is about | 1 of 31 | 29 of 32 |
+| `followups-holdout.tsv`: open requests at the top | 67 of 71 | 68 of 71 |
+| Open requests taken for settled | 1 | 0 |
+| Settled requests that left the top | 2 of 50 | 9 of 50 |
+
+**Most settled requests stay at the top.** "Caps lock. I'm so sorry" ends a request, and no list of phrases knows that.
+The first version recognized 20 of 21 such ends in the conversations it was built on, and 10 of 50 in new ones. It also
+took "sent you the file" or somebody else's "on it" for the end of an open request. Now only clear words count, and only if
+nothing else was said in between that they could mean. A request that seems settled moves down, says why, and is never
+closed.
+
+In a trial, Gemma 4 E2B was asked about the messages after each request in `followups-dev.tsv`. With fixed checks on its
+answers it recognized 28 of 41 ends, and took 9 of 62 open requests for settled. That is too many to let it move
+anything, so the app does not ask.
 
 ## Rules and model
 
@@ -70,6 +98,7 @@ These 32 cases are too few to compare anything, and all of them were looked at w
 scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema            # the 20 cases
 scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema holdout    # the 12 cases
 scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema totals core/src/testShared/resources/messages/holdout.tsv
+scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema totals core/src/testShared/resources/messages/conversations-holdout.tsv
 SHARDS=1 scripts/eval.sh /path/to/gemma-4-E2B-it.litertlm gpu schema   # one process, for latency
 ```
 

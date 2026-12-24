@@ -6,7 +6,7 @@ State of 2026-12-24. "Emulator" means Android 17 (API 37), arm64, 16 KB memory p
 ## How to repeat it
 
 ```sh
-./gradlew :core:test                                                   # 106 tests, no device
+./gradlew :core:test                                                   # 156 tests, no device
 ./gradlew :app:lintDebug :app:lintRelease :publisher:lintDebug
 ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :publisher:assembleDebug
 scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk
@@ -78,8 +78,9 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | The state Android saves for a screen is empty | `LiveTest` |
 | Counts of the fields Slack fills in contain no content and leave out rejected messages | `RecordsTest`, `:core:test` |
 | Requests, questions, notes and noise are told apart in 500 invented messages, with the same result on Android's regular expression engine | `MessageSetTest`, on the computer and on the emulator, see [BENCHMARK.md](BENCHMARK.md) |
-| One thought in several messages, reminders, and requests that are settled later are understood in 140 invented conversations | `ConversationSetTest`, on the computer and on the emulator, see [BENCHMARK.md](BENCHMARK.md) |
+| One thought in several messages, reminders, and requests that are settled later are understood in 360 invented conversations | `ConversationSetTest`, on the computer and on the emulator, see [BENCHMARK.md](BENCHMARK.md) |
 | A request that brings its subject from another message loses it when that message expires. A choice about a remark does not pass to the request after it. What seems settled comes last and stays open. | `RecordsTest` |
+| Explanations, thanks for a promise, answers to others and a bot's reports do not make an open request look settled, and what else a message says keeps its own place | `FollowUpTest`, with the cases of three independent reviews that broke earlier versions. In a one-off run of 75,000 random conversations with decisions in between, no open request sank. |
 | Every captured message is behind some item, whatever the order of arrival, also when messages are joined | `ConversationTest` |
 | A 4,000-character message built to slow the rules down is read in under a second and does not exhaust a small stack | `MessageSetTest`. `:core:test` runs with a 320 KB stack, because this failed on GitHub's Linux and not on a Mac. |
 | A broken model answer is stopped early and does not cost the other messages their reading | `:core:test`, `AnalystTest`, and with Gemma 4 E2B on a Mac: 35 s became 3 to 4 s |

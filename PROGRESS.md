@@ -36,11 +36,16 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - P0 needs a user rule with trusted sender, rotation, active word and incident ID.
 - Real messages belong in a signed release build. A debug build opens its files to any computer that may debug the phone.
 - No personal data in this repository: invented names and topics, no-reply commit address, commits made with `TZ=UTC`.
-- `messages/holdout.tsv` and `messages/conversations-holdout.tsv` are only ever used for totals. Whoever looks at single mistakes in them needs new ones.
+- The files with `holdout` in their name are only ever used for totals. Whoever looks at single mistakes in them needs new ones.
 - What one person writes in a row is read as one thought, see `ItemDeriver.gather`. A remark joins a request only when the request does not
   say what it is about, or both name the same thing. Decisions, incidents and what the model takes for a request keep their own item.
 - "Settled" is a hint. It lowers a request, says why, and never closes it. An end without a clear sign is ignored: a settled request that
-  stays at the top costs a glance, an open one that sinks costs a colleague.
+  stays at the top costs a glance, an open one that sinks costs a colleague. Do not add phrases to find more ends. The first version did,
+  looked perfect on its own examples and sank open requests in ordinary conversations. See `FollowUpTest` and `docs/BENCHMARK.md`.
+- An answer by somebody else belongs to whatever was said last in that place, request or not. So requests to others are kept in mind too.
+- "jonas can you restart it?" is for Jonas when Jonas wrote in that place before. Otherwise the owner is unclear, and it is not given to the user.
+- A message that ends one matter and says something else as well keeps its own item. Otherwise the news would vanish with the item that the
+  user already closed.
 - `EvidenceRole.CONTEXT` does not count for the identity of an item. A choice about a remark must not pass to the request that follows it.
 - A message that joins an item is news, so an item the user already closed opens again. Nothing may arrive unseen in a closed item.
 - Messages with the same time are ordered by `seq`, the order in which they were stored.
