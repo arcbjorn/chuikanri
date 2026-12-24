@@ -141,6 +141,21 @@ class RecordsTest {
         assertEquals("can you have a look?", left.title)
     }
 
+    /** Without times of their own, messages of one notification all get the same one. */
+    @Test fun messagesWithTheSameTimeKeepTheirOrder() = run { r ->
+        for (n in 1..8) {
+            val lines = listOf("the refund export is empty", "should be around 900", "can you have a look?").map { SnapshotMessage("Kim $n", it, start.minusSeconds(60), false) }
+            r.ingest(dm("", start, sender = "Kim $n").copy(messages = lines), ADAPTER, settings, start)
+        }
+        r.settle(clock.now, ZoneOffset.UTC)
+        val items = reader(r).items.first()
+        assertEquals(List(8) { "the refund export is empty … can you have a look?" }, items.map { it.title })
+        for (item in items) {
+            val shown = reader(r).messages(item.evidence.map { it.observationId }, settings)
+            assertEquals(listOf("the refund export is empty", "should be around 900", "can you have a look?"), shown.map { it.text })
+        }
+    }
+
     @Test fun whatSeemsSettledComesLast() = run { r ->
         r.put("can you unlock the invoice folder today?", 50)
         r.put("found it, thanks!", 30)

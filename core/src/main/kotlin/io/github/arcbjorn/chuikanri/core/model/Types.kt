@@ -48,6 +48,8 @@ data class Observation(
     val revisionOf: String? = null,
     /** When Slack took the notification back. It does that once a message was read on any device, and in other cases too. */
     val withdrawnAt: Instant? = null,
+    /** The order in which messages were stored. Several can have the same time, above all when the notification names none. */
+    val seq: Long = 0,
 ) {
     val eventAt: Instant get() = reportedAt ?: capturedAt
 

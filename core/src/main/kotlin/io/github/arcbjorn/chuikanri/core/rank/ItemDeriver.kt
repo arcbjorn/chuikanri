@@ -84,6 +84,8 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         var due: Deadline?,
         /** When its own message was written, whatever it cites. */
         val firstOwn: Instant,
+        /** See [Observation.seq]. */
+        val seq: Long,
         var firstAt: Instant,
         var lastAt: Instant,
         var askedAt: Instant,
@@ -104,7 +106,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         /** "The export is empty again … can you have a look?" Both parts are captured words, in the order they were written. */
         fun withSubject(subjects: (Draft, String) -> Set<String>): String {
             val subject = around.maxByOrNull { subjects(it, it.text).size.coerceAtMost(ENOUGH_WORDS) } ?: return summary
-            val parts = listOf(this, subject).sortedBy { it.firstOwn }.map { d ->
+            val parts = listOf(this, subject).sortedWith(compareBy({ it.firstOwn }, { it.seq })).map { d ->
                 val name = d.sender?.takeIf { d === subject && !wroteSame(d) }
                 (if (name != null) "$name: " else "") + excerpt(d.summary, SUMMARY / 2)
             }
@@ -651,7 +653,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
             evidence = mutableListOf(Evidence(o.id, EvidenceRole.PRIMARY, quote(o.text, sentence))),
             burst = s.burst, bare = request != null && read.bare, form = request?.form, end = read.end.takeIf { !o.fromSelf },
             due = deadline ?: read.deadline?.takeIf { !o.fromSelf }?.let { deadline(it, o) },
-            firstOwn = o.eventAt, firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, newsAt = o.capturedAt, arrivedAt = o.capturedAt, text = o.text, versions = mutableSetOf(o.id),
+            firstOwn = o.eventAt, seq = o.seq, firstAt = o.eventAt, lastAt = o.eventAt, askedAt = o.eventAt, newsAt = o.capturedAt, arrivedAt = o.capturedAt, text = o.text, versions = mutableSetOf(o.id),
             declined = read.declined || read.end?.how in OFF,
             small = read.acknowledgment || o.fromSelf,
         )
@@ -757,7 +759,7 @@ class ItemDeriver(private val profile: Profile, private val zone: ZoneId) {
         /** More words than this do not make a remark a better explanation. */
         private const val ENOUGH_WORDS = 5
         private val ASK = Regex("\\bask", RegexOption.IGNORE_CASE)
-        private val ORDER = compareBy<Observation>({ it.eventAt }, { it.capturedAt }, { it.id })
+        private val ORDER = compareBy<Observation>({ it.eventAt }, { it.capturedAt }, { it.seq }, { it.id })
         private const val MOST_READINGS = 20_000
         private val BLANK = Regex("\\s+")
 

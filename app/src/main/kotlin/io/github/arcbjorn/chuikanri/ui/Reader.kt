@@ -180,7 +180,7 @@ class Reader(private val records: Records, private val settings: Flow<AppSetting
     suspend fun messages(ids: List<String>, settings: AppSettings): List<MessageView> = records.unlessClosed(emptyList()) {
         val places = records.dao.allConversations().associate { it.id to it.model() }
         records.dao.observationsById(ids, Retention.cutoff(clock.instant(), settings.retentionHours))
-            .sortedBy { it.eventAt }.mapNotNull { row -> places[row.conversationId]?.let { message(row, it, severalWorkspaces(places.values)) } }
+            .sortedWith(compareBy({ it.eventAt }, { it.seq })).mapNotNull { row -> places[row.conversationId]?.let { message(row, it, severalWorkspaces(places.values)) } }
     }
 
     suspend fun conversationMessages(id: String, settings: AppSettings): List<MessageView> = records.unlessClosed(emptyList()) {

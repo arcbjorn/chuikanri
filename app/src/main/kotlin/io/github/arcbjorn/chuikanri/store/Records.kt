@@ -476,7 +476,7 @@ class Records(private val db: BriefDatabase, salt: String, private val saved: Fi
         fun Observation.row() = ObservationRow(
             0, id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, eventAt, anchorAt, identity, revisionOf, withdrawnAt,
         )
-        fun ObservationRow.model() = Observation(id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, identity, revisionOf, withdrawnAt)
+        fun ObservationRow.model() = Observation(id, conversationId, containerId, sender, fromSelf, text, truncated, reportedAt, timeSource, capturedAt, identity, revisionOf, withdrawnAt, seq)
         fun DecisionRow.model() = Decision(status, at, snoozedUntil, priority)
 
         private fun DerivedItem.row(id: String) = ItemRow(
