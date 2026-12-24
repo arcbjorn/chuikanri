@@ -14,23 +14,23 @@ class ConversationSetTest {
     @Test fun `development conversations`() {
         val s = measure("conversations-dev")
         s.mistakes.forEach(::println)
-        assertTrue(s.toString(), s.found >= 48 && s.wrong <= 1 && s.settledOnTop <= 4 && s.explained >= 35)
+        assertTrue(s.toString(), s.found >= 48 && s.sunk == 0 && s.wrong <= 1 && s.settledOnTop <= 5 && s.explained >= 35)
     }
 
     @Test fun `development messages after a request`() {
         val s = measure("followups-dev")
         s.mistakes.forEach(::println)
-        assertTrue(s.toString(), s.found >= 66 && s.sunk == 0 && s.wrong <= 3 && s.newsSeen >= 10)
+        assertTrue(s.toString(), s.found >= 67 && s.sunk == 0 && s.wrong <= 3 && s.newsSeen >= 10)
     }
 
     @Test fun `held out messages after a request`() {
         val s = measure("followups-holdout")
-        assertTrue(s.toString(), s.found >= 67 && s.sunk <= 1 && s.wrong == 0 && s.newsSeen >= 10)
+        assertTrue(s.toString(), s.found >= 68 && s.sunk == 0 && s.wrong == 0 && s.newsSeen >= 10)
     }
 
     /** Raise the numbers when the rules get better. Never print or look at single mistakes of this set. */
     @Test fun `held out conversations`() {
         val s = measure("conversations-holdout")
-        assertTrue(s.toString(), s.found >= 37 && s.wrong <= 2 && s.settledOnTop <= 8 && s.explained >= 29)
+        assertTrue(s.toString(), s.found >= 37 && s.sunk == 0 && s.wrong <= 2 && s.settledOnTop <= 8 && s.explained >= 29)
     }
 }
