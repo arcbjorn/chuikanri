@@ -28,14 +28,14 @@ data class Question(val intent: Intent, val terms: List<String>, val span: Span?
 object QuestionReader {
     private fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
     private val waiting = rx("\\b(?:waiting (?:on|for) (?:me|my)|blocked (?:on|by) me|needs? (?:me|my|something from me)|needs? from me|wants? from me|what do i (?:owe|need to)|my (?:open )?(?:requests|todos?)|need my reply)\\b")
-    private val due = rx("\\b(?:over)?due\\b|\\bdeadlines?\\b")
+    private val due = rx("\\b(?:over)?due\\b(?! to\\b)|\\bdeadlines?\\b")
     private val overview = rx("\\b(?:did i miss|have i missed|i missed|catch me up|overview|summary|summari[sz]e)\\b")
-    private val changes = rx("\\b(?:what(?:'s| has| is)? (?:changed|new|happened)|changes?|decisions?|decided|updates?)\\b")
+    private val changes = rx("\\b(?:what(?:'s| has| is)? (?:changed|new|happened)|changes?|decisions?|decided?|updates?)\\b")
     private val requests = rx("\\b(?:requests?|asks?|asked)\\b")
     private val stop = (
         "who what which when where why how might may be is are was were the a an on in of to for me my i do does did has have had and or about at by if into " +
             "mention mentions mentioned mentioning waiting changed change changes since request requests any anything everything there show find tell give list with from new happened " +
-            "today yesterday last past hour hours minute minutes day days week decision decisions decided update updates asked asks ask that this it people someone anyone blocked need needs want wants " +
+            "today yesterday last past hour hours minute minutes day days week decision decisions decide decided update updates asked asks ask that this it people someone anyone blocked need needs want wants " +
             "say says said talk talking please can could you your we our us all open still now message messages miss missed catch up overview summary summarize summarise due overdue deadline deadlines " +
             "owe reply im i'm i've what's who's"
         ).split(' ').toSet()

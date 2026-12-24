@@ -35,6 +35,8 @@ class AskTest {
             what did sam say about the rollout|GENERAL|sam rollout|
             any updates since yesterday|CHANGES||23T00:00/
             decisions since Monday|CHANGES||21T00:00/
+            what did the team decide about caching|CHANGES|team caching|
+            what broke due to the rollback|GENERAL|broke rollback|
             what changed since Thursday 9:00|CHANGES||24T09:00/
             what changed since yesterday at 5pm|CHANGES||23T17:00/
             what changed since 5pm yesterday|CHANGES||23T17:00/
