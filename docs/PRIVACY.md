@@ -54,6 +54,13 @@ therefore protects the screen, not the key. Somebody who can run code as this ap
 **The sender is verified by certificate.** Slack publishes four signing certificates at
 `slack.com/.well-known/assetlinks.json`. They are compiled in. If Slack moves to a new key, capture stops with a visible message until the list is updated.
 
+**Other profiles are left alone.** If Slack runs in a work profile, an app outside could receive its notifications
+unless the employer blocks that. This app drops them, because the separation is there for a reason.
+
+**It counts which fields Slack fills in.** The health check shows, for example, that 9 of 12 notifications named the
+workspace. Only the presence of a field is counted, for notifications in your scope or without a workspace name. The
+counts are stored encrypted and expire with everything else.
+
 **The workspace can be unknown.** Slack may name the workspace only when several are signed in. With a restricted
 scope, a notification without a workspace name is dropped and counted, unless you state that you use only one.
 

@@ -60,4 +60,5 @@ Then:
 
 - [ ] Choose the narrowest scope that helps, start capture
 - [ ] Ask a colleague for one direct message, one mention and one thread reply. Compare with the health check.
-- [ ] Note what Slack really sends: workspace name, sender, channel title, thread title. The parser was built from Android's documented fields, not from recorded Slack notifications.
+- [ ] Look at "What Slack puts in its notifications" under Capture and coverage and note the five shares. The parser was built from Android's documented fields, not from recorded Slack notifications, so this is the first real check of it.
+- [ ] Try one channel, one private channel, one thread and one direct message. A low share for "Channel or chat recognized" says which of them Slack labels differently.
