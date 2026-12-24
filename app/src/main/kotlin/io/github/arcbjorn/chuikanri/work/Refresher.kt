@@ -96,11 +96,13 @@ class Refresher(
      */
     suspend fun keepFresh() {
         while (true) {
-            val hours = store.settingsNow().retentionHours
+            val cutoff = Retention.cutoff(time.earliest(), store.settingsNow().retentionHours)
             val oldest = store.openRecords()?.let { r -> r.unlessClosed(null) { r.dao.oldestAnchor() } }
-            val left = oldest?.let { Duration.between(Retention.cutoff(time.earliest(), hours), it).toMillis() } ?: Long.MAX_VALUE
-            if (left < 0) maintain()
-            delay(if (left < 0) 10_000 else minOf(left + 1, 30_000))
+            val expired = oldest?.isBefore(cutoff) == true
+            if (expired) maintain()
+            // At most half a minute, because newer settings or messages can change what comes next.
+            val left = if (oldest == null) ROUND else Duration.between(cutoff, oldest).plusMillis(1)
+            delay((if (expired) PAUSE else minOf(left, ROUND)).toMillis())
         }
     }
 
@@ -210,6 +212,9 @@ class Refresher(
         /** WorkManager stops a worker after ten minutes. This leaves room to finish cleanly. */
         val SCHEDULED_BUDGET: Duration = Duration.ofMinutes(6)
         val MANUAL_BUDGET: Duration = Duration.ofMinutes(5)
+        private val ROUND: Duration = Duration.ofSeconds(30)
+        /** Ranking thousands of messages takes a moment, and in a busy hour one expires every few seconds. */
+        private val PAUSE: Duration = Duration.ofSeconds(10)
         /** The slowest of the jobs runs every two hours. */
         private val LATE: Duration = Duration.ofMinutes(125)
     }

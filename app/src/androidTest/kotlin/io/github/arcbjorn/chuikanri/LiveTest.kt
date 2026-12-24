@@ -54,11 +54,13 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -401,6 +403,29 @@ class LiveTest {
             assertEquals(listOf("Ada, can you review #42 today?"), texts())
             open.cancel()
         }
+    }
+
+    /** There is nothing to wait for then, and it must still wait. */
+    @Test fun anEmptyStoreIsNotAskedAllTheTime() {
+        val asked = AtomicInteger()
+        val counting = object : Clock() {
+            override fun getZone() = graph.clock.zone
+            override fun withZone(zone: ZoneId) = this
+            override fun instant(): Instant = graph.clock.instant().also { asked.incrementAndGet() }
+        }
+        fun rounds() = runBlocking {
+            asked.set(0)
+            val open = launch(Dispatchers.Default) { refresher(counting).keepFresh() }
+            delay(1_000)
+            open.cancelAndJoin()
+            asked.get()
+        }
+        assertEquals("before anything is set up", 1, rounds())
+        start()
+        assertEquals("before the first message", 1, rounds())
+        publish("REVIEW")
+        until("a message is stored") { texts().size == 1 }
+        assertEquals("long before it expires", 1, rounds())
     }
 
     /** The page is stored with the last free space. That it was announced cannot be noted any more. */
