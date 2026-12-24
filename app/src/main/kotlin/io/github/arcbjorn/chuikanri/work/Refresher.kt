@@ -7,6 +7,7 @@ import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import io.github.arcbjorn.chuikanri.core.schedule.AlertVerdict
 import io.github.arcbjorn.chuikanri.core.schedule.BriefKind
 import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
+import io.github.arcbjorn.chuikanri.core.schedule.ScheduleMode
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.AlertRow
@@ -90,7 +91,12 @@ class Refresher(
         if (store.state.value is StoreState.Unavailable) return@withLock
         val settings = store.settingsNow()
         val now = clock.instant()
-        if (settings.capture.enabled) jobs.schedule(settings.schedule, BriefPlanner.nextWake(now, zone(), settings.schedule), now) else jobs.cancelAll()
+        when {
+            settings.capture.enabled -> jobs.schedule(settings.schedule, BriefPlanner.nextWake(now, zone(), settings.schedule), now)
+            // Nothing new comes in, but what is stored still has to be deleted on time.
+            store.openRecords()?.dao?.oldestAnchor() != null -> jobs.schedule(settings.schedule.copy(mode = ScheduleMode.ON_DEMAND), nextBrief = null, now)
+            else -> jobs.cancelAll()
+        }
     }
 
     /** Making a brief and announcing it belong together, even when the job that does it is replaced meanwhile. */

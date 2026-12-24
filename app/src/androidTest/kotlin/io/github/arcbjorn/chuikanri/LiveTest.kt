@@ -409,6 +409,20 @@ class LiveTest {
         assertNull(runBlocking { graph.store.settingsNow().model.file })
     }
 
+    @Test fun storedMessagesStillExpireAfterCaptureWasTurnedOff() {
+        start()
+        publish("REVIEW")
+        until("the message is stored") { texts().size == 1 }
+        val work = WorkManager.getInstance(target)
+        fun planned(name: String) = work.getWorkInfosForUniqueWork(name).get().count { !it.state.isFinished }
+        runBlocking { graph.capture.turnOff(); graph.refresher.maintain() }
+        assertEquals("expiry stays planned, briefs do not", listOf(1, 0), listOf(Jobs.PERIODIC, Jobs.BRIEF).map(::planned))
+        val tomorrow = TestClock(Instant.now().plusSeconds(25 * 3600))
+        runBlocking { Refresher(target, graph.store, graph.capture, graph.analyst, graph.alerts, graph.jobs, tomorrow, graph.zone).run(manual = false) }
+        assertTrue(runBlocking { texts() }.isEmpty())
+        assertEquals("nothing is left to do", listOf(0, 0), listOf(Jobs.PERIODIC, Jobs.BRIEF).map(::planned))
+    }
+
     /** A new time zone, a job or opening the app can be halfway through while the user changes the switch. */
     @Test fun aSlowRunDoesNotUndoTheSwitch() {
         start()
