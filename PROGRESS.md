@@ -15,7 +15,7 @@ Working notes for whoever picks this up next.
 - [x] Docs, CI, field test checklist
 - [x] First push, CI passes on GitHub
 - [x] Rules measured and improved on 500 invented messages, both models compared
-- [x] Device tests on Android 13 and 17
+- [x] Device tests on Android 13, 14, 15, 16 and 17
 - [ ] Field test on a phone, see `docs/FIELD_TEST.md`
 
 What was checked and what was not is in `docs/VERIFICATION.md`.
@@ -50,6 +50,12 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - One more message must stay cheap: readings are cached, and `Records.derive` writes only what changed. See `LoadTest`.
 - Whatever changes messages, the scope or the profile leaves a note in the same transaction, and `Records.settle` does the ranking that is owed.
   A process can end between any two steps, and nothing else would ever rank what was already stored.
+- Items get their names in `ItemIdentity.assign`. No name may be given twice, or one item replaces the other in the database.
+- Settings that do not fit on a full phone are held in memory by `Records.saveSettings`. Read them through `settingsNow` or the flow, never straight from the table.
+- What the user decides runs in `Graph.scope`, not in the scope of a screen, so closing the app cannot stop it halfway.
+- The clock of a phone can be wrong. `Graph.clock` is a `TrueClock`, which uses the time from the network when the two differ. Never read the time in any other way.
+- `Records.correctTimes` moves times from the future back, only when the network time is known. Consent is never moved, only shrunk. A new column with a time that blocks something belongs there too.
+- The file `settings.saved` vouches for the settings in the database. It is deleted when a change of capture or scope could not be saved, and without it capture is off at the next start (`CHANGE_LOST`).
 - The jobs are not the only thing that makes a brief. `Refresher.catchUp` also runs when the screen turns on and after every message.
 - A model that fails is asked again only in smaller parts, and what stays unread is counted on Today.
 - Similar names count as the same person, but a similar workspace name is only suggested. A wrong guess there would widen the scope.

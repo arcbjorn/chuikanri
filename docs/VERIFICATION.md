@@ -1,12 +1,12 @@
 # What is verified and what is not
 
-State of 2026-12-24. "Emulator" means Android 17 (API 37), arm64, 16 KB memory pages, unless Android 13 is named.
+State of 2026-12-24. "Emulator" means Android 17 (API 37), arm64, 16 KB memory pages, unless another version is named.
 **Nothing has run on a real phone yet**, and no real Slack notification was ever read.
 
 ## How to repeat it
 
 ```sh
-./gradlew :core:test                                                   # 101 tests, no device
+./gradlew :core:test                                                   # 106 tests, no device
 ./gradlew :app:lintDebug :app:lintRelease :publisher:lintDebug
 ./gradlew :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :publisher:assembleDebug
 scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk
@@ -53,6 +53,17 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | Slack installed after the setup is read without a restart | `LiveTest` |
 | Time without capture does not count as covered: no Slack, nothing in scope, a pause, a lost listener, the app not running | `LiveTest`, `scripts/restart_test.sh`, which fails without the fix |
 | A full phone is reported, and what is still in the notification list is stored once there is room | `LiveTest`, with a size limit on the database |
+| A pause or a narrower scope that no longer fits on a full phone applies all the same, says that it is not saved, and is saved later. If the process ends before that and the change was about what is captured, capture stays off, and the app says why. Erasing needs no free space. An incident still alerts, once. | `StoreTest`, `LiveTest`, with the same limit |
+| A database that does not open for the moment is not called damaged | `StoreTest` |
+| Messages that arrive in the wrong order never hide each other, and the user's decisions stay with their items | `RecordsTest` and 2,000 random cases in `:core:test`. Before, a late message could make a request disappear. |
+| A wrong clock deletes nothing, blocks neither briefs nor capture for long, and never widens consent | `LiveTest` sets the clock of the emulator two days ahead and two days back, `RecordsTest`, `TrueClockTest`, `ReconcilerTest` |
+| A page alerts even when the process ended between storing, ranking and announcing it, and never twice | `LiveTest` |
+| While the app is open, an expired message does not hide the newer ones of the same request, and nothing runs while there is nothing to do | `LiveTest` |
+| Removing or replacing a model also deletes what the runtime has prepared for it | `ImporterTest` |
+| Turning on the screen or opening the app does not cancel an analysis that a job has started | `LiveTest`, which fails without the fix |
+| Removing the model takes back everything it said, in one step | `AnalystTest` |
+| Android's memory limit ends only the process of the model, and the app recognizes the reason | `ModelProcessTest` on Android 17 QPR2, where the emulator has the limit turned on |
+| Gemma 4 E2B on the CPU stays far below that limit: at most about 0.5 GB counted of 4 GB allowed in the background | `SetupTest` with the real model on an emulator with 6 GB, sampled once per second |
 | A workspace that Slack spells differently is shown and can be taken over without losing stored messages | `LiveTest` |
 | Text that Android or Slack hides is recognized in the language of the phone | `SnapshotReaderTest` |
 | The brief is made on time while the model is still working, and never a second time | `LiveTest`, `RecordsTest` |
@@ -78,7 +89,7 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | If the GPU fails, the CPU is used | Happened for real in that run, and `AnalystTest` |
 | Accessibility services without a disability purpose cannot read messages, from Android 14 on | `LockTest`, with a spy that reads another app at the same time. On Android 13 the same spy can read them. |
 | Everything that can be tapped has a name for screen readers and is at least 48 dp large, on all demo and settings screens | `AccessibilityTest`. Whether TalkBack reads it in a sensible order needs a person. |
-| Android 13, the oldest supported version | The whole device suite and the restart on an API 33 emulator with 4 KB pages. Skipped there: the spy, text hidden by Android and starting the listener over, which need a newer Android, and the real model. |
+| Android 13 to 17 | The whole device suite on emulators with API 33, 34, 35 and 36 (4 KB pages), 37.0 and 37.2 (16 KB pages). The restart on 13 and 17. Skipped on 13: the spy and starting the listener over. Skipped on 13 and 14: text hidden by Android. Skipped before 37.2: the memory limit. These need a newer Android. |
 | Crash reports carry no text | `CrashTextTest` |
 | The release build starts, runs the demo and does not open its files to a computer | By hand on the emulator, signed with a throwaway key |
 | Permissions, exported components, native libraries, 16 KB alignment in the packaged APKs | `scripts/check_apk.py` |
@@ -94,10 +105,9 @@ adb shell am instrument -w -e realModel gemma-4-E2B-it.litertlm \
 | The fields Slack really fills in | Needs a signed-in Slack app. The parser follows Android's documentation. | Field test, step 5 |
 | Slack's certificate on a phone | The four digests come from Slack's own site. They were not compared with an installed app. | Setup shows an error if they do not match |
 | Model on the phone's GPU, speed, memory, heat, battery | Needs the phone | [BENCHMARK.md](BENCHMARK.md) |
-| Android's memory limit for apps | Android 17 [limits the memory of each app](https://developer.android.com/about/versions/17/behavior-changes-all), not yet on every phone, and publishes no numbers. The emulator has it turned off. The app reads the reason Android gives and then uses the CPU. | Field test, step 4 |
+| Android's memory limit while the model uses the GPU | The emulator has no usable GPU. How much of a driver's memory counts is not documented. | Field test, step 4 |
 | Gemma 4 E4B in the app | It was only loaded on a Mac, by the same engine code | Import it |
 | Fingerprint and face | Only the PIN path was driven by a test | Field test, step 3 |
-| Android 14 to 16 | Only 13 and 17 were used | Run the device tests there |
 | A listener that Android has given up on | It could not be provoked on the emulator. The app asks for a new connection after 30 seconds, and only that request was tested. | Watch the health check |
 | Long-term reliability of background jobs | Doze was not simulated for hours | A day of use with the health check |
 
