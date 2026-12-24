@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.arcbjorn.chuikanri.R
@@ -99,9 +103,13 @@ private fun Policy(model: AppModel, s: AppSettings, back: () -> Unit, next: () -
             Column(Modifier.padding(horizontal = Edge, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PolicyText()
                 Body("Rules for a work computer do not automatically cover a phone.")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(confirmed, { confirmed = it })
-                    Text("I checked, and it is allowed", Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onBackground)
+                // The words belong to the box, for a finger and for a screen reader.
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(confirmed, role = Role.Checkbox) { confirmed = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(confirmed, null)
+                    Text("I checked, and it is allowed", Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onBackground)
                 }
                 Button(
                     onClick = { model.update { it.copy(policyAcknowledgedAt = model.graph.clock.millis()) }; next() }, enabled = confirmed,
