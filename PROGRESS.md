@@ -1,6 +1,6 @@
 # Progress
 
-Working notes for whoever picks this up next, including a fresh context window.
+Working notes for whoever picks this up next.
 
 ## Milestones
 
@@ -27,6 +27,8 @@ What was checked and what was not is in `docs/VERIFICATION.md`.
 - Retention counts from the message time, so reposts never extend it.
 - Unknown workspace means "never merge", not "assume the usual one".
 - P0 needs a user rule with trusted sender, rotation, active word and incident ID.
+- Real messages belong in a signed release build. A debug build opens its files to any computer that may debug the phone.
+- No personal data in this repository: invented names and topics, no-reply commit address, commits made with `TZ=UTC`.
 - On-demand mode is enforced in `Analyst`, not in its callers.
 - arm64 only, and the release build is not minified.
 - LiteRT-LM ships an HTTP updater. The app never calls it, and `scripts/check_apk.py` fails if that changes.
