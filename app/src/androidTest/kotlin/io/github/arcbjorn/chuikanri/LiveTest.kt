@@ -450,6 +450,9 @@ class LiveTest {
             // Android shows it a moment after the app has handed it over. The model is still held back here.
             until("it is announced") { manager.activeNotifications.size == 1 }
             assertEquals("the running job is still the planned one", planned, job())
+            // Turning on the screen or opening the app plans the next jobs. That must not cancel the one at work.
+            refresher.maintain()
+            assertEquals("and it still is", planned, job())
             go.complete(Unit)
             assertTrue(run.await())
             assertNotEquals("the next one is planned at the end", planned, job())

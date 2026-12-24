@@ -19,6 +19,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.time.ZoneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -42,11 +43,13 @@ class Refresher(
     @Volatile private var nextBrief: Instant? = null
     @Volatile private var lastRound = Instant.EPOCH
     private val planning = Mutex()
+    private val running = AtomicInteger()
     /** Alerts that went out while the phone had no space to note it. */
     private val sent = ConcurrentHashMap.newKeySet<String>()
 
     /** Returns false when work is left that a later run should pick up. */
     suspend fun run(manual: Boolean): Boolean {
+        running.incrementAndGet()
         try {
             val settings = prepare() ?: return true
             if (!settings.capture.running) return true
@@ -55,7 +58,10 @@ class Refresher(
             return done
         } finally {
             // Last, because planning the next brief replaces the job that may be running this.
-            withContext(NonCancellable) { reschedule() }
+            withContext(NonCancellable) {
+                running.decrementAndGet()
+                reschedule()
+            }
         }
     }
 
@@ -121,7 +127,8 @@ class Refresher(
         val now = clock.instant()
         nextBrief = if (settings.capture.enabled) BriefPlanner.nextWake(now, zone(), settings.schedule) else null
         when {
-            settings.capture.enabled -> jobs.schedule(settings.schedule, nextBrief, now)
+            // Replacing a job also cancels it when it is at work. The run plans the next brief itself at its end.
+            settings.capture.enabled -> jobs.schedule(settings.schedule, nextBrief, now, keepBrief = running.get() > 0)
             // Nothing new comes in, but what is stored still has to be deleted on time.
             store.openRecords()?.dao?.oldestAnchor() != null -> jobs.schedule(settings.schedule.copy(mode = ScheduleMode.ON_DEMAND), nextBrief = null, now)
             else -> jobs.cancelAll()

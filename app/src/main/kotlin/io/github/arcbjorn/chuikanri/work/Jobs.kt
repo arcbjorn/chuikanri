@@ -25,7 +25,7 @@ import java.time.Instant
 class Jobs(private val context: Context) {
     private val manager get() = WorkManager.getInstance(context)
 
-    fun schedule(config: ScheduleConfig, nextBrief: Instant?, now: Instant) {
+    fun schedule(config: ScheduleConfig, nextBrief: Instant?, now: Instant, keepBrief: Boolean = false) {
         val every = if (config.mode == ScheduleMode.ON_DEMAND) Duration.ofHours(2) else Duration.ofMinutes(config.analysisMinutes.coerceAtLeast(15).toLong())
         manager.enqueueUniquePeriodicWork(
             PERIODIC,
@@ -34,7 +34,7 @@ class Jobs(private val context: Context) {
         )
         if (nextBrief == null) {
             manager.cancelUniqueWork(BRIEF)
-        } else {
+        } else if (!keepBrief) {
             manager.enqueueUniqueWork(
                 BRIEF,
                 ExistingWorkPolicy.REPLACE,
