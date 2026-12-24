@@ -384,7 +384,8 @@ class LiveTest {
             val run = async(Dispatchers.IO) { refresher.run(manual = true) }
             withTimeout(10_000) { reading.await() }
             assertEquals("the brief is there", 1, records.dao.briefsNow().count { !it.replaced })
-            assertEquals("and announced", 1, manager.activeNotifications.size)
+            // Android shows it a moment after the app has handed it over. The model is still held back here.
+            until("it is announced") { manager.activeNotifications.size == 1 }
             assertEquals("the running job is still the planned one", planned, job())
             go.complete(Unit)
             assertTrue(run.await())
