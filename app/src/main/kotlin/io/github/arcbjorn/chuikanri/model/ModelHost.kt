@@ -1,0 +1,164 @@
+package io.github.arcbjorn.chuikanri.model
+
+import android.app.ActivityManager
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import io.github.arcbjorn.chuikanri.core.inference.ComputeBackend
+import io.github.arcbjorn.chuikanri.core.inference.EngineError
+import io.github.arcbjorn.chuikanri.core.inference.EngineException
+import io.github.arcbjorn.chuikanri.core.inference.Generation
+import io.github.arcbjorn.chuikanri.core.inference.GenerationRequest
+import io.github.arcbjorn.chuikanri.core.inference.LocalInferenceEngine
+import io.github.arcbjorn.chuikanri.core.inference.Prompts
+import io.github.arcbjorn.chuikanri.core.inference.Schemas
+import io.github.arcbjorn.chuikanri.core.inference.StrictJson
+import io.github.arcbjorn.chuikanri.store.ErasableFiles
+import io.github.arcbjorn.chuikanri.store.ModelSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.FileNotFoundException
+
+data class ModelStatus(val loaded: Boolean = false, val backend: ComputeBackend? = null, val lastError: EngineError? = null, val gpuFailed: Boolean = false)
+
+fun interface EngineLoader {
+    suspend fun load(path: String, name: String, backend: ComputeBackend, cacheDir: String): LocalInferenceEngine
+}
+
+/** Holds at most one loaded model and lets one caller use it at a time. Releases it when idle. */
+class ModelHost(private val context: Context, private val scope: CoroutineScope, private val loader: EngineLoader) {
+    private val mutex = Mutex()
+    private var engine: LocalInferenceEngine? = null
+    private var loadedPath: String? = null
+    private var release: Job? = null
+    private val mutable = MutableStateFlow(ModelStatus())
+    val status: StateFlow<ModelStatus> = mutable
+    val busy: Boolean get() = mutex.isLocked
+    val importer = ModelImporter(ErasableFiles.models(context))
+
+    fun file(settings: ModelSettings): File? = settings.file?.let { File(ErasableFiles.models(context), it) }?.takeIf { it.isFile }
+
+    /** @throws EngineException when no usable backend is left. */
+    suspend fun <T> use(settings: ModelSettings, block: suspend (LocalInferenceEngine) -> T): T = mutex.withLock {
+        release?.cancel()
+        val file = file(settings) ?: throw fail(EngineException(EngineError.NO_MODEL))
+        try {
+            block(ensure(file, settings.name ?: "Imported model", settings.preferCpu))
+        } catch (e: EngineException) {
+            throw fail(e)
+        } finally {
+            release = scope.launch {
+                delay(IDLE_MILLIS)
+                close()
+            }
+        }
+    }
+
+    private suspend fun ensure(file: File, name: String, preferCpu: Boolean): LocalInferenceEngine {
+        engine?.let { if (loadedPath == file.path && !(preferCpu && it.backend == ComputeBackend.GPU)) return it }
+        unload()
+        if (!hasMemory()) throw EngineException(EngineError.OUT_OF_MEMORY)
+        val cache = ErasableFiles.modelCache(context).apply { mkdirs() }.path
+        val gpuBroken = mutable.value.gpuFailed
+        val order = if (preferCpu || gpuBroken) listOf(ComputeBackend.CPU) else listOf(ComputeBackend.GPU, ComputeBackend.CPU)
+        var last = EngineException(EngineError.LOAD_FAILED)
+        for (backend in order) {
+            try {
+                val loaded = loader.load(file.path, name, backend, cache)
+                // Some drivers load and then cannot generate. Find out now, with text that is not the user's.
+                if (backend == ComputeBackend.GPU) probe(loaded)
+                engine = loaded
+                loadedPath = file.path
+                mutable.value = ModelStatus(loaded = true, backend = backend, gpuFailed = gpuBroken || backend == ComputeBackend.CPU && order.size > 1)
+                return loaded
+            } catch (e: EngineException) {
+                last = e
+            }
+        }
+        throw last
+    }
+
+    private suspend fun probe(engine: LocalInferenceEngine) {
+        try {
+            engine.generate(GenerationRequest("Answer with one word.", "Say ready.", null, 8, 30_000))
+        } catch (e: EngineException) {
+            engine.close()
+            throw e
+        }
+    }
+
+    suspend fun close() = mutex.withLock { unload() }
+
+    private fun unload() {
+        engine?.close()
+        engine = null
+        loadedPath = null
+        mutable.value = mutable.value.copy(loaded = false)
+    }
+
+    /** Forgets a failed GPU, for example after a model or system update. */
+    fun retryGpu() {
+        mutable.value = mutable.value.copy(gpuFailed = false, lastError = null)
+    }
+
+    private fun fail(e: EngineException): EngineException {
+        mutable.value = mutable.value.copy(lastError = e.error)
+        return e
+    }
+
+    private fun hasMemory(): Boolean {
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+        return !info.lowMemory && info.availMem > MIN_FREE_BYTES
+    }
+
+    /**
+     * Copies, checks and tests a model before it replaces the current one. Any failure leaves the current
+     * model in place.
+     */
+    suspend fun import(uri: Uri, expected: String?, current: ModelSettings, progress: (Float?) -> Unit): ModelSettings {
+        val resolver = context.contentResolver
+        val size = resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+        }
+        val staged = importer.stage(size, expected, { resolver.openInputStream(uri) ?: throw FileNotFoundException() }) { done ->
+            progress(size?.let { done.toFloat() / it })
+        }
+        progress(null)
+        val candidate = ModelSettings(staged.file.name, staged.known?.name ?: "Custom model", staged.sha256, current.preferCpu)
+        val passed = try {
+            retryGpu()
+            use(candidate) { selfTest(it) }
+        } catch (_: EngineException) {
+            false
+        }
+        if (!passed) {
+            if (candidate.file != current.file) {
+                close()
+                staged.file.delete()
+            }
+            throw ImportException(ImportProblem.TEST_FAILED)
+        }
+        importer.clean(candidate.file)
+        return candidate
+    }
+
+    /** One synthetic extraction. A model that cannot produce the schema is of no use here. */
+    private suspend fun selfTest(engine: LocalInferenceEngine): Boolean {
+        val input = """{"user_aliases":["Ada"],"conversation_type":"direct message to the user","records":[{"id":"n1","from":"Test","text":"Ada, please review PR 7 today"}]}"""
+        val result: Generation = engine.generate(GenerationRequest(Prompts.EXTRACTION_SYSTEM, input, Schemas.EXTRACTION, 300, 120_000))
+        return StrictJson.extraction(result.text)?.items?.isNotEmpty() == true
+    }
+
+    private companion object {
+        const val IDLE_MILLIS = 60_000L
+        const val MIN_FREE_BYTES = 1_500L * 1024 * 1024
+    }
+}
