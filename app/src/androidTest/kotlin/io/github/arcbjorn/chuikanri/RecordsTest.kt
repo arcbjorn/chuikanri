@@ -1,6 +1,7 @@
 package io.github.arcbjorn.chuikanri
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.arcbjorn.chuikanri.core.capture.Shape
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
 import io.github.arcbjorn.chuikanri.core.capture.SnapshotMessage
 import io.github.arcbjorn.chuikanri.core.model.Priority
@@ -62,6 +63,18 @@ class RecordsTest {
         assertEquals(1, post(m("A", 1), m("B", 2), m("C", 3)))
         assertEquals(0, post(m("A", 1), m("B", 2), m("C", 3)))
         assertEquals(2, post(m("A", 1), m("B", 2), m("C", 3), m("OK", 4), m("OK", 5)))
+    }
+
+    @Test fun shapesAreCountedForWhatIsInScopeOrUnplaced() = run { r ->
+        val scoped = settings.copy(scope = Scope(ScopeMode.SELECTED, listOf(WorkspaceRule("Acme", allConversations = true))))
+        r.put("one", s = scoped)
+        r.put("two", s = scoped, workspace = null)
+        r.put("three", s = scoped, workspace = "Globex")
+        val counts = reader(r, scoped).counts(start.minus(Duration.ofHours(2))).first()
+        assertEquals(2, counts[Shape.NOTIFICATION.counter])
+        assertEquals(1, counts[Shape.WORKSPACE_NAMED.counter])
+        assertEquals(1, counts[SkipReason.OUT_OF_SCOPE.name])
+        assertEquals(1, counts[SkipReason.WORKSPACE_UNKNOWN.name])
     }
 
     @Test fun decisionsSurviveAnotherAnalysisAndANewRequestReopens() = run { r ->

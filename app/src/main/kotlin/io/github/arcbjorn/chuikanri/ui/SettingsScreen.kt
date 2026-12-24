@@ -32,6 +32,7 @@ import io.github.arcbjorn.chuikanri.BuildConfig
 import io.github.arcbjorn.chuikanri.capture.SourceCheck
 import io.github.arcbjorn.chuikanri.capture.Sources
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
+import io.github.arcbjorn.chuikanri.core.capture.Shape
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
 import io.github.arcbjorn.chuikanri.core.model.IncidentRule
 import io.github.arcbjorn.chuikanri.core.model.Scope
@@ -147,6 +148,7 @@ private fun HealthPage(model: AppModel, session: Session, s: AppSettings) {
             }
         }
         item { HealthCounts(model, session, s) }
+        item { NotificationShape(model, session, s) }
         item {
             Heading("Gaps in this period")
             Column(Modifier.padding(horizontal = Edge)) {
@@ -203,6 +205,26 @@ fun HealthCounts(model: AppModel, session: Session, s: AppSettings) {
         if (n(SkipReason.WORKSPACE_UNKNOWN.name) > 0 && s.scope.mode == ScopeMode.SELECTED) {
             Small("Slack only names the workspace when several are signed in. If you use just one, say so under “What is captured”.", Modifier.padding(top = 6.dp))
         }
+    }
+}
+
+/** Shows how Slack fills its notifications on this phone. Counts of fields, never what was in them. */
+@Composable
+private fun NotificationShape(model: AppModel, session: Session, s: AppSettings) {
+    val now by rememberNow(model.graph.clock)
+    val cutoff = remember(now, s.retentionHours) { Retention.cutoff(now, s.retentionHours) }
+    val counts by remember(cutoff) { session.reader.counts(cutoff) }.collectAsStateWithLifecycle(emptyMap())
+    val total = counts[Shape.NOTIFICATION.counter] ?: 0
+    if (total == 0) return
+    Heading("What Slack puts in its notifications")
+    Column(Modifier.padding(horizontal = Edge)) {
+        @Composable fun share(label: String, shape: Shape) = Count(label, "${counts[shape.counter] ?: 0} of $total")
+        share("Workspace named", Shape.WORKSPACE_NAMED)
+        share("Channel or chat recognized", Shape.PLACE_CLEAR)
+        share("Every sender named", Shape.SENDERS_NAMED)
+        share("Messages listed one by one", Shape.MESSAGES_LISTED)
+        share("A time for each message", Shape.MESSAGES_TIMED)
+        Small("Notifications inside your scope or without a workspace name. These are counts only, so you can mention them when you report a problem.", Modifier.padding(top = 6.dp))
     }
 }
 

@@ -9,6 +9,7 @@ import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.ParseOutcome
 import io.github.arcbjorn.chuikanri.core.capture.Reconciler
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
+import io.github.arcbjorn.chuikanri.core.capture.Shape
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
 import io.github.arcbjorn.chuikanri.core.capture.SourceAdapter
 import io.github.arcbjorn.chuikanri.core.inference.Prompts
@@ -65,9 +66,16 @@ class Records(private val db: BriefDatabase, salt: String) {
         val outcome = adapter.parse(snapshot, settings.scope.onlyWorkspace)
         if (outcome is ParseOutcome.Skipped) return skip(outcome.reason, now)
         outcome as ParseOutcome.Parsed
-        ScopeFilter.reject(settings.scope, outcome.conversation)?.let { return skip(it, now) }
+        val rejected = ScopeFilter.reject(settings.scope, outcome.conversation)
+        val shape = Shape.of(snapshot, outcome)
+        if (rejected != null) return db.withTransaction {
+            // A missing workspace name is what these counts help to explain. Other scopes are left alone.
+            if (rejected == SkipReason.WORKSPACE_UNKNOWN) shape.forEach { count(it.counter, 1, now) }
+            skip(rejected, now)
+        }
 
         return db.withTransaction {
+            shape.forEach { count(it.counter, 1, now) }
             val containerId = containerId(snapshot.sourceId, snapshot.key)
             val known = dao.container(containerId)?.let { json.decodeFromString<List<KnownEntry>>(it.window) }.orEmpty()
             val cutoff = Retention.cutoff(now, settings.retentionHours)

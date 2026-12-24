@@ -3,6 +3,7 @@ package io.github.arcbjorn.chuikanri.core
 import io.github.arcbjorn.chuikanri.core.capture.NotificationSnapshot
 import io.github.arcbjorn.chuikanri.core.capture.ParseOutcome
 import io.github.arcbjorn.chuikanri.core.capture.ScopeFilter
+import io.github.arcbjorn.chuikanri.core.capture.Shape
 import io.github.arcbjorn.chuikanri.core.capture.SkipReason
 import io.github.arcbjorn.chuikanri.core.capture.SlackAdapter
 import io.github.arcbjorn.chuikanri.core.capture.bounded
@@ -110,6 +111,18 @@ class ParserTest {
         assertEquals(SkipReason.OUT_OF_SCOPE, check("Sam, launch"))
         assertEquals(SkipReason.OUT_OF_SCOPE, check("Sam Rivera", group = false))
         assertEquals(ConversationKind.UNKNOWN, parsed(snapshot(message("x"), title = "launch", group = true)).conversation.kind)
+    }
+
+    @Test fun `shape says which fields were there and nothing else`() {
+        fun shape(s: NotificationSnapshot, only: String? = null) = Shape.of(s, parsed(s, only))
+        assertEquals(Shape.entries.toSet(), shape(snapshot(message("x"))))
+        assertEquals(Shape.entries.toSet() - Shape.WORKSPACE_NAMED, shape(snapshot(message("x"), sub = null)))
+        // What the user stated is not something Slack sent.
+        assertFalse(Shape.WORKSPACE_NAMED in shape(snapshot(message("x"), sub = null), only = "Acme"))
+        assertFalse(Shape.PLACE_CLEAR in shape(snapshot(message("x"), title = "launch", group = true)))
+        assertFalse(Shape.SENDERS_NAMED in shape(snapshot(message("x", sender = null), title = "#payments", group = true)))
+        assertTrue(Shape.SENDERS_NAMED in shape(snapshot(message("x", sender = null, self = true), title = "#payments", group = true)))
+        assertEquals(setOf(Shape.NOTIFICATION, Shape.SENDERS_NAMED), shape(plain("Sam Rivera", "Can you look?")))
     }
 
     @Test fun `bounded text keeps surrogate pairs whole`() {
