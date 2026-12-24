@@ -22,6 +22,7 @@ import io.github.arcbjorn.chuikanri.core.schedule.GapReason
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.CoverageRow
 import io.github.arcbjorn.chuikanri.store.Records
+import io.github.arcbjorn.chuikanri.store.SettingsCodec
 import io.github.arcbjorn.chuikanri.store.Store
 import io.github.arcbjorn.chuikanri.store.StoreState
 import java.time.Clock
@@ -53,7 +54,7 @@ class CaptureController(
     /** Called with fresh items after each batch, outside the store lock. */
     private val onDerived: suspend (List<Pair<String, DerivedItem>>, AppSettings, Long) -> Unit,
 ) {
-    private class Gate(val generation: Long, val sources: Map<String, Source>, val settings: AppSettings)
+    private class Gate(val generation: Long, val sources: Map<String, Source>)
 
     private sealed interface Event {
         val generation: Long
@@ -201,7 +202,7 @@ class CaptureController(
             val results = sources.associate { it.packageName to Sources.verify(context, it) }
             checks.value = results
             val next = if (!settings.capture.running) null else {
-                Gate(store.currentGeneration, sources.filter { results[it.packageName] == SourceCheck.VERIFIED }.associateBy { it.packageName }, settings)
+                Gate(store.currentGeneration, sources.filter { results[it.packageName] == SourceCheck.VERIFIED }.associateBy { it.packageName })
             }
             if (next == null) shut()
             cover(obstacle(settings, next))
@@ -321,9 +322,12 @@ class CaptureController(
 
     private suspend fun process(batch: List<Event>) {
         val generation = batch.last().generation
-        val settings = gate?.settings ?: return
+        if (gate == null) return
         val lost = overflow.getAndSet(0)
-        val derived = store.write(generation) { records ->
+        val (settings, derived) = store.write(generation) { records ->
+            // As they are at this moment. The user may have narrowed the scope while the message was on its way.
+            val settings = SettingsCodec.decode(records.dao.settingsNow())
+            if (!settings.capture.running) return@write settings to emptyList()
             val now = clock.instant()
             records.count(SkipReason.QUEUE_FULL.name, lost, now)
             val touched = LinkedHashSet<String>()
@@ -331,7 +335,7 @@ class CaptureController(
                 if (event.generation != generation) continue
                 touched += ingestTwice(records, event, settings)
             }
-            touched.flatMap { records.derive(it, settings, now, zone()) }
+            settings to touched.flatMap { records.derive(it, settings, now, zone()) }
         } ?: return
         onDerived(derived, settings, generation)
     }
