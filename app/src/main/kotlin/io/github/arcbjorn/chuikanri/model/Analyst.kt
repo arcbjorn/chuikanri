@@ -18,6 +18,7 @@ import io.github.arcbjorn.chuikanri.core.model.Ids
 import io.github.arcbjorn.chuikanri.core.model.Observation
 import io.github.arcbjorn.chuikanri.core.rank.Claim
 import io.github.arcbjorn.chuikanri.core.schedule.InferenceState
+import io.github.arcbjorn.chuikanri.core.schedule.ScheduleMode
 import io.github.arcbjorn.chuikanri.core.schedule.Retention
 import io.github.arcbjorn.chuikanri.store.AppSettings
 import io.github.arcbjorn.chuikanri.store.Records
@@ -99,6 +100,8 @@ class Analyst(
             return true
         }
         if (!settings.capture.running) return true
+        // Checked here so that no job, present or future, can start the model against this setting.
+        if (!manual && settings.schedule.mode == ScheduleMode.ON_DEMAND) return true
         val dao = open.records.dao
         val print = fingerprint(settings)
         suspend fun left() = dao.pendingCount(cutoff(settings), print)

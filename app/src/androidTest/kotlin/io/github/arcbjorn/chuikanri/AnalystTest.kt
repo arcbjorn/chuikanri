@@ -8,6 +8,7 @@ import io.github.arcbjorn.chuikanri.core.inference.ComputeBackend
 import io.github.arcbjorn.chuikanri.core.model.Priority
 import io.github.arcbjorn.chuikanri.core.model.Scope
 import io.github.arcbjorn.chuikanri.core.schedule.InferenceState
+import io.github.arcbjorn.chuikanri.core.schedule.ScheduleMode
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.DeviceLimits
 import io.github.arcbjorn.chuikanri.model.EngineLoader
@@ -95,6 +96,17 @@ class AnalystTest {
         val asked = engine.requests.size
         assertTrue(analyst.run(true, budget))
         assertEquals(asked, engine.requests.size)
+    }
+
+    @Test fun onDemandModeWaitsForThePerson() = limited {
+        prepare { it.copy(schedule = it.schedule.copy(mode = ScheduleMode.ON_DEMAND)) }
+        val (analyst, engine) = with { good() }
+        // This is how the periodic job and the start of the app call it.
+        assertTrue(analyst.run(false, budget))
+        assertEquals(0, engine.requests.size)
+        assertNull(items().single().reading)
+        assertTrue(analyst.run(true, budget))
+        assertEquals("Restart the nightly ledger job", items().single().reading)
     }
 
     @Test fun badOutputIsRetriedOnceAndLeavesTheRules() = limited {

@@ -6,7 +6,6 @@ import io.github.arcbjorn.chuikanri.core.rank.DerivedItem
 import io.github.arcbjorn.chuikanri.core.schedule.AlertPolicy
 import io.github.arcbjorn.chuikanri.core.schedule.AlertVerdict
 import io.github.arcbjorn.chuikanri.core.schedule.BriefPlanner
-import io.github.arcbjorn.chuikanri.core.schedule.ScheduleMode
 import io.github.arcbjorn.chuikanri.model.Analyst
 import io.github.arcbjorn.chuikanri.model.StateNames
 import io.github.arcbjorn.chuikanri.store.AlertRow
@@ -44,7 +43,7 @@ class Refresher(
         brief()
         val last = store.openRecords()?.dao?.state(StateNames.LAST_ANALYSIS) ?: 0
         val due = clock.millis() - last >= Duration.ofMinutes(settings.schedule.analysisMinutes.toLong()).toMillis()
-        if (due && settings.schedule.mode == ScheduleMode.AUTOMATIC) analyst.run(manual = false, SCHEDULED_BUDGET)
+        if (due) analyst.run(manual = false, SCHEDULED_BUDGET)
     }
 
     /** Expiry first: nothing past retention may reach the model, a brief or the widget. */
